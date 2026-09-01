@@ -9,8 +9,8 @@ const notoSansKr = Noto_Sans_KR({
 });
 
 export const metadata: Metadata = {
-  title: "출결 키오스크",
-  description: "학원 출결 체크인",
+  title: "매치체크 | 학원 출결 키오스크",
+  description: "매치코치랩이 만든 어느 학원이나 쓸 수 있는 출결 체크인 서비스",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
