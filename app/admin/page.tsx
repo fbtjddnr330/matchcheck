@@ -3,6 +3,17 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import AdminClient from "./admin-client";
 
+function startOfTodayKstIso() {
+  const now = new Date();
+  const kstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  const kstMidnightUtc = Date.UTC(
+    kstNow.getUTCFullYear(),
+    kstNow.getUTCMonth(),
+    kstNow.getUTCDate()
+  );
+  return new Date(kstMidnightUtc - 9 * 60 * 60 * 1000).toISOString();
+}
+
 export default async function AdminPage() {
   const auth = await supabaseServer();
   const {
@@ -24,24 +35,31 @@ export default async function AdminPage() {
     redirect("/onboarding");
   }
 
-  const [{ data: students }, { data: checkins }] = await Promise.all([
-    supabase
-      .from("students")
-      .select("id, name, phone_last4")
-      .eq("academy_id", academy.id)
-      .order("name"),
-    supabase
-      .from("checkins")
-      .select("checked_in_at, students(name)")
-      .eq("academy_id", academy.id)
-      .order("checked_in_at", { ascending: false })
-      .limit(50),
-  ]);
+  const [{ data: students }, { data: checkins }, { data: todayCheckins }] =
+    await Promise.all([
+      supabase
+        .from("students")
+        .select("id, name, phone_last4")
+        .eq("academy_id", academy.id)
+        .order("name"),
+      supabase
+        .from("checkins")
+        .select("checked_in_at, students(name)")
+        .eq("academy_id", academy.id)
+        .order("checked_in_at", { ascending: false })
+        .limit(50),
+      supabase
+        .from("checkins")
+        .select("student_id")
+        .eq("academy_id", academy.id)
+        .gte("checked_in_at", startOfTodayKstIso()),
+    ]);
 
   return (
     <AdminClient
       academy={academy}
       students={students ?? []}
+      checkedInTodayIds={[...new Set((todayCheckins ?? []).map((c) => c.student_id))]}
       checkins={
         (checkins ?? []).map((c) => ({
           checkedInAt: c.checked_in_at,

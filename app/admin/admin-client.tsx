@@ -2,7 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, Copy, LogOut, Plus, Search, Trash2 } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  Copy,
+  LogOut,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,26 +77,34 @@ function formatMonth(month: string) {
 export default function AdminClient({
   academy,
   students,
+  checkedInTodayIds,
   checkins,
 }: {
   academy: { id: string; slug: string; name: string };
   students: Student[];
+  checkedInTodayIds: string[];
   checkins: Checkin[];
 }) {
   const router = useRouter();
   const [list, setList] = useState(students);
+  const [checkedToday] = useState(() => new Set(checkedInTodayIds));
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
+  const [attendanceFilter, setAttendanceFilter] = useState<"all" | "absent">(
+    "all"
+  );
 
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [history, setHistory] = useState<Record<string, StudentHistory>>({});
   const [historyLoading, setHistoryLoading] = useState<string | null>(null);
 
-  const filteredList = query.trim()
-    ? list.filter((s) => s.name.includes(query.trim()))
-    : list;
+  const presentCount = list.filter((s) => checkedToday.has(s.id)).length;
+
+  const filteredList = list
+    .filter((s) => !query.trim() || s.name.includes(query.trim()))
+    .filter((s) => attendanceFilter === "all" || !checkedToday.has(s.id));
 
   const kioskUrl =
     typeof window !== "undefined"
@@ -201,7 +217,13 @@ export default function AdminClient({
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">원생 명단</CardTitle>
-          <CardDescription>{list.length}명 등록됨</CardDescription>
+          <CardDescription>
+            오늘{" "}
+            <span className="font-semibold text-foreground">
+              {presentCount}
+            </span>
+            /{list.length}명 출석
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -229,33 +251,56 @@ export default function AdminClient({
 
           <Separator />
 
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="이름으로 검색"
-              className="pl-8"
-            />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative sm:flex-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="이름으로 검색"
+                className="pl-8"
+              />
+            </div>
+            <div className="flex gap-1.5">
+              <Button
+                size="sm"
+                variant={attendanceFilter === "all" ? "secondary" : "ghost"}
+                onClick={() => setAttendanceFilter("all")}
+              >
+                전체
+              </Button>
+              <Button
+                size="sm"
+                variant={attendanceFilter === "absent" ? "secondary" : "ghost"}
+                onClick={() => setAttendanceFilter("absent")}
+              >
+                미출석만
+              </Button>
+            </div>
           </div>
 
-          <div className="overflow-hidden rounded-xl border">
+          <div className="max-h-[420px] overflow-y-auto overflow-x-auto rounded-xl border">
             <Table>
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow>
                   <TableHead>이름</TableHead>
                   <TableHead>전화번호</TableHead>
-                  <TableHead className="w-10" />
+                  <TableHead>오늘</TableHead>
+                  <TableHead className="w-16" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredList.length === 0 && (
                   <TableRow>
                     <TableCell
-                      colSpan={3}
+                      colSpan={4}
                       className="py-8 text-center text-sm text-muted-foreground"
                     >
-                      {query.trim() ? "일치하는 원생이 없어요" : "등록된 원생이 없어요"}
+                      {query.trim()
+                        ? "일치하는 원생이 없어요"
+                        : attendanceFilter === "absent"
+                          ? "전원 출석했어요"
+                          : "등록된 원생이 없어요"}
                     </TableCell>
                   </TableRow>
                 )}
@@ -269,35 +314,54 @@ export default function AdminClient({
                     <TableCell className="text-muted-foreground">
                       ···{s.phone_last4}
                     </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      <AlertDialog>
-                        <AlertDialogTrigger
-                          render={
-                            <Button variant="ghost" size="icon-sm">
-                              <Trash2 className="size-3.5 text-muted-foreground" />
-                            </Button>
-                          }
+                    <TableCell>
+                      {checkedToday.has(s.id) ? (
+                        <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                          출석
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary">미출석</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-right"
+                    >
+                      <div className="flex items-center justify-end gap-0.5">
+                        <AlertDialog>
+                          <AlertDialogTrigger
+                            render={
+                              <Button variant="ghost" size="icon-sm">
+                                <Trash2 className="size-3.5 text-muted-foreground" />
+                              </Button>
+                            }
+                          />
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>
+                                {s.name} 원생을 삭제할까요?
+                              </AlertDialogTitle>
+                              <AlertDialogDescription>
+                                삭제하면 명단에서 사라지고, 태블릿에서
+                                체크인할 수 없게 돼요. 이전 체크인 기록은
+                                유지됩니다.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>취소</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => removeStudent(s.id)}
+                              >
+                                삭제
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                        <ChevronRight
+                          onClick={() => openHistory(s)}
+                          className="size-4 text-muted-foreground"
                         />
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>
-                              {s.name} 원생을 삭제할까요?
-                            </AlertDialogTitle>
-                            <AlertDialogDescription>
-                              삭제하면 명단에서 사라지고, 태블릿에서 체크인할
-                              수 없게 돼요. 이전 체크인 기록은 유지됩니다.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>취소</AlertDialogCancel>
-                            <AlertDialogAction
-                              onClick={() => removeStudent(s.id)}
-                            >
-                              삭제
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
