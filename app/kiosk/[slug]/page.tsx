@@ -9,12 +9,80 @@ type Result =
   | { status: "multiple"; students: Student[] }
   | { status: "not_found" }
   | { status: "invalid" };
+type TodayCheckin = { checkedInAt: string; name: string };
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("ko-KR", {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function TodayLog({
+  slug,
+  onClose,
+}: {
+  slug: string;
+  onClose: () => void;
+}) {
+  const [checkins, setCheckins] = useState<TodayCheckin[] | null>(null);
+
+  useEffect(() => {
+    fetch(`/api/kiosk/${slug}/today`)
+      .then((r) => r.json())
+      .then((d) => setCheckins(d.checkins ?? []))
+      .catch(() => setCheckins([]));
+  }, [slug]);
+
+  return (
+    <div
+      className="fixed inset-0 z-20 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="animate-fade-in-up flex max-h-[80vh] w-full max-w-sm flex-col rounded-t-3xl border border-white/10 bg-[#12172a] p-5 shadow-2xl sm:rounded-3xl"
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-bold text-white">오늘 출석 현황</h2>
+          <button
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-full text-white/40 active:bg-white/10"
+          >
+            ✕
+          </button>
+        </div>
+
+        {checkins === null && (
+          <p className="py-8 text-center text-sm text-white/30">
+            불러오는 중...
+          </p>
+        )}
+        {checkins?.length === 0 && (
+          <p className="py-8 text-center text-sm text-white/30">
+            아직 오늘 체크인한 친구가 없어요
+          </p>
+        )}
+        {checkins && checkins.length > 0 && (
+          <div className="flex flex-col gap-1 overflow-y-auto">
+            {checkins.map((c, i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between rounded-xl px-3 py-2.5 odd:bg-white/[0.04]"
+              >
+                <span className="text-sm font-medium text-white">
+                  {c.name}
+                </span>
+                <span className="text-sm tabular-nums text-white/40">
+                  {formatTime(c.checkedInAt)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function Keypad({
@@ -62,6 +130,7 @@ export default function KioskPage() {
   const [digits, setDigits] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [showLog, setShowLog] = useState(false);
 
   useEffect(() => {
     fetch(`/api/academy/${slug}`)
@@ -136,6 +205,17 @@ export default function KioskPage() {
         className={`pointer-events-none absolute inset-0 bg-gradient-to-b ${resultTone} to-transparent transition-colors duration-500`}
       />
       <div className="pointer-events-none absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-indigo-600/20 blur-[100px]" />
+
+      <button
+        onClick={() => setShowLog(true)}
+        className="absolute right-5 top-5 flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-medium text-white/40 backdrop-blur-sm active:bg-white/10"
+      >
+        오늘 출석
+      </button>
+
+      {showLog && (
+        <TodayLog slug={slug} onClose={() => setShowLog(false)} />
+      )}
 
       <div className="relative flex w-full max-w-md flex-col items-center">
         {!result && (
