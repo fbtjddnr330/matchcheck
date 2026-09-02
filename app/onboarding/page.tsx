@@ -3,6 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import * as XLSX from "xlsx";
+import * as cptable from "xlsx/dist/cpexcel.full.mjs";
+
+// 구버전(.xls) 엑셀은 한글을 EUC-KR 등 로컬 코드페이지로 저장하는 경우가 많아
+// 전체 코드페이지 테이블을 등록해야 깨지지 않는다.
+XLSX.set_cptable(cptable);
 
 type Step = "academy" | "upload" | "map";
 
