@@ -2,7 +2,47 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Check, Copy, LogOut, Plus, Search, Trash2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type Student = { id: string; name: string; phone_last4: string };
 type Checkin = { checkedInAt: string; studentName: string };
@@ -41,7 +81,8 @@ export default function AdminClient({
   const [phone, setPhone] = useState("");
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [history, setHistory] = useState<Record<string, StudentHistory>>({});
   const [historyLoading, setHistoryLoading] = useState<string | null>(null);
 
@@ -78,9 +119,10 @@ export default function AdminClient({
     if (data.status === "ok") {
       const digits = phone.replace(/\D/g, "");
       setList((prev) =>
-        [...prev, { id: crypto.randomUUID(), name: name.trim(), phone_last4: digits.slice(-4) }].sort(
-          (a, b) => a.name.localeCompare(b.name)
-        )
+        [
+          ...prev,
+          { id: crypto.randomUUID(), name: name.trim(), phone_last4: digits.slice(-4) },
+        ].sort((a, b) => a.name.localeCompare(b.name))
       );
       setName("");
       setPhone("");
@@ -93,21 +135,17 @@ export default function AdminClient({
     await fetch(`/api/admin/students/${id}`, { method: "DELETE" });
   }
 
-  async function toggleHistory(id: string) {
-    if (expandedId === id) {
-      setExpandedId(null);
-      return;
-    }
-    setExpandedId(id);
-    if (history[id]) return;
-    setHistoryLoading(id);
+  async function openHistory(student: Student) {
+    setActiveStudent(student);
+    if (history[student.id]) return;
+    setHistoryLoading(student.id);
     try {
-      const res = await fetch(`/api/admin/students/${id}/checkins`);
+      const res = await fetch(`/api/admin/students/${student.id}/checkins`);
       const data = await res.json();
       if (data.status === "ok") {
         setHistory((prev) => ({
           ...prev,
-          [id]: {
+          [student.id]: {
             total: data.total,
             monthly: data.monthly,
             checkedInAt: data.checkedInAt,
@@ -119,153 +157,252 @@ export default function AdminClient({
     }
   }
 
+  const activeHistory = activeStudent ? history[activeStudent.id] : null;
+
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 bg-[#0b0f1a] p-6 text-white">
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 bg-muted/30 p-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">{academy.name}</h1>
-        <button onClick={logout} className="text-sm text-white/40">
+        <div className="flex items-center gap-3">
+          <Avatar className="size-10">
+            <AvatarFallback className="bg-primary text-primary-foreground">
+              {academy.name[0]}
+            </AvatarFallback>
+          </Avatar>
+          <div>
+            <h1 className="text-lg font-bold leading-tight text-foreground">
+              {academy.name}
+            </h1>
+            <p className="text-xs text-muted-foreground">학원 관리자</p>
+          </div>
+        </div>
+        <Button variant="ghost" size="sm" onClick={logout} className="gap-1.5">
+          <LogOut className="size-3.5" />
           로그아웃
-        </button>
+        </Button>
       </div>
 
-      <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-        <p className="mb-2 text-sm text-white/50">체크인 키오스크 링크</p>
-        <div className="flex items-center gap-2">
-          <code className="flex-1 truncate rounded-lg bg-black/30 px-3 py-2 text-sm">
-            {kioskUrl}
-          </code>
-          <button
-            onClick={copyLink}
-            className="shrink-0 rounded-lg bg-white px-3 py-2 text-sm font-medium text-black"
-          >
-            {copied ? "복사됨" : "복사"}
-          </button>
-        </div>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">체크인 키오스크 링크</CardTitle>
+          <CardDescription>
+            태블릿 브라우저에 이 주소를 띄워두세요
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-2">
+            <Input readOnly value={kioskUrl} className="font-mono text-xs" />
+            <Button onClick={copyLink} size="icon" variant="outline" className="shrink-0">
+              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-white/70">
-          원생 명단 ({list.length}명)
-        </h2>
-        <div className="mb-3 flex gap-2">
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="이름"
-            className="h-10 flex-1 rounded-lg border border-white/10 bg-white/[0.06] px-3 text-sm"
-          />
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="전화번호"
-            className="h-10 w-32 rounded-lg border border-white/10 bg-white/[0.06] px-3 text-sm"
-          />
-          <button
-            onClick={addStudent}
-            className="h-10 shrink-0 rounded-lg bg-white/10 px-3 text-sm font-medium"
-          >
-            추가
-          </button>
-        </div>
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="이름으로 검색"
-          className="mb-3 h-10 w-full rounded-lg border border-white/10 bg-white/[0.06] px-3 text-sm"
-        />
-        <div className="flex flex-col divide-y divide-white/5 rounded-2xl border border-white/10 bg-white/[0.02]">
-          {filteredList.length === 0 && (
-            <p className="p-4 text-sm text-white/30">
-              {query.trim() ? "일치하는 원생이 없어요" : "등록된 원생이 없어요"}
-            </p>
-          )}
-          {filteredList.map((s) => (
-            <div key={s.id}>
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => toggleHistory(s.id)}
-                onKeyDown={(e) => e.key === "Enter" && toggleHistory(s.id)}
-                className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left"
-              >
-                <span className="text-sm">{s.name}</span>
-                <div className="flex items-center gap-3">
-                  <span className="text-sm text-white/40">
-                    ···{s.phone_last4}
-                  </span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeStudent(s.id);
-                    }}
-                    className="text-xs text-white/30"
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">원생 명단</CardTitle>
+          <CardDescription>{list.length}명 등록됨</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="이름"
+              className="sm:flex-1"
+            />
+            <Input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="전화번호"
+              className="sm:w-40"
+            />
+            <Button
+              onClick={addStudent}
+              variant="secondary"
+              className="shrink-0 gap-1.5"
+            >
+              <Plus className="size-4" />
+              추가
+            </Button>
+          </div>
+
+          <Separator />
+
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="이름으로 검색"
+              className="pl-8"
+            />
+          </div>
+
+          <div className="overflow-hidden rounded-xl border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>이름</TableHead>
+                  <TableHead>전화번호</TableHead>
+                  <TableHead className="w-10" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredList.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={3}
+                      className="py-8 text-center text-sm text-muted-foreground"
+                    >
+                      {query.trim() ? "일치하는 원생이 없어요" : "등록된 원생이 없어요"}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {filteredList.map((s) => (
+                  <TableRow
+                    key={s.id}
+                    className="cursor-pointer"
+                    onClick={() => openHistory(s)}
                   >
-                    삭제
-                  </button>
-                </div>
-              </div>
-
-              {expandedId === s.id && (
-                <div className="border-t border-white/5 bg-black/20 px-4 py-3">
-                  {historyLoading === s.id && (
-                    <p className="text-xs text-white/30">불러오는 중...</p>
-                  )}
-                  {history[s.id] && (
-                    <>
-                      <p className="mb-2 text-xs text-white/50">
-                        총 {history[s.id].total}회 체크인
-                      </p>
-                      {history[s.id].monthly.length > 0 && (
-                        <div className="mb-3 flex flex-wrap gap-2">
-                          {history[s.id].monthly.map((m) => (
-                            <span
-                              key={m.month}
-                              className="rounded-full bg-white/10 px-2 py-1 text-xs text-white/60"
+                    <TableCell className="font-medium">{s.name}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      ···{s.phone_last4}
+                    </TableCell>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <AlertDialog>
+                        <AlertDialogTrigger
+                          render={
+                            <Button variant="ghost" size="icon-sm">
+                              <Trash2 className="size-3.5 text-muted-foreground" />
+                            </Button>
+                          }
+                        />
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>
+                              {s.name} 원생을 삭제할까요?
+                            </AlertDialogTitle>
+                            <AlertDialogDescription>
+                              삭제하면 명단에서 사라지고, 태블릿에서 체크인할
+                              수 없게 돼요. 이전 체크인 기록은 유지됩니다.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>취소</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => removeStudent(s.id)}
                             >
-                              {formatMonth(m.month)} {m.count}회
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      <div className="max-h-48 overflow-y-auto">
-                        {history[s.id].checkedInAt.length === 0 && (
-                          <p className="text-xs text-white/30">
-                            체크인 기록이 없어요
-                          </p>
-                        )}
-                        {history[s.id].checkedInAt.map((t, i) => (
-                          <p key={i} className="py-0.5 text-xs text-white/40">
-                            {formatTime(t)}
-                          </p>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
+                              삭제
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
 
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-white/70">
-          최근 체크인
-        </h2>
-        <div className="flex flex-col divide-y divide-white/5 rounded-2xl border border-white/10 bg-white/[0.02]">
-          {checkins.length === 0 && (
-            <p className="p-4 text-sm text-white/30">아직 체크인 기록이 없어요</p>
-          )}
-          {checkins.map((c, i) => (
-            <div key={i} className="flex items-center justify-between px-4 py-3">
-              <span className="text-sm">{c.studentName}</span>
-              <span className="text-sm text-white/40">
-                {formatTime(c.checkedInAt)}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">최근 체크인</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-hidden rounded-xl border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>이름</TableHead>
+                  <TableHead className="text-right">시간</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {checkins.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={2}
+                      className="py-8 text-center text-sm text-muted-foreground"
+                    >
+                      아직 체크인 기록이 없어요
+                    </TableCell>
+                  </TableRow>
+                )}
+                {checkins.map((c, i) => (
+                  <TableRow key={i}>
+                    <TableCell className="font-medium">{c.studentName}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">
+                      {formatTime(c.checkedInAt)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Sheet
+        open={activeStudent !== null}
+        onOpenChange={(open) => !open && setActiveStudent(null)}
+      >
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>{activeStudent?.name}</SheetTitle>
+            <SheetDescription>출결 이력</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-4 px-4 pb-4">
+            {activeStudent && historyLoading === activeStudent.id && (
+              <p className="text-sm text-muted-foreground">불러오는 중...</p>
+            )}
+            {activeHistory && (
+              <>
+                <div className="rounded-xl border bg-muted/40 p-3">
+                  <p className="text-2xl font-bold text-foreground">
+                    {activeHistory.total}
+                    <span className="ml-1 text-sm font-normal text-muted-foreground">
+                      회 체크인
+                    </span>
+                  </p>
+                </div>
+
+                {activeHistory.monthly.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeHistory.monthly.map((m) => (
+                      <Badge key={m.month} variant="secondary">
+                        {formatMonth(m.month)} {m.count}회
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+
+                <Separator />
+
+                <ScrollArea className="h-64 pr-3">
+                  <div className="flex flex-col gap-1">
+                    {activeHistory.checkedInAt.length === 0 && (
+                      <p className="text-sm text-muted-foreground">
+                        체크인 기록이 없어요
+                      </p>
+                    )}
+                    {activeHistory.checkedInAt.map((t, i) => (
+                      <p
+                        key={i}
+                        className="rounded-md px-2 py-1.5 text-sm text-muted-foreground odd:bg-muted/40"
+                      >
+                        {formatTime(t)}
+                      </p>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
+import { Card, CardContent } from "@/components/ui/card";
 import GoogleLoginButton from "./google-login-button";
 
 export default async function Home() {
@@ -13,12 +14,28 @@ export default async function Home() {
   }
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-[#0b0f1a] p-6 text-center">
-      <h1 className="mb-3 text-3xl font-bold text-white">매치체크</h1>
-      <p className="mb-10 max-w-sm text-sm text-white/50">
-        원생 명단만 올리면 태블릿 하나로 바로 출결 체크인을 시작할 수 있어요.
-      </p>
-      <GoogleLoginButton />
+    <div className="flex flex-1 flex-col items-center justify-center bg-muted/30 p-6">
+      <div className="mb-8 flex flex-col items-center text-center">
+        <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground">
+          매
+        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          매치체크
+        </h1>
+        <p className="mt-2 max-w-xs text-sm text-muted-foreground">
+          원생 명단만 올리면 태블릿 하나로 바로 출결 체크인을 시작할 수
+          있어요.
+        </p>
+      </div>
+
+      <Card className="w-full max-w-sm">
+        <CardContent className="flex flex-col gap-4 pt-2">
+          <GoogleLoginButton />
+          <p className="text-center text-xs text-muted-foreground">
+            구글 계정으로 30초 만에 시작할 수 있어요
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

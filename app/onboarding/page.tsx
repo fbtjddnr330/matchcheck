@@ -4,12 +4,46 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import * as XLSX from "xlsx";
 import * as cptable from "xlsx/dist/cpexcel.full.mjs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { UploadCloud } from "lucide-react";
 
 // 구버전(.xls) 엑셀은 한글을 EUC-KR 등 로컬 코드페이지로 저장하는 경우가 많아
 // 전체 코드페이지 테이블을 등록해야 깨지지 않는다.
 XLSX.set_cptable(cptable);
 
-type Step = "academy" | "upload" | "map";
+const STEPS = ["academy", "upload", "map"] as const;
+type Step = (typeof STEPS)[number];
+const STEP_LABEL: Record<Step, string> = {
+  academy: "학원 정보",
+  upload: "명단 업로드",
+  map: "컬럼 확인",
+};
 
 function decodeCsv(buf: ArrayBuffer): string {
   try {
@@ -29,10 +63,13 @@ export default function OnboardingPage() {
   const [name, setName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
 
+  const [fileName, setFileName] = useState<string | null>(null);
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<string[][]>([]);
   const [nameCol, setNameCol] = useState(0);
   const [phoneCol, setPhoneCol] = useState(1);
+
+  const stepIndex = STEPS.indexOf(step);
 
   async function submitAcademy() {
     if (!name.trim()) return;
@@ -77,6 +114,7 @@ export default function OnboardingPage() {
         setError("파일에서 데이터를 찾을 수 없어요");
         return;
       }
+      setFileName(file.name);
       setHeaders(data[0].map((h, i) => h?.toString().trim() || `컬럼 ${i + 1}`));
       setRows(data.slice(1).filter((r) => r.some((c) => c?.toString().trim())));
       setStep("map");
@@ -110,110 +148,187 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center bg-[#0b0f1a] p-6 text-white">
+    <div className="flex flex-1 flex-col items-center justify-center bg-muted/30 p-6">
       <div className="w-full max-w-md">
-        {step === "academy" && (
-          <div className="flex flex-col gap-4">
-            <h1 className="text-xl font-bold">학원 정보</h1>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="학원 이름"
-              className="h-12 rounded-xl border border-white/10 bg-white/[0.06] px-4 text-white placeholder:text-white/30"
-            />
-            <input
-              value={contactPhone}
-              onChange={(e) => setContactPhone(e.target.value)}
-              placeholder="원장님 연락처 (선택)"
-              className="h-12 rounded-xl border border-white/10 bg-white/[0.06] px-4 text-white placeholder:text-white/30"
-            />
-            <button
-              onClick={submitAcademy}
-              disabled={loading || !name.trim()}
-              className="h-12 rounded-xl bg-white font-semibold text-black disabled:opacity-40"
-            >
-              다음
-            </button>
+        <div className="mb-6">
+          <div className="mb-2 flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>{STEP_LABEL[step]}</span>
+            <span>
+              {stepIndex + 1} / {STEPS.length}
+            </span>
           </div>
-        )}
+          <Progress value={((stepIndex + 1) / STEPS.length) * 100} />
+        </div>
 
-        {step === "upload" && (
-          <div className="flex flex-col gap-4">
-            <h1 className="text-xl font-bold">원생 명단 업로드</h1>
-            <p className="text-sm text-white/50">
-              쓰시던 엑셀이나 구글시트를 CSV로 저장해서 그대로 올려주세요. 첫
-              줄은 컬럼 이름(이름, 전화번호 등)이어야 해요.
-            </p>
-            <input
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              onChange={handleFile}
-              className="rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 text-sm"
-            />
-          </div>
-        )}
-
-        {step === "map" && (
-          <div className="flex flex-col gap-4">
-            <h1 className="text-xl font-bold">컬럼 확인</h1>
-            <p className="text-sm text-white/50">
-              어떤 컬럼이 이름이고 전화번호인지 확인해주세요.
-            </p>
-
-            <label className="flex flex-col gap-1 text-sm text-white/60">
-              이름 컬럼
-              <select
-                value={nameCol}
-                onChange={(e) => setNameCol(Number(e.target.value))}
-                className="h-11 rounded-xl border border-white/10 bg-white/[0.06] px-3 text-white"
-              >
-                {headers.map((h, i) => (
-                  <option key={i} value={i}>
-                    {h}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="flex flex-col gap-1 text-sm text-white/60">
-              전화번호 컬럼
-              <select
-                value={phoneCol}
-                onChange={(e) => setPhoneCol(Number(e.target.value))}
-                className="h-11 rounded-xl border border-white/10 bg-white/[0.06] px-3 text-white"
-              >
-                {headers.map((h, i) => (
-                  <option key={i} value={i}>
-                    {h}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-sm">
-              <p className="mb-2 text-white/40">미리보기</p>
-              {rows.slice(0, 3).map((r, i) => (
-                <div key={i} className="flex justify-between py-1">
-                  <span>{r[nameCol]}</span>
-                  <span className="text-white/50">{r[phoneCol]}</span>
+        <Card>
+          {step === "academy" && (
+            <>
+              <CardHeader>
+                <CardTitle>학원 정보를 알려주세요</CardTitle>
+                <CardDescription>
+                  키오스크에 표시될 학원 이름이에요.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="academy-name">학원 이름</Label>
+                  <Input
+                    id="academy-name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="예: 반포 줄넘기 학원"
+                  />
                 </div>
-              ))}
-              <p className="mt-2 text-xs text-white/30">
-                총 {rows.length}명
-              </p>
-            </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="academy-phone">원장님 연락처 (선택)</Label>
+                  <Input
+                    id="academy-phone"
+                    value={contactPhone}
+                    onChange={(e) => setContactPhone(e.target.value)}
+                    placeholder="010-0000-0000"
+                  />
+                </div>
+                <Button
+                  onClick={submitAcademy}
+                  disabled={loading || !name.trim()}
+                  className="mt-2 h-11 w-full rounded-full"
+                >
+                  다음
+                </Button>
+              </CardContent>
+            </>
+          )}
 
-            <button
-              onClick={confirmUpload}
-              disabled={loading}
-              className="h-12 rounded-xl bg-white font-semibold text-black disabled:opacity-40"
-            >
-              확정하고 시작하기
-            </button>
-          </div>
+          {step === "upload" && (
+            <>
+              <CardHeader>
+                <CardTitle>원생 명단을 올려주세요</CardTitle>
+                <CardDescription>
+                  쓰시던 엑셀이나 CSV를 그대로 올리면 돼요. 첫 줄은 이름,
+                  전화번호 같은 컬럼 이름이어야 해요.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <label
+                  htmlFor="roster-file"
+                  className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-input px-4 py-10 text-center transition-colors hover:bg-muted/50"
+                >
+                  <UploadCloud className="size-6 text-muted-foreground" />
+                  <span className="text-sm font-medium text-foreground">
+                    파일 선택하기
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    .xlsx · .xls · .csv
+                  </span>
+                  <input
+                    id="roster-file"
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    onChange={handleFile}
+                    className="sr-only"
+                  />
+                </label>
+              </CardContent>
+            </>
+          )}
+
+          {step === "map" && (
+            <>
+              <CardHeader>
+                <CardTitle>컬럼을 확인해주세요</CardTitle>
+                <CardDescription>
+                  {fileName && (
+                    <>
+                      <span className="font-medium text-foreground">
+                        {fileName}
+                      </span>{" "}
+                      ·{" "}
+                    </>
+                  )}
+                  어떤 컬럼이 이름이고 전화번호인지 확인해주세요.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <Label>이름 컬럼</Label>
+                    <Select
+                      value={String(nameCol)}
+                      onValueChange={(v) => setNameCol(Number(v))}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {headers.map((h, i) => (
+                          <SelectItem key={i} value={String(i)}>
+                            {h}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label>전화번호 컬럼</Label>
+                    <Select
+                      value={String(phoneCol)}
+                      onValueChange={(v) => setPhoneCol(Number(v))}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {headers.map((h, i) => (
+                          <SelectItem key={i} value={String(i)}>
+                            {h}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="overflow-hidden rounded-xl border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>이름</TableHead>
+                        <TableHead className="text-right">전화번호</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rows.slice(0, 3).map((r, i) => (
+                        <TableRow key={i}>
+                          <TableCell>{r[nameCol]}</TableCell>
+                          <TableCell className="text-right text-muted-foreground">
+                            {r[phoneCol]}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  총 {rows.length}명이 업로드됩니다
+                </p>
+
+                <Button
+                  onClick={confirmUpload}
+                  disabled={loading}
+                  className="h-11 w-full rounded-full"
+                >
+                  확정하고 시작하기
+                </Button>
+              </CardContent>
+            </>
+          )}
+        </Card>
+
+        {error && (
+          <Alert variant="destructive" className="mt-4">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
-
-        {error && <p className="mt-4 text-sm text-rose-400">{error}</p>}
       </div>
     </div>
   );
