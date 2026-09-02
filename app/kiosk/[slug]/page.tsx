@@ -200,7 +200,15 @@ export default function KioskPage() {
         : "from-indigo-500/20 via-transparent";
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0b0f1a] p-6">
+    <div
+      className="relative flex min-h-dvh touch-manipulation select-none items-center justify-center overflow-y-auto overflow-x-hidden bg-[#0b0f1a] p-6"
+      style={{
+        paddingTop: "max(1.5rem, env(safe-area-inset-top))",
+        paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+        paddingLeft: "max(1.5rem, env(safe-area-inset-left))",
+        paddingRight: "max(1.5rem, env(safe-area-inset-right))",
+      }}
+    >
       <div
         className={`pointer-events-none absolute inset-0 bg-gradient-to-b ${resultTone} to-transparent transition-colors duration-500`}
       />
@@ -209,6 +217,10 @@ export default function KioskPage() {
       <button
         onClick={() => setShowLog(true)}
         className="absolute right-5 top-5 flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-medium text-white/40 backdrop-blur-sm active:bg-white/10"
+        style={{
+          top: "max(1.25rem, env(safe-area-inset-top))",
+          right: "max(1.25rem, env(safe-area-inset-right))",
+        }}
       >
         오늘 출석
       </button>
