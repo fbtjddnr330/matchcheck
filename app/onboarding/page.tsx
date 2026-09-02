@@ -6,6 +6,14 @@ import * as XLSX from "xlsx";
 
 type Step = "academy" | "upload" | "map";
 
+function decodeCsv(buf: ArrayBuffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buf);
+  } catch {
+    return new TextDecoder("euc-kr").decode(buf);
+  }
+}
+
 export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("academy");
@@ -48,7 +56,13 @@ export default function OnboardingPage() {
     setError(null);
     try {
       const buf = await file.arrayBuffer();
-      const workbook = XLSX.read(buf, { type: "array" });
+      const isCsv = file.name.toLowerCase().endsWith(".csv");
+
+      // CSV는 텍스트 인코딩이 파일마다 다를 수 있어(한국 엑셀 기본값은 UTF-8이
+      // 아닌 EUC-KR인 경우가 많음) 직접 디코딩해서 깨짐을 방지한다.
+      const workbook = isCsv
+        ? XLSX.read(decodeCsv(buf), { type: "string" })
+        : XLSX.read(buf, { type: "array" });
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const data = XLSX.utils.sheet_to_json<string[]>(sheet, {
         header: 1,
