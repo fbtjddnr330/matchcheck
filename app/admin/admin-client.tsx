@@ -6,6 +6,11 @@ import { supabaseBrowser } from "@/lib/supabase-browser";
 
 type Student = { id: string; name: string; phone_last4: string };
 type Checkin = { checkedInAt: string; studentName: string };
+type StudentHistory = {
+  total: number;
+  monthly: { month: string; count: number }[];
+  checkedInAt: string[];
+};
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleString("ko-KR", {
@@ -14,6 +19,11 @@ function formatTime(iso: string) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function formatMonth(month: string) {
+  const [, m] = month.split("-");
+  return `${Number(m)}월`;
 }
 
 export default function AdminClient({
@@ -30,6 +40,14 @@ export default function AdminClient({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [copied, setCopied] = useState(false);
+  const [query, setQuery] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [history, setHistory] = useState<Record<string, StudentHistory>>({});
+  const [historyLoading, setHistoryLoading] = useState<string | null>(null);
+
+  const filteredList = query.trim()
+    ? list.filter((s) => s.name.includes(query.trim()))
+    : list;
 
   const kioskUrl =
     typeof window !== "undefined"
@@ -73,6 +91,32 @@ export default function AdminClient({
   async function removeStudent(id: string) {
     setList((prev) => prev.filter((s) => s.id !== id));
     await fetch(`/api/admin/students/${id}`, { method: "DELETE" });
+  }
+
+  async function toggleHistory(id: string) {
+    if (expandedId === id) {
+      setExpandedId(null);
+      return;
+    }
+    setExpandedId(id);
+    if (history[id]) return;
+    setHistoryLoading(id);
+    try {
+      const res = await fetch(`/api/admin/students/${id}/checkins`);
+      const data = await res.json();
+      if (data.status === "ok") {
+        setHistory((prev) => ({
+          ...prev,
+          [id]: {
+            total: data.total,
+            monthly: data.monthly,
+            checkedInAt: data.checkedInAt,
+          },
+        }));
+      }
+    } finally {
+      setHistoryLoading(null);
+    }
   }
 
   return (
@@ -123,24 +167,82 @@ export default function AdminClient({
             추가
           </button>
         </div>
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="이름으로 검색"
+          className="mb-3 h-10 w-full rounded-lg border border-white/10 bg-white/[0.06] px-3 text-sm"
+        />
         <div className="flex flex-col divide-y divide-white/5 rounded-2xl border border-white/10 bg-white/[0.02]">
-          {list.length === 0 && (
-            <p className="p-4 text-sm text-white/30">등록된 원생이 없어요</p>
+          {filteredList.length === 0 && (
+            <p className="p-4 text-sm text-white/30">
+              {query.trim() ? "일치하는 원생이 없어요" : "등록된 원생이 없어요"}
+            </p>
           )}
-          {list.map((s) => (
-            <div key={s.id} className="flex items-center justify-between px-4 py-3">
-              <span className="text-sm">{s.name}</span>
-              <div className="flex items-center gap-3">
-                <span className="text-sm text-white/40">
-                  ···{s.phone_last4}
-                </span>
-                <button
-                  onClick={() => removeStudent(s.id)}
-                  className="text-xs text-white/30"
-                >
-                  삭제
-                </button>
+          {filteredList.map((s) => (
+            <div key={s.id}>
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => toggleHistory(s.id)}
+                onKeyDown={(e) => e.key === "Enter" && toggleHistory(s.id)}
+                className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left"
+              >
+                <span className="text-sm">{s.name}</span>
+                <div className="flex items-center gap-3">
+                  <span className="text-sm text-white/40">
+                    ···{s.phone_last4}
+                  </span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeStudent(s.id);
+                    }}
+                    className="text-xs text-white/30"
+                  >
+                    삭제
+                  </button>
+                </div>
               </div>
+
+              {expandedId === s.id && (
+                <div className="border-t border-white/5 bg-black/20 px-4 py-3">
+                  {historyLoading === s.id && (
+                    <p className="text-xs text-white/30">불러오는 중...</p>
+                  )}
+                  {history[s.id] && (
+                    <>
+                      <p className="mb-2 text-xs text-white/50">
+                        총 {history[s.id].total}회 체크인
+                      </p>
+                      {history[s.id].monthly.length > 0 && (
+                        <div className="mb-3 flex flex-wrap gap-2">
+                          {history[s.id].monthly.map((m) => (
+                            <span
+                              key={m.month}
+                              className="rounded-full bg-white/10 px-2 py-1 text-xs text-white/60"
+                            >
+                              {formatMonth(m.month)} {m.count}회
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="max-h-48 overflow-y-auto">
+                        {history[s.id].checkedInAt.length === 0 && (
+                          <p className="text-xs text-white/30">
+                            체크인 기록이 없어요
+                          </p>
+                        )}
+                        {history[s.id].checkedInAt.map((t, i) => (
+                          <p key={i} className="py-0.5 text-xs text-white/40">
+                            {formatTime(t)}
+                          </p>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </div>
