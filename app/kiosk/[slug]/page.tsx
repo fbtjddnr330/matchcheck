@@ -148,13 +148,13 @@ function ChosungPicker({
 
   if (!selected) {
     return (
-      <div className="grid grid-cols-5 gap-3">
+      <div className="grid w-full grid-cols-4 gap-3 portrait:grid-cols-3 landscape:grid-cols-5 landscape:gap-4">
         {available.map((c) => (
           <button
             key={c}
             onClick={() => setSelected(c)}
             disabled={disabled}
-            className="flex h-16 w-16 items-center justify-center rounded-full border border-slate-100 bg-white text-2xl font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+            className="aspect-square w-full rounded-full border border-slate-100 bg-white text-3xl font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
           >
             {c}
           </button>
@@ -164,20 +164,22 @@ function ChosungPicker({
   }
 
   return (
-    <div className="flex flex-col items-center gap-4">
+    <div className="flex w-full flex-col items-center gap-4">
       <button
         onClick={() => setSelected(null)}
-        className="self-start text-sm font-semibold text-slate-400 active:text-slate-600"
+        disabled={disabled}
+        className="flex items-center gap-1.5 self-start rounded-2xl border border-rose-100 bg-rose-50 px-5 py-3 text-base font-bold text-rose-400 shadow-sm transition-all active:scale-95 active:bg-rose-100 disabled:opacity-40"
       >
-        ← 다시 선택
+        <span className="text-xl leading-none">←</span>
+        다시 선택
       </button>
-      <div className="flex max-w-sm flex-wrap justify-center gap-2.5">
+      <div className="grid w-full grid-cols-2 gap-3 portrait:grid-cols-2 landscape:grid-cols-3">
         {matches.map((s) => (
           <button
             key={s.id}
             onClick={() => onSelectStudent(s.id)}
             disabled={disabled}
-            className="rounded-2xl border border-slate-100 bg-white px-5 py-3 text-base font-semibold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-violet-50 disabled:opacity-40"
+            className="w-full rounded-2xl border border-slate-100 bg-white px-4 py-6 text-xl font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-violet-50 disabled:opacity-40"
           >
             {s.name}
           </button>
@@ -326,7 +328,11 @@ export default function KioskPage() {
         <TodayLog slug={slug} onClose={() => setShowLog(false)} />
       )}
 
-      <div className="relative flex w-full max-w-md flex-col items-center">
+      <div
+        className={`relative flex w-full flex-col items-center ${
+          !result && checkinMode === "chosung" ? "max-w-2xl" : "max-w-md"
+        }`}
+      >
         {!result && checkinMode === "phone_last4" && (
           <div className="animate-fade-in-up flex flex-col items-center">
             {academyName && (
@@ -359,7 +365,7 @@ export default function KioskPage() {
         )}
 
         {!result && checkinMode === "chosung" && (
-          <div className="animate-fade-in-up flex flex-col items-center">
+          <div className="animate-fade-in-up flex w-full flex-col items-center">
             {academyName && (
               <p className="mb-2 text-sm font-bold tracking-wide text-violet-500">
                 {academyName}
