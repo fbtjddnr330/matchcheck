@@ -7,6 +7,7 @@ type Student = { id: string; name: string };
 type Result =
   | { status: "single"; student: Student; checkedInAt: string }
   | { status: "multiple"; students: Student[] }
+  | { status: "duplicate_confirm"; student: Student; count: number }
   | { status: "not_found" }
   | { status: "invalid" };
 type TodayCheckin = { checkedInAt: string; name: string };
@@ -155,24 +156,32 @@ export default function KioskPage() {
       });
       const data: Result = await res.json();
       setResult(data);
-      if (data.status !== "multiple") {
+      if (data.status !== "multiple" && data.status !== "duplicate_confirm") {
         setTimeout(reset, 2500);
       }
+    } catch {
+      setResult({ status: "invalid" });
+      setTimeout(reset, 2500);
     } finally {
       setLoading(false);
     }
   }
 
-  async function confirmStudent(studentId: string) {
+  async function confirmStudent(studentId: string, force: boolean) {
     setLoading(true);
     try {
       const res = await fetch("/api/checkin/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, studentId }),
+        body: JSON.stringify({ slug, studentId, force }),
       });
       const data: Result = await res.json();
       setResult(data);
+      if (data.status !== "duplicate_confirm") {
+        setTimeout(reset, 2500);
+      }
+    } catch {
+      setResult({ status: "invalid" });
       setTimeout(reset, 2500);
     } finally {
       setLoading(false);
@@ -193,12 +202,20 @@ export default function KioskPage() {
     setDigits(digits.slice(0, -1));
   }
 
+  useEffect(() => {
+    if (result?.status !== "duplicate_confirm") return;
+    const t = setTimeout(reset, 8000);
+    return () => clearTimeout(t);
+  }, [result]);
+
   const resultTone =
     result?.status === "single"
       ? "from-emerald-300/25 via-transparent"
       : result?.status === "not_found" || result?.status === "invalid"
         ? "from-rose-300/25 via-transparent"
-        : "from-violet-300/20 via-transparent";
+        : result?.status === "duplicate_confirm"
+          ? "from-amber-300/20 via-transparent"
+          : "from-violet-300/20 via-transparent";
 
   return (
     <div
@@ -276,7 +293,7 @@ export default function KioskPage() {
               {result.students.map((s) => (
                 <button
                   key={s.id}
-                  onClick={() => confirmStudent(s.id)}
+                  onClick={() => confirmStudent(s.id, false)}
                   disabled={loading}
                   className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-6 py-4 text-lg font-semibold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-violet-50"
                 >
@@ -286,6 +303,39 @@ export default function KioskPage() {
                   {s.name}
                 </button>
               ))}
+            </div>
+          </div>
+        )}
+
+        {result?.status === "duplicate_confirm" && (
+          <div className="animate-fade-in-up flex flex-col items-center gap-6 text-center">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-100 text-4xl">
+              🤔
+            </div>
+            <h2 className="text-xl font-bold text-slate-800">
+              {result.student.name}
+              <span className="text-slate-400">님, </span>
+              오늘 이미
+              <br />
+              <span className="text-amber-500">{result.count}번</span> 출석했어요
+              <br />
+              <span className="text-slate-400">또 출석하시겠어요?</span>
+            </h2>
+            <div className="flex gap-3">
+              <button
+                onClick={reset}
+                disabled={loading}
+                className="rounded-2xl border border-slate-100 bg-white px-6 py-3.5 text-base font-semibold text-slate-500 shadow-sm transition-all active:scale-95 active:bg-slate-50"
+              >
+                아니요
+              </button>
+              <button
+                onClick={() => confirmStudent(result.student.id, true)}
+                disabled={loading}
+                className="rounded-2xl border border-emerald-100 bg-emerald-500 px-6 py-3.5 text-base font-semibold text-white shadow-[0_4px_16px_-4px_rgba(16,185,129,0.4)] transition-all active:scale-95 active:bg-emerald-600"
+              >
+                네, 출석할게요
+              </button>
             </div>
           </div>
         )}

@@ -1,18 +1,8 @@
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
+import { startOfTodayKstIso } from "@/lib/kst";
 import AdminClient from "./admin-client";
-
-function startOfTodayKstIso() {
-  const now = new Date();
-  const kstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
-  const kstMidnightUtc = Date.UTC(
-    kstNow.getUTCFullYear(),
-    kstNow.getUTCMonth(),
-    kstNow.getUTCDate()
-  );
-  return new Date(kstMidnightUtc - 9 * 60 * 60 * 1000).toISOString();
-}
 
 export default async function AdminPage() {
   const auth = await supabaseServer();

@@ -1,16 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-
-function startOfTodayKstIso() {
-  const now = new Date();
-  const kstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
-  const kstMidnightUtc = Date.UTC(
-    kstNow.getUTCFullYear(),
-    kstNow.getUTCMonth(),
-    kstNow.getUTCDate()
-  );
-  return new Date(kstMidnightUtc - 9 * 60 * 60 * 1000).toISOString();
-}
+import { startOfTodayKstIso } from "@/lib/kst";
 
 export async function GET(
   _req: NextRequest,

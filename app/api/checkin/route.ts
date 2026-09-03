@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { performCheckin } from "@/lib/checkin";
 
 export async function POST(req: NextRequest) {
   const { slug, last4 } = await req.json();
@@ -35,15 +36,7 @@ export async function POST(req: NextRequest) {
   }
 
   const student = students[0];
-  const { data: checkin } = await supabase
-    .from("checkins")
-    .insert({ student_id: student.id, academy_id: academy.id })
-    .select("checked_in_at")
-    .single();
+  const result = await performCheckin(supabase, academy.id, student, false);
 
-  return NextResponse.json({
-    status: "single",
-    student,
-    checkedInAt: checkin?.checked_in_at,
-  });
+  return NextResponse.json(result);
 }
