@@ -101,7 +101,7 @@ function Keypad({
           key={d}
           onClick={() => onDigit(d)}
           disabled={disabled}
-          className="h-20 w-20 rounded-full border border-slate-100 bg-white text-3xl font-bold tabular-nums text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+          className="flex h-20 w-20 items-center justify-center rounded-full border border-slate-100 bg-white text-3xl font-bold leading-none tabular-nums text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
         >
           {d}
         </button>
@@ -109,14 +109,15 @@ function Keypad({
       <button
         onClick={onBackspace}
         disabled={disabled}
-        className="flex h-20 w-20 items-center justify-center rounded-full text-sm font-semibold text-slate-300 transition-all duration-100 active:scale-90 active:text-slate-500 disabled:opacity-40"
+        className="flex h-20 w-20 flex-col items-center justify-center gap-0.5 rounded-full border border-rose-100 bg-rose-50 text-rose-400 transition-all duration-100 active:scale-90 active:bg-rose-100 active:text-rose-500 disabled:opacity-40"
       >
-        지우기
+        <span className="text-2xl leading-none">⌫</span>
+        <span className="text-[11px] font-bold leading-none">지우기</span>
       </button>
       <button
         onClick={() => onDigit("0")}
         disabled={disabled}
-        className="h-20 w-20 rounded-full border border-slate-100 bg-white text-3xl font-bold tabular-nums text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+        className="flex h-20 w-20 items-center justify-center rounded-full border border-slate-100 bg-white text-3xl font-bold leading-none tabular-nums text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
       >
         0
       </button>
@@ -244,7 +245,7 @@ export default function KioskPage() {
               전화번호 뒷 4자리
             </h1>
             <p className="mb-10 text-sm text-slate-400">
-              본인 또는 부모님 번호를 입력하세요
+              부모님 전화번호 뒷 4자리를 입력해주세요.
             </p>
 
             <div className="mb-10 flex gap-5">
