@@ -87,7 +87,12 @@ export default function AdminClient({
   checkedInTodayIds,
   checkins,
 }: {
-  academy: { id: string; slug: string; name: string };
+  academy: {
+    id: string;
+    slug: string;
+    name: string;
+    checkin_mode: string;
+  };
   students: Student[];
   checkedInTodayIds: string[];
   checkins: Checkin[];
@@ -102,6 +107,8 @@ export default function AdminClient({
   const [attendanceFilter, setAttendanceFilter] = useState<"all" | "absent">(
     "all"
   );
+  const [checkinMode, setCheckinMode] = useState(academy.checkin_mode);
+  const [modeSaving, setModeSaving] = useState(false);
 
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [history, setHistory] = useState<Record<string, StudentHistory>>({});
@@ -122,6 +129,28 @@ export default function AdminClient({
     typeof window !== "undefined"
       ? `${location.origin}/kiosk/${academy.slug}`
       : `/kiosk/${academy.slug}`;
+
+  async function changeCheckinMode(mode: "phone_last4" | "chosung") {
+    if (mode === checkinMode || modeSaving) return;
+    setModeSaving(true);
+    const prev = checkinMode;
+    setCheckinMode(mode);
+    try {
+      const res = await fetch("/api/admin/academy", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ checkinMode: mode }),
+      });
+      const data = await res.json();
+      if (data.status !== "ok") {
+        setCheckinMode(prev);
+      }
+    } catch {
+      setCheckinMode(prev);
+    } finally {
+      setModeSaving(false);
+    }
+  }
 
   async function logout() {
     const supabase = supabaseBrowser();
@@ -275,6 +304,50 @@ export default function AdminClient({
               {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm">체크인 방식</CardTitle>
+          <CardDescription>
+            학생이 본인을 확인하는 방법이에요. 언제든 바꿔도 이전 출결
+            기록에는 영향이 없어요.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2 sm:flex-row">
+          <button
+            onClick={() => changeCheckinMode("phone_last4")}
+            disabled={modeSaving}
+            className={`flex-1 rounded-xl border p-3 text-left transition-colors disabled:opacity-60 ${
+              checkinMode === "phone_last4"
+                ? "border-primary bg-primary/5"
+                : "border-border"
+            }`}
+          >
+            <p className="text-sm font-semibold text-foreground">
+              전화번호 뒷 4자리
+            </p>
+            <p className="text-xs text-muted-foreground">
+              숫자패드로 빠르게 입력
+            </p>
+          </button>
+          <button
+            onClick={() => changeCheckinMode("chosung")}
+            disabled={modeSaving}
+            className={`flex-1 rounded-xl border p-3 text-left transition-colors disabled:opacity-60 ${
+              checkinMode === "chosung"
+                ? "border-primary bg-primary/5"
+                : "border-border"
+            }`}
+          >
+            <p className="text-sm font-semibold text-foreground">
+              이름 초성
+            </p>
+            <p className="text-xs text-muted-foreground">
+              어린 원생이나 소규모 학원에 적합
+            </p>
+          </button>
         </CardContent>
       </Card>
 

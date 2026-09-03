@@ -2,8 +2,10 @@
 
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CHOSUNG_LIST, getChosung } from "@/lib/chosung";
 
 type Student = { id: string; name: string };
+type CheckinMode = "phone_last4" | "chosung";
 type Result =
   | { status: "single"; student: Student; checkedInAt: string }
   | { status: "multiple"; students: Student[] }
@@ -126,24 +128,98 @@ function Keypad({
   );
 }
 
+function ChosungPicker({
+  roster,
+  onSelectStudent,
+  disabled,
+}: {
+  roster: Student[];
+  onSelectStudent: (id: string) => void;
+  disabled: boolean;
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const available = CHOSUNG_LIST.filter((c) =>
+    roster.some((s) => getChosung(s.name[0]) === c)
+  );
+  const matches = selected
+    ? roster.filter((s) => getChosung(s.name[0]) === selected)
+    : [];
+
+  if (!selected) {
+    return (
+      <div className="grid grid-cols-5 gap-3">
+        {available.map((c) => (
+          <button
+            key={c}
+            onClick={() => setSelected(c)}
+            disabled={disabled}
+            className="flex h-16 w-16 items-center justify-center rounded-full border border-slate-100 bg-white text-2xl font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <button
+        onClick={() => setSelected(null)}
+        className="self-start text-sm font-semibold text-slate-400 active:text-slate-600"
+      >
+        ← 다시 선택
+      </button>
+      <div className="flex max-w-sm flex-wrap justify-center gap-2.5">
+        {matches.map((s) => (
+          <button
+            key={s.id}
+            onClick={() => onSelectStudent(s.id)}
+            disabled={disabled}
+            className="rounded-2xl border border-slate-100 bg-white px-5 py-3 text-base font-semibold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-violet-50 disabled:opacity-40"
+          >
+            {s.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function KioskPage() {
   const { slug } = useParams<{ slug: string }>();
   const [academyName, setAcademyName] = useState<string | null>(null);
+  const [checkinMode, setCheckinMode] = useState<CheckinMode | null>(null);
+  const [roster, setRoster] = useState<Student[] | null>(null);
   const [digits, setDigits] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [showLog, setShowLog] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
 
   useEffect(() => {
     fetch(`/api/academy/${slug}`)
       .then((r) => r.json())
-      .then((d) => setAcademyName(d.name ?? null))
-      .catch(() => {});
+      .then((d) => {
+        setAcademyName(d.name ?? null);
+        setCheckinMode(d.checkinMode === "chosung" ? "chosung" : "phone_last4");
+      })
+      .catch(() => setCheckinMode("phone_last4"));
   }, [slug]);
+
+  useEffect(() => {
+    if (checkinMode !== "chosung") return;
+    fetch(`/api/kiosk/${slug}/roster`)
+      .then((r) => r.json())
+      .then((d) => setRoster(d.students ?? []))
+      .catch(() => setRoster([]));
+  }, [checkinMode, slug]);
 
   function reset() {
     setDigits("");
     setResult(null);
+    setResetKey((k) => k + 1);
   }
 
   async function submitLast4(last4: string) {
@@ -251,7 +327,7 @@ export default function KioskPage() {
       )}
 
       <div className="relative flex w-full max-w-md flex-col items-center">
-        {!result && (
+        {!result && checkinMode === "phone_last4" && (
           <div className="animate-fade-in-up flex flex-col items-center">
             {academyName && (
               <p className="mb-2 text-sm font-bold tracking-wide text-violet-500">
@@ -279,6 +355,34 @@ export default function KioskPage() {
             </div>
 
             <Keypad onDigit={pressDigit} onBackspace={backspace} disabled={loading} />
+          </div>
+        )}
+
+        {!result && checkinMode === "chosung" && (
+          <div className="animate-fade-in-up flex flex-col items-center">
+            {academyName && (
+              <p className="mb-2 text-sm font-bold tracking-wide text-violet-500">
+                {academyName}
+              </p>
+            )}
+            <h1 className="mb-1 text-2xl font-extrabold text-slate-800">
+              이름 초성을 눌러주세요
+            </h1>
+            <p className="mb-10 text-sm text-slate-400">
+              내 이름 첫 글자의 초성을 골라주세요
+            </p>
+
+            {roster === null && (
+              <p className="text-sm text-slate-300">불러오는 중...</p>
+            )}
+            {roster && (
+              <ChosungPicker
+                key={resetKey}
+                roster={roster}
+                onSelectStudent={(id) => confirmStudent(id, false)}
+                disabled={loading}
+              />
+            )}
           </div>
         )}
 

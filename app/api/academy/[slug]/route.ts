@@ -10,7 +10,7 @@ export async function GET(
 
   const { data: academy } = await supabase
     .from("academies")
-    .select("name")
+    .select("name, checkin_mode")
     .eq("slug", slug)
     .single();
 
@@ -18,5 +18,8 @@ export async function GET(
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
 
-  return NextResponse.json({ name: academy.name });
+  return NextResponse.json({
+    name: academy.name,
+    checkinMode: academy.checkin_mode,
+  });
 }

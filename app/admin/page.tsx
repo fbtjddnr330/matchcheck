@@ -17,7 +17,7 @@ export default async function AdminPage() {
   const supabase = supabaseAdmin();
   const { data: academy } = await supabase
     .from("academies")
-    .select("id, slug, name")
+    .select("id, slug, name, checkin_mode")
     .eq("owner_user_id", user.id)
     .maybeSingle();
 
