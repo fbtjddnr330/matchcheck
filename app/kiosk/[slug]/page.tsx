@@ -36,30 +36,30 @@ function TodayLog({
 
   return (
     <div
-      className="fixed inset-0 z-20 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-20 flex items-end justify-center bg-slate-900/30 backdrop-blur-sm sm:items-center"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-fade-in-up flex max-h-[80vh] w-full max-w-sm flex-col rounded-t-3xl border border-white/10 bg-[#12172a] p-5 shadow-2xl sm:rounded-3xl"
+        className="animate-fade-in-up flex max-h-[80vh] w-full max-w-sm flex-col rounded-t-3xl border border-slate-100 bg-white p-5 shadow-2xl sm:rounded-3xl"
       >
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">오늘 출석 현황</h2>
+          <h2 className="text-lg font-bold text-slate-800">오늘 출석 현황</h2>
           <button
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white/40 active:bg-white/10"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-300 active:bg-slate-100"
           >
             ✕
           </button>
         </div>
 
         {checkins === null && (
-          <p className="py-8 text-center text-sm text-white/30">
+          <p className="py-8 text-center text-sm text-slate-300">
             불러오는 중...
           </p>
         )}
         {checkins?.length === 0 && (
-          <p className="py-8 text-center text-sm text-white/30">
+          <p className="py-8 text-center text-sm text-slate-300">
             아직 오늘 체크인한 친구가 없어요
           </p>
         )}
@@ -68,12 +68,12 @@ function TodayLog({
             {checkins.map((c, i) => (
               <div
                 key={i}
-                className="flex items-center justify-between rounded-xl px-3 py-2.5 odd:bg-white/[0.04]"
+                className="flex items-center justify-between rounded-xl px-3 py-2.5 odd:bg-slate-50"
               >
-                <span className="text-sm font-medium text-white">
+                <span className="text-sm font-medium text-slate-700">
                   {c.name}
                 </span>
-                <span className="text-sm tabular-nums text-white/40">
+                <span className="text-sm tabular-nums text-slate-400">
                   {formatTime(c.checkedInAt)}
                 </span>
               </div>
@@ -101,7 +101,7 @@ function Keypad({
           key={d}
           onClick={() => onDigit(d)}
           disabled={disabled}
-          className="h-20 w-20 rounded-full border border-white/10 bg-white/[0.06] text-3xl font-medium tabular-nums text-white shadow-lg backdrop-blur-sm transition-all duration-100 active:scale-90 active:bg-white/20 disabled:opacity-40"
+          className="h-20 w-20 rounded-full border border-slate-100 bg-white text-3xl font-bold tabular-nums text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
         >
           {d}
         </button>
@@ -109,14 +109,14 @@ function Keypad({
       <button
         onClick={onBackspace}
         disabled={disabled}
-        className="flex h-20 w-20 items-center justify-center rounded-full text-sm font-medium text-white/40 transition-all duration-100 active:scale-90 active:text-white/70 disabled:opacity-40"
+        className="flex h-20 w-20 items-center justify-center rounded-full text-sm font-semibold text-slate-300 transition-all duration-100 active:scale-90 active:text-slate-500 disabled:opacity-40"
       >
         지우기
       </button>
       <button
         onClick={() => onDigit("0")}
         disabled={disabled}
-        className="h-20 w-20 rounded-full border border-white/10 bg-white/[0.06] text-3xl font-medium tabular-nums text-white shadow-lg backdrop-blur-sm transition-all duration-100 active:scale-90 active:bg-white/20 disabled:opacity-40"
+        className="h-20 w-20 rounded-full border border-slate-100 bg-white text-3xl font-bold tabular-nums text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
       >
         0
       </button>
@@ -194,14 +194,14 @@ export default function KioskPage() {
 
   const resultTone =
     result?.status === "single"
-      ? "from-emerald-500/25 via-transparent"
+      ? "from-emerald-300/25 via-transparent"
       : result?.status === "not_found" || result?.status === "invalid"
-        ? "from-rose-500/20 via-transparent"
-        : "from-indigo-500/20 via-transparent";
+        ? "from-rose-300/25 via-transparent"
+        : "from-violet-300/20 via-transparent";
 
   return (
     <div
-      className="relative flex min-h-dvh touch-manipulation select-none items-center justify-center overflow-y-auto overflow-x-hidden bg-[#0b0f1a] p-6"
+      className="relative flex min-h-dvh touch-manipulation select-none items-center justify-center overflow-y-auto overflow-x-hidden bg-gradient-to-br from-orange-50 via-rose-50 to-indigo-50 p-6"
       style={{
         paddingTop: "max(1.5rem, env(safe-area-inset-top))",
         paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
@@ -212,11 +212,14 @@ export default function KioskPage() {
       <div
         className={`pointer-events-none absolute inset-0 bg-gradient-to-b ${resultTone} to-transparent transition-colors duration-500`}
       />
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-indigo-600/20 blur-[100px]" />
+      <div className="pointer-events-none absolute -top-32 -left-24 h-80 w-80 rounded-full bg-amber-300/40 blur-[100px]" />
+      <div className="pointer-events-none absolute -top-40 right-0 h-96 w-96 rounded-full bg-sky-300/35 blur-[100px]" />
+      <div className="pointer-events-none absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-violet-300/30 blur-[110px]" />
+      <div className="pointer-events-none absolute bottom-0 right-0 h-72 w-72 rounded-full bg-pink-300/30 blur-[100px]" />
 
       <button
         onClick={() => setShowLog(true)}
-        className="absolute right-5 top-5 flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-medium text-white/40 backdrop-blur-sm active:bg-white/10"
+        className="absolute right-5 top-5 flex items-center gap-1.5 rounded-full border border-slate-100 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-500 shadow-sm backdrop-blur-sm active:bg-white"
         style={{
           top: "max(1.25rem, env(safe-area-inset-top))",
           right: "max(1.25rem, env(safe-area-inset-right))",
@@ -233,14 +236,14 @@ export default function KioskPage() {
         {!result && (
           <div className="animate-fade-in-up flex flex-col items-center">
             {academyName && (
-              <p className="mb-2 text-sm font-medium tracking-wide text-indigo-300">
+              <p className="mb-2 text-sm font-bold tracking-wide text-violet-500">
                 {academyName}
               </p>
             )}
-            <h1 className="mb-1 text-2xl font-bold text-white">
+            <h1 className="mb-1 text-2xl font-extrabold text-slate-800">
               전화번호 뒷 4자리
             </h1>
-            <p className="mb-10 text-sm text-white/40">
+            <p className="mb-10 text-sm text-slate-400">
               본인 또는 부모님 번호를 입력하세요
             </p>
 
@@ -248,10 +251,10 @@ export default function KioskPage() {
               {[0, 1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="flex h-4 w-4 items-center justify-center border-b-2 border-white/20 pb-3"
+                  className="flex h-4 w-4 items-center justify-center border-b-2 border-slate-200 pb-3"
                 >
                   {digits[i] && (
-                    <span className="animate-dot-fill block h-3 w-3 rounded-full bg-indigo-400" />
+                    <span className="animate-dot-fill block h-3 w-3 rounded-full bg-violet-500" />
                   )}
                 </div>
               ))}
@@ -263,10 +266,10 @@ export default function KioskPage() {
 
         {result?.status === "multiple" && (
           <div className="animate-fade-in-up flex flex-col items-center gap-6">
-            <h2 className="text-center text-xl font-semibold text-white">
+            <h2 className="text-center text-xl font-bold text-slate-800">
               같은 번호를 쓰는 학생이 있어요
               <br />
-              <span className="text-white/50">본인을 선택하세요</span>
+              <span className="text-slate-400">본인을 선택하세요</span>
             </h2>
             <div className="flex flex-wrap justify-center gap-3">
               {result.students.map((s) => (
@@ -274,9 +277,9 @@ export default function KioskPage() {
                   key={s.id}
                   onClick={() => confirmStudent(s.id)}
                   disabled={loading}
-                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.06] px-6 py-4 text-lg font-medium text-white shadow-lg backdrop-blur-sm transition-all active:scale-95 active:bg-white/20"
+                  className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-6 py-4 text-lg font-semibold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-violet-50"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-500/30 text-sm font-bold text-indigo-200">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-100 text-sm font-bold text-violet-600">
                     {s.name[0]}
                   </span>
                   {s.name}
@@ -288,15 +291,15 @@ export default function KioskPage() {
 
         {result?.status === "single" && (
           <div className="animate-pop-in flex flex-col items-center gap-3 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/15 text-4xl">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 text-4xl">
               ✓
             </div>
-            <h2 className="text-3xl font-bold text-white">
+            <h2 className="text-3xl font-extrabold text-slate-800">
               {result.student.name}
-              <span className="text-white/50">님</span>
+              <span className="text-slate-400">님</span>
             </h2>
-            <p className="text-base text-emerald-300/80">출석 완료</p>
-            <p className="text-sm text-white/30">
+            <p className="text-base font-semibold text-emerald-500">출석 완료</p>
+            <p className="text-sm text-slate-400">
               {formatTime(result.checkedInAt)}
             </p>
           </div>
@@ -304,22 +307,22 @@ export default function KioskPage() {
 
         {result?.status === "not_found" && (
           <div className="animate-pop-in flex flex-col items-center gap-3 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-rose-500/15 text-4xl">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-rose-100 text-4xl">
               ✕
             </div>
-            <h2 className="text-2xl font-bold text-white">
+            <h2 className="text-2xl font-bold text-slate-800">
               등록된 번호를 찾을 수 없어요
             </h2>
-            <p className="text-sm text-white/40">선생님께 문의해주세요</p>
+            <p className="text-sm text-slate-400">선생님께 문의해주세요</p>
           </div>
         )}
 
         {result?.status === "invalid" && (
           <div className="animate-pop-in flex flex-col items-center gap-3 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-500/15 text-4xl">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-100 text-4xl">
               !
             </div>
-            <h2 className="text-2xl font-bold text-white">
+            <h2 className="text-2xl font-bold text-slate-800">
               잠시 후 다시 시도해주세요
             </h2>
           </div>

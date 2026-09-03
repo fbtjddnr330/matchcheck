@@ -6,7 +6,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#0b0f1a",
+  themeColor: "#fff7ed",
 };
 
 export default function KioskLayout({
