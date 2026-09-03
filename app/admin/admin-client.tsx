@@ -7,9 +7,11 @@ import {
   ChevronRight,
   Copy,
   LogOut,
+  Pencil,
   Plus,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { Button } from "@/components/ui/button";
@@ -52,7 +54,12 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-type Student = { id: string; name: string; phone_last4: string };
+type Student = {
+  id: string;
+  name: string;
+  phone_last4: string;
+  phone_full: string | null;
+};
 type Checkin = { checkedInAt: string; studentName: string };
 type StudentHistory = {
   total: number;
@@ -99,6 +106,11 @@ export default function AdminClient({
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [history, setHistory] = useState<Record<string, StudentHistory>>({});
   const [historyLoading, setHistoryLoading] = useState<string | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState(false);
 
   const presentCount = list.filter((s) => checkedToday.has(s.id)).length;
 
@@ -137,7 +149,12 @@ export default function AdminClient({
       setList((prev) =>
         [
           ...prev,
-          { id: crypto.randomUUID(), name: name.trim(), phone_last4: digits.slice(-4) },
+          {
+            id: crypto.randomUUID(),
+            name: name.trim(),
+            phone_last4: digits.slice(-4),
+            phone_full: digits,
+          },
         ].sort((a, b) => a.name.localeCompare(b.name))
       );
       setName("");
@@ -153,6 +170,8 @@ export default function AdminClient({
 
   async function openHistory(student: Student) {
     setActiveStudent(student);
+    setIsEditing(false);
+    setEditError(false);
     if (history[student.id]) return;
     setHistoryLoading(student.id);
     try {
@@ -174,6 +193,51 @@ export default function AdminClient({
   }
 
   const activeHistory = activeStudent ? history[activeStudent.id] : null;
+
+  function startEdit() {
+    if (!activeStudent) return;
+    setEditName(activeStudent.name);
+    setEditPhone(activeStudent.phone_full ?? "");
+    setEditError(false);
+    setIsEditing(true);
+  }
+
+  async function saveEdit() {
+    if (!activeStudent) return;
+    if (!editName.trim() || editPhone.replace(/\D/g, "").length < 4) {
+      setEditError(true);
+      return;
+    }
+    setEditSaving(true);
+    try {
+      const res = await fetch(`/api/admin/students/${activeStudent.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: editName, phone: editPhone }),
+      });
+      const data = await res.json();
+      if (data.status !== "ok") {
+        setEditError(true);
+        return;
+      }
+      const digits = editPhone.replace(/\D/g, "");
+      const updated: Student = {
+        ...activeStudent,
+        name: editName.trim(),
+        phone_last4: digits.slice(-4),
+        phone_full: digits,
+      };
+      setList((prev) =>
+        prev
+          .map((s) => (s.id === updated.id ? updated : s))
+          .sort((a, b) => a.name.localeCompare(b.name))
+      );
+      setActiveStudent(updated);
+      setIsEditing(false);
+    } finally {
+      setEditSaving(false);
+    }
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 bg-muted/30 p-6">
@@ -419,6 +483,64 @@ export default function AdminClient({
             <SheetDescription>출결 이력</SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-4 px-4 pb-4">
+            {activeStudent && !isEditing && (
+              <div className="flex items-center justify-between rounded-xl border bg-muted/40 px-3 py-2.5">
+                <span className="text-sm text-muted-foreground">
+                  전화번호 ···{activeStudent.phone_last4}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={startEdit}
+                  className="gap-1.5"
+                >
+                  <Pencil className="size-3.5" />
+                  정보 수정
+                </Button>
+              </div>
+            )}
+
+            {activeStudent && isEditing && (
+              <div className="flex flex-col gap-2 rounded-xl border p-3">
+                <Input
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="이름"
+                />
+                <Input
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  placeholder="전화번호"
+                />
+                {editError && (
+                  <p className="text-xs text-destructive">
+                    이름과 전화번호(4자리 이상)를 확인해주세요
+                  </p>
+                )}
+                <div className="flex justify-end gap-1.5">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsEditing(false)}
+                    className="gap-1"
+                  >
+                    <X className="size-3.5" />
+                    취소
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={saveEdit}
+                    disabled={editSaving}
+                    className="gap-1"
+                  >
+                    <Check className="size-3.5" />
+                    저장
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {activeStudent && historyLoading === activeStudent.id && (
               <p className="text-sm text-muted-foreground">불러오는 중...</p>
             )}

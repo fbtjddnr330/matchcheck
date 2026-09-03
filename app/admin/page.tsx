@@ -29,7 +29,7 @@ export default async function AdminPage() {
     await Promise.all([
       supabase
         .from("students")
-        .select("id, name, phone_last4")
+        .select("id, name, phone_last4, phone_full")
         .eq("academy_id", academy.id)
         .order("name"),
       supabase
