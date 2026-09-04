@@ -114,9 +114,9 @@ export default function AdminClient({
   const [phone, setPhone] = useState("");
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
-  const [attendanceFilter, setAttendanceFilter] = useState<"all" | "absent">(
-    "all"
-  );
+  const [attendanceFilter, setAttendanceFilter] = useState<
+    "all" | "present" | "absent"
+  >("all");
   const [checkinMode, setCheckinMode] = useState(academy.checkin_mode);
   const [modeSaving, setModeSaving] = useState(false);
 
@@ -143,7 +143,11 @@ export default function AdminClient({
 
   const filteredList = list
     .filter((s) => !query.trim() || s.name.includes(query.trim()))
-    .filter((s) => attendanceFilter === "all" || !checkedToday.has(s.id));
+    .filter((s) => {
+      if (attendanceFilter === "present") return checkedToday.has(s.id);
+      if (attendanceFilter === "absent") return !checkedToday.has(s.id);
+      return true;
+    });
 
   const kioskUrl =
     typeof window !== "undefined"
@@ -495,10 +499,17 @@ export default function AdminClient({
               </Button>
               <Button
                 size="sm"
+                variant={attendanceFilter === "present" ? "secondary" : "ghost"}
+                onClick={() => setAttendanceFilter("present")}
+              >
+                출석
+              </Button>
+              <Button
+                size="sm"
                 variant={attendanceFilter === "absent" ? "secondary" : "ghost"}
                 onClick={() => setAttendanceFilter("absent")}
               >
-                미출석만
+                미출석
               </Button>
             </div>
           </div>
@@ -524,7 +535,9 @@ export default function AdminClient({
                         ? "일치하는 원생이 없어요"
                         : attendanceFilter === "absent"
                           ? "전원 출석했어요"
-                          : "등록된 원생이 없어요"}
+                          : attendanceFilter === "present"
+                            ? "아직 출석한 원생이 없어요"
+                            : "등록된 원생이 없어요"}
                     </TableCell>
                   </TableRow>
                 )}
