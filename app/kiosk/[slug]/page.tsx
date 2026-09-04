@@ -149,29 +149,34 @@ function ChosungPicker({
 
   if (pending) {
     return (
-      <div className="flex w-full flex-col items-center gap-5">
+      <div className="flex w-full flex-col items-center gap-6 text-center">
+        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-violet-100 text-4xl">
+          🙋
+        </div>
         <p className="flex flex-wrap items-baseline justify-center gap-x-1.5">
-          <span className="text-5xl font-extrabold text-violet-600">
+          <span className="text-4xl font-extrabold text-violet-600">
             {pending.name}
           </span>
-          <span className="text-xl font-bold text-slate-400">
+          <span className="text-lg font-bold text-slate-400">
             님 맞나요?
           </span>
         </p>
-        <button
-          onClick={() => onSelectStudent(pending.id)}
-          disabled={disabled}
-          className="w-full rounded-2xl border border-violet-100 bg-violet-500 px-4 py-8 text-2xl font-bold text-white shadow-[0_4px_16px_-4px_rgba(99,102,241,0.4)] transition-all active:scale-95 active:bg-violet-600 disabled:opacity-40"
-        >
-          네, 맞아요
-        </button>
-        <button
-          onClick={() => setPending(null)}
-          disabled={disabled}
-          className="rounded-2xl px-5 py-2.5 text-base font-bold text-slate-400 transition-all active:scale-95 active:bg-rose-50 active:text-rose-400 disabled:opacity-40"
-        >
-          아니요, 다시 고를게요
-        </button>
+        <div className="flex w-full flex-col items-center gap-2">
+          <button
+            onClick={() => onSelectStudent(pending.id)}
+            disabled={disabled}
+            className="w-full rounded-full bg-violet-500 px-6 py-5 text-xl font-bold text-white shadow-[0_8px_24px_-6px_rgba(139,92,246,0.5)] transition-all active:scale-95 active:bg-violet-600 disabled:opacity-40"
+          >
+            네, 맞아요
+          </button>
+          <button
+            onClick={() => setPending(null)}
+            disabled={disabled}
+            className="rounded-full px-5 py-2.5 text-sm font-semibold text-slate-400 transition-all active:scale-95 active:bg-rose-50 active:text-rose-400 disabled:opacity-40"
+          >
+            아니요, 다시 고를게요
+          </button>
+        </div>
       </div>
     );
   }
