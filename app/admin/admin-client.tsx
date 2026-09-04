@@ -120,6 +120,7 @@ export default function AdminClient({
   const [checkinMode, setCheckinMode] = useState(academy.checkin_mode);
   const [modeSaving, setModeSaving] = useState(false);
 
+  const [addStudentOpen, setAddStudentOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadFileName, setUploadFileName] = useState<string | null>(null);
   const [uploadHeaders, setUploadHeaders] = useState<string[]>([]);
@@ -207,6 +208,7 @@ export default function AdminClient({
       );
       setName("");
       setPhone("");
+      setAddStudentOpen(false);
       router.refresh();
     }
   }
@@ -451,42 +453,28 @@ export default function AdminClient({
               /{list.length}명 출석
             </CardDescription>
           </div>
-          <Button
-            onClick={() => setUploadOpen(true)}
-            variant="outline"
-            size="sm"
-            className="shrink-0 gap-1.5"
-          >
-            <UploadCloud className="size-3.5" />
-            명단 업로드
-          </Button>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="이름"
-              className="sm:flex-1"
-            />
-            <Input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="전화번호"
-              className="sm:w-40"
-            />
+          <div className="flex shrink-0 gap-2">
             <Button
-              onClick={addStudent}
-              variant="secondary"
-              className="shrink-0 gap-1.5"
+              onClick={() => setAddStudentOpen(true)}
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
             >
-              <Plus className="size-4" />
-              추가
+              <Plus className="size-3.5" />
+              학생 추가
+            </Button>
+            <Button
+              onClick={() => setUploadOpen(true)}
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+            >
+              <UploadCloud className="size-3.5" />
+              명단 업로드
             </Button>
           </div>
-
-          <Separator />
-
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative sm:flex-1">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -644,6 +632,50 @@ export default function AdminClient({
           </div>
         </CardContent>
       </Card>
+
+      <Sheet
+        open={addStudentOpen}
+        onOpenChange={(open) => {
+          setAddStudentOpen(open);
+          if (!open) {
+            setName("");
+            setPhone("");
+          }
+        }}
+      >
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>학생 추가</SheetTitle>
+            <SheetDescription>원생 한 명을 명단에 추가해요.</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-3 px-4 pb-4">
+            <div className="flex flex-col gap-1.5">
+              <Label>이름</Label>
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="이름"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>전화번호</Label>
+              <Input
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="전화번호"
+              />
+            </div>
+            <Button
+              onClick={addStudent}
+              disabled={!name.trim() || phone.replace(/\D/g, "").length < 4}
+              className="mt-1 h-11 rounded-full"
+            >
+              <Plus className="size-4" />
+              추가
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <Sheet
         open={activeStudent !== null}
