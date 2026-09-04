@@ -129,31 +129,31 @@ function Keypad({
   disabled: boolean;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-4">
+    <div className="grid w-full grid-cols-3 gap-4">
       {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
         <button
           key={d}
           onClick={() => onDigit(d)}
           disabled={disabled}
-          className="flex h-20 w-20 items-center justify-center rounded-full border border-slate-100 bg-white text-3xl font-bold leading-none tabular-nums text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+          className="flex aspect-square w-full [container-type:inline-size] items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
         >
-          {d}
+          <span className="text-[36cqw] leading-none tabular-nums">{d}</span>
         </button>
       ))}
       <button
         onClick={onBackspace}
         disabled={disabled}
-        className="flex h-20 w-20 flex-col items-center justify-center gap-0.5 rounded-full border border-rose-100 bg-rose-50 text-rose-400 transition-all duration-100 active:scale-90 active:bg-rose-100 active:text-rose-500 disabled:opacity-40"
+        className="flex aspect-square w-full [container-type:inline-size] flex-col items-center justify-center gap-1 rounded-full border border-rose-100 bg-rose-50 text-rose-400 transition-all duration-100 active:scale-90 active:bg-rose-100 active:text-rose-500 disabled:opacity-40"
       >
-        <span className="text-2xl leading-none">⌫</span>
-        <span className="text-[11px] font-bold leading-none">지우기</span>
+        <span className="text-[26cqw] leading-none">⌫</span>
+        <span className="text-[13cqw] font-bold leading-none">지우기</span>
       </button>
       <button
         onClick={() => onDigit("0")}
         disabled={disabled}
-        className="flex h-20 w-20 items-center justify-center rounded-full border border-slate-100 bg-white text-3xl font-bold leading-none tabular-nums text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+        className="flex aspect-square w-full [container-type:inline-size] items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
       >
-        0
+        <span className="text-[36cqw] leading-none tabular-nums">0</span>
       </button>
     </div>
   );
@@ -420,7 +420,7 @@ export default function KioskPage() {
         }`}
       >
         {!result && checkinMode === "phone_last4" && (
-          <div className="animate-fade-in-up flex flex-col items-center">
+          <div className="animate-fade-in-up flex w-full flex-col items-center">
             {academyName && (
               <p className="mb-2 text-sm font-bold tracking-wide text-violet-500">
                 {academyName}
