@@ -151,7 +151,7 @@ function ChosungPicker({
     return (
       <div className="flex w-full flex-col items-center gap-5">
         <p className="text-center text-2xl font-bold text-slate-800">
-          {pending.name} 맞나요?
+          {pending.name}님 맞나요?
         </p>
         <button
           onClick={() => onSelectStudent(pending.id)}
