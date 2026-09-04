@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState } from "react";
-import * as XLSX from "xlsx";
-import * as cptable from "xlsx/dist/cpexcel.full.mjs";
+import { parseRosterFile } from "@/lib/parse-roster";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -34,10 +34,6 @@ import {
 } from "@/components/ui/table";
 import { UploadCloud } from "lucide-react";
 
-// 구버전(.xls) 엑셀은 한글을 EUC-KR 등 로컬 코드페이지로 저장하는 경우가 많아
-// 전체 코드페이지 테이블을 등록해야 깨지지 않는다.
-XLSX.set_cptable(cptable);
-
 const STEPS = ["academy", "upload", "map"] as const;
 type Step = (typeof STEPS)[number];
 const STEP_LABEL: Record<Step, string> = {
@@ -51,14 +47,6 @@ function formatPhone(value: string): string {
   if (digits.length <= 3) return digits;
   if (digits.length <= 7) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
   return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
-}
-
-function decodeCsv(buf: ArrayBuffer): string {
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(buf);
-  } catch {
-    return new TextDecoder("euc-kr").decode(buf);
-  }
 }
 
 export default function OnboardingClient() {
@@ -122,29 +110,17 @@ export default function OnboardingClient() {
     if (!file) return;
     setError(null);
     try {
-      const buf = await file.arrayBuffer();
-      const isCsv = file.name.toLowerCase().endsWith(".csv");
-
-      // CSV는 텍스트 인코딩이 파일마다 다를 수 있어(한국 엑셀 기본값은 UTF-8이
-      // 아닌 EUC-KR인 경우가 많음) 직접 디코딩해서 깨짐을 방지한다.
-      const workbook = isCsv
-        ? XLSX.read(decodeCsv(buf), { type: "string" })
-        : XLSX.read(buf, { type: "array" });
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
-      const data = XLSX.utils.sheet_to_json<string[]>(sheet, {
-        header: 1,
-        raw: false,
-      });
-      if (data.length < 2) {
-        setError("파일에서 데이터를 찾을 수 없어요");
-        return;
-      }
+      const { headers, rows } = await parseRosterFile(file);
       setFileName(file.name);
-      setHeaders(data[0].map((h, i) => h?.toString().trim() || `컬럼 ${i + 1}`));
-      setRows(data.slice(1).filter((r) => r.some((c) => c?.toString().trim())));
+      setHeaders(headers);
+      setRows(rows);
       setStep("map");
-    } catch {
-      setError("파일을 읽을 수 없어요. 엑셀(.xlsx) 또는 CSV 파일인지 확인해주세요");
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "파일을 읽을 수 없어요. 엑셀(.xlsx) 또는 CSV 파일인지 확인해주세요"
+      );
     }
   }
 
@@ -388,9 +364,9 @@ export default function OnboardingClient() {
               {error.includes("로그인") && (
                 <>
                   {" "}
-                  <a href="/" className="underline">
+                  <Link href="/" className="underline">
                     로그인하러 가기
-                  </a>
+                  </Link>
                 </>
               )}
             </AlertDescription>

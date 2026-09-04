@@ -11,11 +11,14 @@ import {
   Plus,
   Search,
   Trash2,
+  UploadCloud,
   X,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import { parseRosterFile } from "@/lib/parse-roster";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -33,6 +36,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Sheet,
   SheetContent,
@@ -109,6 +119,15 @@ export default function AdminClient({
   );
   const [checkinMode, setCheckinMode] = useState(academy.checkin_mode);
   const [modeSaving, setModeSaving] = useState(false);
+
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadFileName, setUploadFileName] = useState<string | null>(null);
+  const [uploadHeaders, setUploadHeaders] = useState<string[]>([]);
+  const [uploadRows, setUploadRows] = useState<string[][]>([]);
+  const [uploadNameCol, setUploadNameCol] = useState(0);
+  const [uploadPhoneCol, setUploadPhoneCol] = useState(1);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [history, setHistory] = useState<Record<string, StudentHistory>>({});
@@ -189,6 +208,75 @@ export default function AdminClient({
       setName("");
       setPhone("");
       router.refresh();
+    }
+  }
+
+  function resetUploadState() {
+    setUploadFileName(null);
+    setUploadHeaders([]);
+    setUploadRows([]);
+    setUploadNameCol(0);
+    setUploadPhoneCol(1);
+    setUploadError(null);
+  }
+
+  async function handleUploadFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadError(null);
+    try {
+      const { headers, rows } = await parseRosterFile(file);
+      setUploadFileName(file.name);
+      setUploadHeaders(headers);
+      setUploadRows(rows);
+    } catch (err) {
+      setUploadError(
+        err instanceof Error && err.message
+          ? err.message
+          : "파일을 읽을 수 없어요. 엑셀(.xlsx) 또는 CSV 파일인지 확인해주세요"
+      );
+    }
+  }
+
+  async function confirmBulkUpload() {
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const newStudents = uploadRows.map((r) => ({
+        name: r[uploadNameCol]?.toString().trim() ?? "",
+        phone: r[uploadPhoneCol]?.toString().trim() ?? "",
+      }));
+      const res = await fetch("/api/admin/students/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ students: newStudents }),
+      });
+      const data = await res.json();
+      if (data.status !== "ok") {
+        setUploadError("업로드에 실패했어요. 다시 시도해주세요");
+        return;
+      }
+      setList((prev) =>
+        [
+          ...prev,
+          ...newStudents
+            .filter((s) => s.name && s.phone.replace(/\D/g, "").length >= 4)
+            .map((s) => {
+              const digits = s.phone.replace(/\D/g, "");
+              return {
+                id: crypto.randomUUID(),
+                name: s.name,
+                phone_last4: digits.slice(-4),
+                phone_full: digits,
+              };
+            }),
+        ].sort((a, b) => a.name.localeCompare(b.name))
+      );
+      setUploadOpen(false);
+      resetUploadState();
+      router.refresh();
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -352,15 +440,26 @@ export default function AdminClient({
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">원생 명단</CardTitle>
-          <CardDescription>
-            오늘{" "}
-            <span className="font-semibold text-foreground">
-              {presentCount}
-            </span>
-            /{list.length}명 출석
-          </CardDescription>
+        <CardHeader className="flex flex-row items-start justify-between gap-3">
+          <div>
+            <CardTitle className="text-sm">원생 명단</CardTitle>
+            <CardDescription>
+              오늘{" "}
+              <span className="font-semibold text-foreground">
+                {presentCount}
+              </span>
+              /{list.length}명 출석
+            </CardDescription>
+          </div>
+          <Button
+            onClick={() => setUploadOpen(true)}
+            variant="outline"
+            size="sm"
+            className="shrink-0 gap-1.5"
+          >
+            <UploadCloud className="size-3.5" />
+            명단 업로드
+          </Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -658,6 +757,142 @@ export default function AdminClient({
                   </div>
                 </ScrollArea>
               </>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet
+        open={uploadOpen}
+        onOpenChange={(open) => {
+          setUploadOpen(open);
+          if (!open) resetUploadState();
+        }}
+      >
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>명단 업로드</SheetTitle>
+            <SheetDescription>
+              엑셀(.xlsx) 또는 CSV 파일을 올리면 기존 명단에 추가돼요.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-4 px-4 pb-4">
+            {!uploadFileName && (
+              <label
+                htmlFor="admin-roster-file"
+                className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-input px-4 py-10 text-center transition-colors hover:bg-muted/50"
+              >
+                <UploadCloud className="size-6 text-muted-foreground" />
+                <span className="text-sm font-medium text-foreground">
+                  파일 선택하기
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  .xlsx · .xls · .csv
+                </span>
+                <input
+                  id="admin-roster-file"
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={handleUploadFile}
+                  className="sr-only"
+                />
+              </label>
+            )}
+
+            {uploadFileName && (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    {uploadFileName}
+                  </span>{" "}
+                  · 어떤 컬럼이 이름이고 전화번호인지 확인해주세요.
+                </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <Label>이름 컬럼</Label>
+                    <Select
+                      value={String(uploadNameCol)}
+                      onValueChange={(v) => setUploadNameCol(Number(v))}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {uploadHeaders.map((h, i) => (
+                          <SelectItem key={i} value={String(i)}>
+                            {h}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label>전화번호 컬럼</Label>
+                    <Select
+                      value={String(uploadPhoneCol)}
+                      onValueChange={(v) => setUploadPhoneCol(Number(v))}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {uploadHeaders.map((h, i) => (
+                          <SelectItem key={i} value={String(i)}>
+                            {h}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="overflow-hidden rounded-xl border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>이름</TableHead>
+                        <TableHead className="text-right">전화번호</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {uploadRows.slice(0, 3).map((r, i) => (
+                        <TableRow key={i}>
+                          <TableCell>{r[uploadNameCol]}</TableCell>
+                          <TableCell className="text-right text-muted-foreground">
+                            {r[uploadPhoneCol]}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  총 {uploadRows.length}명이 추가됩니다
+                </p>
+
+                <div className="flex gap-2">
+                  <Button
+                    onClick={resetUploadState}
+                    disabled={uploading}
+                    variant="outline"
+                    className="h-11 rounded-full"
+                  >
+                    다시 올리기
+                  </Button>
+                  <Button
+                    onClick={confirmBulkUpload}
+                    disabled={uploading}
+                    className="h-11 flex-1 rounded-full"
+                  >
+                    추가하기
+                  </Button>
+                </div>
+              </>
+            )}
+
+            {uploadError && (
+              <p className="text-xs text-destructive">{uploadError}</p>
             )}
           </div>
         </SheetContent>
