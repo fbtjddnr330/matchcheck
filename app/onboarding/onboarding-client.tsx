@@ -107,6 +107,16 @@ export default function OnboardingClient() {
     }
   }
 
+  function resetUpload() {
+    setFileName(null);
+    setHeaders([]);
+    setRows([]);
+    setNameCol(0);
+    setPhoneCol(1);
+    setError(null);
+    setStep("upload");
+  }
+
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -349,13 +359,23 @@ export default function OnboardingClient() {
                   총 {rows.length}명이 업로드됩니다
                 </p>
 
-                <Button
-                  onClick={confirmUpload}
-                  disabled={loading}
-                  className="h-11 w-full rounded-full"
-                >
-                  확정하고 시작하기
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={resetUpload}
+                    disabled={loading}
+                    variant="outline"
+                    className="h-11 rounded-full"
+                  >
+                    다시 올리기
+                  </Button>
+                  <Button
+                    onClick={confirmUpload}
+                    disabled={loading}
+                    className="h-11 flex-1 rounded-full"
+                  >
+                    확정하고 시작하기
+                  </Button>
+                </div>
               </CardContent>
             </>
           )}
