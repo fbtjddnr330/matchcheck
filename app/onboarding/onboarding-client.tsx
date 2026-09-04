@@ -201,8 +201,8 @@ export default function OnboardingClient() {
                       className="mt-0.5"
                     />
                     <span>
-                      (필수) 진짜 도움되는 소식만 가끔 카카오톡 채널로
-                      보내드려요. 필요 없으시면 그때 채널을 차단하시면 돼요
+                      (필수) 가끔 유용한 소식을 카카오톡으로 보내드려요.
+                      알림은 언제든 끄실 수 있어요
                     </span>
                   </label>
                 </div>
