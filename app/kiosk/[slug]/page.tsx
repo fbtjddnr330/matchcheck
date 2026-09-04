@@ -138,6 +138,7 @@ function ChosungPicker({
   disabled: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [pending, setPending] = useState<Student | null>(null);
 
   const available = CHOSUNG_LIST.filter((c) =>
     roster.some((s) => getChosung(s.name[0]) === c)
@@ -145,6 +146,32 @@ function ChosungPicker({
   const matches = selected
     ? roster.filter((s) => getChosung(s.name[0]) === selected)
     : [];
+
+  if (pending) {
+    return (
+      <div className="flex w-full flex-col items-center gap-5">
+        <p className="text-center text-2xl font-bold text-slate-800">
+          {pending.name}님, 맞으세요?
+        </p>
+        <div className="grid w-full grid-cols-2 gap-3">
+          <button
+            onClick={() => setPending(null)}
+            disabled={disabled}
+            className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-6 text-xl font-bold text-rose-400 shadow-sm transition-all active:scale-95 active:bg-rose-100 disabled:opacity-40"
+          >
+            아니요
+          </button>
+          <button
+            onClick={() => onSelectStudent(pending.id)}
+            disabled={disabled}
+            className="rounded-2xl border border-violet-100 bg-violet-500 px-4 py-6 text-xl font-bold text-white shadow-sm transition-all active:scale-95 active:bg-violet-600 disabled:opacity-40"
+          >
+            네, 맞아요
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!selected) {
     return (
@@ -177,7 +204,7 @@ function ChosungPicker({
         {matches.map((s) => (
           <button
             key={s.id}
-            onClick={() => onSelectStudent(s.id)}
+            onClick={() => setPending(s)}
             disabled={disabled}
             className="w-full rounded-2xl border border-slate-100 bg-white px-4 py-6 text-xl font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-violet-50 disabled:opacity-40"
           >
