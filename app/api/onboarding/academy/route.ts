@@ -8,8 +8,9 @@ function randomSlug() {
 
 export async function POST(req: NextRequest) {
   const { name, contactPhone } = await req.json();
+  const phoneDigits = typeof contactPhone === "string" ? contactPhone.replace(/\D/g, "") : "";
 
-  if (typeof name !== "string" || !name.trim()) {
+  if (typeof name !== "string" || !name.trim() || phoneDigits.length < 10) {
     return NextResponse.json({ status: "invalid" }, { status: 400 });
   }
 

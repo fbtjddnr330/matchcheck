@@ -5,6 +5,7 @@ import { useState } from "react";
 import * as XLSX from "xlsx";
 import * as cptable from "xlsx/dist/cpexcel.full.mjs";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -45,6 +46,13 @@ const STEP_LABEL: Record<Step, string> = {
   map: "컬럼 확인",
 };
 
+function formatPhone(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 7) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+}
+
 function decodeCsv(buf: ArrayBuffer): string {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(buf);
@@ -62,6 +70,7 @@ export default function OnboardingPage() {
   const [academyId, setAcademyId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
+  const [agreedContact, setAgreedContact] = useState(false);
 
   const [fileName, setFileName] = useState<string | null>(null);
   const [headers, setHeaders] = useState<string[]>([]);
@@ -71,8 +80,10 @@ export default function OnboardingPage() {
 
   const stepIndex = STEPS.indexOf(step);
 
+  const contactPhoneDigits = contactPhone.replace(/\D/g, "");
+
   async function submitAcademy() {
-    if (!name.trim()) return;
+    if (!name.trim() || contactPhoneDigits.length < 10 || !agreedContact) return;
     setLoading(true);
     setError(null);
     try {
@@ -166,7 +177,8 @@ export default function OnboardingPage() {
               <CardHeader>
                 <CardTitle>학원 정보를 알려주세요</CardTitle>
                 <CardDescription>
-                  키오스크에 표시될 학원 이름이에요.
+                  키오스크에 표시될 학원 이름이에요. 지점이 있다면 함께
+                  적어주세요.
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
@@ -176,21 +188,42 @@ export default function OnboardingPage() {
                     id="academy-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="예: 반포 줄넘기 학원"
+                    placeholder="예: OO학원 OO지점"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="academy-phone">원장님 연락처 (선택)</Label>
+                  <Label htmlFor="academy-phone">원장님 연락처</Label>
                   <Input
                     id="academy-phone"
                     value={contactPhone}
-                    onChange={(e) => setContactPhone(e.target.value)}
+                    onChange={(e) => setContactPhone(formatPhone(e.target.value))}
                     placeholder="010-0000-0000"
+                    inputMode="numeric"
                   />
+                  <label
+                    htmlFor="agree-contact"
+                    className="flex items-start gap-2 pt-1 text-xs text-muted-foreground"
+                  >
+                    <Checkbox
+                      id="agree-contact"
+                      checked={agreedContact}
+                      onCheckedChange={(v) => setAgreedContact(v === true)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      (필수) 진짜 도움되는 소식만 가끔 카카오톡 채널로
+                      보내드려요. 필요 없으시면 그때 채널을 차단하시면 돼요
+                    </span>
+                  </label>
                 </div>
                 <Button
                   onClick={submitAcademy}
-                  disabled={loading || !name.trim()}
+                  disabled={
+                    loading ||
+                    !name.trim() ||
+                    contactPhoneDigits.length < 10 ||
+                    !agreedContact
+                  }
                   className="mt-2 h-11 w-full rounded-full"
                 >
                   다음
