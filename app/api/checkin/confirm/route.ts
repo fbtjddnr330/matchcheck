@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
 
   const { data: academy } = await supabase
     .from("academies")
-    .select("id")
+    .select("id, notifications_enabled")
     .eq("slug", slug)
     .single();
 
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
 
   const { data: student } = await supabase
     .from("students")
-    .select("id, name")
+    .select("id, name, phone_full")
     .eq("id", studentId)
     .eq("academy_id", academy.id)
     .single();
@@ -36,7 +36,8 @@ export async function POST(req: NextRequest) {
     supabase,
     academy.id,
     student,
-    force === true
+    force === true,
+    academy.notifications_enabled === true
   );
 
   return NextResponse.json(result);

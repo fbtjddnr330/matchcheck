@@ -154,9 +154,9 @@ function ChosungPicker({
             key={c}
             onClick={() => setSelected(c)}
             disabled={disabled}
-            className="aspect-square w-full rounded-full border border-slate-100 bg-white text-3xl font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+            className="flex aspect-square w-full [container-type:inline-size] items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
           >
-            {c}
+            <span className="text-[42cqw] leading-none">{c}</span>
           </button>
         ))}
       </div>

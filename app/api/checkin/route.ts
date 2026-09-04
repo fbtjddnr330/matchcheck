@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
 
   const { data: academy } = await supabase
     .from("academies")
-    .select("id")
+    .select("id, notifications_enabled")
     .eq("slug", slug)
     .single();
 
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
 
   const { data: students } = await supabase
     .from("students")
-    .select("id, name")
+    .select("id, name, phone_full")
     .eq("academy_id", academy.id)
     .eq("phone_last4", last4);
 
@@ -32,11 +32,20 @@ export async function POST(req: NextRequest) {
   }
 
   if (students.length > 1) {
-    return NextResponse.json({ status: "multiple", students });
+    return NextResponse.json({
+      status: "multiple",
+      students: students.map((s) => ({ id: s.id, name: s.name })),
+    });
   }
 
   const student = students[0];
-  const result = await performCheckin(supabase, academy.id, student, false);
+  const result = await performCheckin(
+    supabase,
+    academy.id,
+    student,
+    false,
+    academy.notifications_enabled === true
+  );
 
   return NextResponse.json(result);
 }
