@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { startOfTodayKstIso } from "@/lib/kst";
-import { sendCheckinAlimtalk } from "@/lib/solapi";
+import { sendCheckinAlimtalk, describeSolapiError } from "@/lib/solapi";
 
 type Student = { id: string; name: string; phone_full: string | null };
 
@@ -29,18 +29,32 @@ export async function performCheckin(
   const { data: checkin } = await supabase
     .from("checkins")
     .insert({ student_id: student.id, academy_id: academyId })
-    .select("checked_in_at")
+    .select("id, checked_in_at")
     .single();
 
-  if (notificationsEnabled && student.phone_full && checkin?.checked_in_at) {
+  if (notificationsEnabled && student.phone_full && checkin?.id) {
     const to = student.phone_full;
     const name = student.name;
     const checkedInAt = checkin.checked_in_at;
-    after(() =>
-      sendCheckinAlimtalk({ to, studentName: name, checkedInAt }).catch(
-        (err) => console.error("solapi send failed", err)
-      )
-    );
+    const checkinId = checkin.id;
+    after(async () => {
+      try {
+        await sendCheckinAlimtalk({ to, studentName: name, checkedInAt });
+        await supabase
+          .from("checkins")
+          .update({ notification_status: "sent" })
+          .eq("id", checkinId);
+      } catch (err) {
+        console.error("solapi send failed", err);
+        await supabase
+          .from("checkins")
+          .update({
+            notification_status: "failed",
+            notification_error: describeSolapiError(err),
+          })
+          .eq("id", checkinId);
+      }
+    });
   }
 
   return {

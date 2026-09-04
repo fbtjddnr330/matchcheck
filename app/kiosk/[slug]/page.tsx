@@ -12,7 +12,12 @@ type Result =
   | { status: "duplicate_confirm"; student: Student; count: number }
   | { status: "not_found" }
   | { status: "invalid" };
-type TodayCheckin = { checkedInAt: string; name: string };
+type TodayCheckin = {
+  checkedInAt: string;
+  name: string;
+  notificationStatus: "sent" | "failed" | null;
+  notificationError: string | null;
+};
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("ko-KR", {
@@ -76,9 +81,35 @@ function TodayLog({
                 <span className="text-sm font-medium text-slate-700">
                   {c.name}
                 </span>
-                <span className="text-sm tabular-nums text-slate-400">
-                  {formatTime(c.checkedInAt)}
-                </span>
+                <div className="flex flex-col items-end gap-0.5">
+                  <div className="flex items-center gap-1">
+                    <span className="text-sm tabular-nums text-slate-400">
+                      {formatTime(c.checkedInAt)}
+                    </span>
+                    {c.notificationStatus === "sent" && (
+                      <span
+                        className="text-emerald-500"
+                        title="알림톡 발송됨"
+                      >
+                        ✓
+                      </span>
+                    )}
+                    {c.notificationStatus === "failed" && (
+                      <span
+                        className="text-rose-400"
+                        title="알림톡 발송 실패"
+                      >
+                        ⚠
+                      </span>
+                    )}
+                  </div>
+                  {c.notificationStatus === "failed" &&
+                    c.notificationError && (
+                      <span className="text-[10px] text-rose-400">
+                        {c.notificationError}
+                      </span>
+                    )}
+                </div>
               </div>
             ))}
           </div>
@@ -365,6 +396,18 @@ export default function KioskPage() {
         }}
       >
         오늘 출석
+      </button>
+
+      <button
+        onClick={() => window.location.reload()}
+        aria-label="새로고침"
+        className="absolute left-5 top-5 flex h-7 w-7 items-center justify-center rounded-full border border-slate-100 bg-white/80 text-sm text-slate-300 shadow-sm backdrop-blur-sm active:bg-white active:text-slate-400"
+        style={{
+          top: "max(1.25rem, env(safe-area-inset-top))",
+          left: "max(1.25rem, env(safe-area-inset-left))",
+        }}
+      >
+        ↻
       </button>
 
       {showLog && (

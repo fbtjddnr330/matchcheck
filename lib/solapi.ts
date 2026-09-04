@@ -35,3 +35,25 @@ export async function sendCheckinAlimtalk(params: {
     },
   });
 }
+
+export function describeSolapiError(err: unknown): string {
+  const data = (err as { response?: { data?: unknown } })?.response?.data as
+    | {
+        failedMessageList?: { statusMessage?: string }[];
+        errorMessage?: string;
+        message?: string;
+      }
+    | undefined;
+  const message =
+    data?.failedMessageList?.[0]?.statusMessage ||
+    data?.errorMessage ||
+    data?.message ||
+    (err as Error)?.message ||
+    "";
+
+  if (/잔액|포인트|balance|deposit/i.test(message)) return "솔라피 잔액 부족";
+  if (/api ?key|인증|unauthorized/i.test(message)) return "인증 오류";
+  if (/network|timeout|econn/i.test(message)) return "통신 오류";
+  if (/template/i.test(message)) return "템플릿 오류";
+  return message ? message.slice(0, 40) : "발송 실패";
+}
