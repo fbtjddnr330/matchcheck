@@ -151,41 +151,47 @@ function ChosungPicker({
     return (
       <div className="flex w-full flex-col items-center gap-5">
         <p className="text-center text-2xl font-bold text-slate-800">
-          {pending.name}님, 맞으세요?
+          {pending.name} 맞나요?
         </p>
-        <div className="grid w-full grid-cols-2 gap-3">
-          <button
-            onClick={() => setPending(null)}
-            disabled={disabled}
-            className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-6 text-xl font-bold text-rose-400 shadow-sm transition-all active:scale-95 active:bg-rose-100 disabled:opacity-40"
-          >
-            아니요
-          </button>
-          <button
-            onClick={() => onSelectStudent(pending.id)}
-            disabled={disabled}
-            className="rounded-2xl border border-violet-100 bg-violet-500 px-4 py-6 text-xl font-bold text-white shadow-sm transition-all active:scale-95 active:bg-violet-600 disabled:opacity-40"
-          >
-            네, 맞아요
-          </button>
-        </div>
+        <button
+          onClick={() => onSelectStudent(pending.id)}
+          disabled={disabled}
+          className="w-full rounded-2xl border border-violet-100 bg-violet-500 px-4 py-8 text-2xl font-bold text-white shadow-[0_4px_16px_-4px_rgba(99,102,241,0.4)] transition-all active:scale-95 active:bg-violet-600 disabled:opacity-40"
+        >
+          네, 맞아요
+        </button>
+        <button
+          onClick={() => setPending(null)}
+          disabled={disabled}
+          className="rounded-2xl px-5 py-2.5 text-base font-bold text-slate-400 transition-all active:scale-95 active:bg-rose-50 active:text-rose-400 disabled:opacity-40"
+        >
+          아니요, 다시 고를게요
+        </button>
       </div>
     );
   }
 
   if (!selected) {
     return (
-      <div className="grid w-full grid-cols-4 gap-3 portrait:grid-cols-3 landscape:grid-cols-5 landscape:gap-4">
-        {available.map((c) => (
-          <button
-            key={c}
-            onClick={() => setSelected(c)}
-            disabled={disabled}
-            className="flex aspect-square w-full [container-type:inline-size] items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
-          >
-            <span className="text-[42cqw] leading-none">{c}</span>
-          </button>
-        ))}
+      <div className="flex w-full flex-col items-center">
+        <h1 className="mb-1 text-2xl font-extrabold text-slate-800">
+          이름 초성을 눌러주세요
+        </h1>
+        <p className="mb-10 text-sm text-slate-400">
+          내 이름 첫 글자의 초성을 골라주세요
+        </p>
+        <div className="grid w-full grid-cols-4 gap-3 portrait:grid-cols-3 landscape:grid-cols-5 landscape:gap-4">
+          {available.map((c) => (
+            <button
+              key={c}
+              onClick={() => setSelected(c)}
+              disabled={disabled}
+              className="flex aspect-square w-full [container-type:inline-size] items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+            >
+              <span className="text-[42cqw] leading-none">{c}</span>
+            </button>
+          ))}
+        </div>
       </div>
     );
   }
@@ -398,12 +404,6 @@ export default function KioskPage() {
                 {academyName}
               </p>
             )}
-            <h1 className="mb-1 text-2xl font-extrabold text-slate-800">
-              이름 초성을 눌러주세요
-            </h1>
-            <p className="mb-10 text-sm text-slate-400">
-              내 이름 첫 글자의 초성을 골라주세요
-            </p>
 
             {roster === null && (
               <p className="text-sm text-slate-300">불러오는 중...</p>
