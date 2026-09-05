@@ -202,7 +202,7 @@ export default function OnboardingClient() {
                     />
                     <span>
                       (필수) 학원 운영에 도움될 소식이 있을 때 카카오톡으로
-                      보내드려요.
+                      보내드려요. 알림을 끄셔도 돼요.
                     </span>
                   </label>
                 </div>
