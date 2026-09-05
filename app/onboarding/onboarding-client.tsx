@@ -32,7 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { UploadCloud } from "lucide-react";
+import { ChevronDown, ChevronRight, UploadCloud } from "lucide-react";
 
 const STEPS = ["academy", "upload", "map"] as const;
 type Step = (typeof STEPS)[number];
@@ -55,6 +55,7 @@ export default function OnboardingClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [showUploadGuide, setShowUploadGuide] = useState(false);
   const [academyId, setAcademyId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
@@ -251,6 +252,89 @@ export default function OnboardingClient() {
                     className="sr-only"
                   />
                 </label>
+
+                <button
+                  type="button"
+                  onClick={() => setShowUploadGuide((v) => !v)}
+                  className="mt-3 flex w-full items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  파일 준비가 처음이신가요? 안내 보기
+                  <ChevronDown
+                    className={`size-3.5 transition-transform ${
+                      showUploadGuide ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {showUploadGuide && (
+                  <div className="mt-3 flex flex-col gap-4 rounded-xl border bg-muted/30 p-4">
+                    <div className="flex gap-3">
+                      <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                        1
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">
+                          엑셀(.xlsx) 파일이 있다면
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          변환 없이 그대로 올리면 돼요.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-3">
+                      <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                        2
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold text-foreground">
+                          구글 스프레드시트를 쓰고 있다면
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          시트 화면의 파일 메뉴에서 다운로드를 누르고, 엑셀
+                          또는 CSV로 저장한 뒤 올려주세요.
+                        </p>
+                        <div className="mt-2 flex items-start gap-1">
+                          <div className="w-fit overflow-hidden rounded-lg border bg-card shadow-sm">
+                            <div className="border-b bg-muted/50 px-3 py-1.5 text-[11px] font-medium text-foreground">
+                              파일
+                            </div>
+                            <div className="px-3 py-1.5 text-[11px] text-muted-foreground">
+                              공유
+                            </div>
+                            <div className="flex items-center justify-between gap-4 bg-primary/10 px-3 py-1.5 text-[11px] font-medium text-foreground">
+                              다운로드
+                              <ChevronRight className="size-3" />
+                            </div>
+                          </div>
+                          <div className="mt-6 w-fit overflow-hidden rounded-lg border bg-card shadow-sm">
+                            <div className="px-3 py-1.5 text-[11px] text-muted-foreground">
+                              Microsoft Excel(.xlsx)
+                            </div>
+                            <div className="bg-primary/10 px-3 py-1.5 text-[11px] font-medium text-foreground">
+                              쉼표로 구분된 값(.csv)
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-3">
+                      <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                        3
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">
+                          컬럼 순서는 상관없어요
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          업로드 후 다음 화면에서 어떤 컬럼이 이름·전화번호인지
+                          직접 확인하고 지정할 수 있어요.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </>
           )}
