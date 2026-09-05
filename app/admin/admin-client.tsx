@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Copy,
   LogOut,
+  MessageCircle,
   Pencil,
   Plus,
   Search,
@@ -16,7 +17,7 @@ import {
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { parseRosterFile } from "@/lib/parse-roster";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -378,10 +379,21 @@ export default function AdminClient({
             <p className="text-xs text-muted-foreground">학원 관리자</p>
           </div>
         </div>
-        <Button variant="ghost" size="sm" onClick={logout} className="gap-1.5">
-          <LogOut className="size-3.5" />
-          로그아웃
-        </Button>
+        <div className="flex items-center gap-1">
+          <a
+            href="https://open.kakao.com/o/s3nS4ayg"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: "outline", size: "sm", className: "gap-1.5" })}
+          >
+            <MessageCircle className="size-3.5" />
+            문의하기
+          </a>
+          <Button variant="ghost" size="sm" onClick={logout} className="gap-1.5">
+            <LogOut className="size-3.5" />
+            로그아웃
+          </Button>
+        </div>
       </div>
 
       <Card>

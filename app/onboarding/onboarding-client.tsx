@@ -201,8 +201,8 @@ export default function OnboardingClient() {
                       className="mt-0.5"
                     />
                     <span>
-                      (필수) 가끔 유용한 소식을 카카오톡으로 보내드려요.
-                      알림은 언제든 끄실 수 있어요
+                      (필수) 학원 운영에 도움될 소식이 있을 때 카카오톡으로
+                      보내드려요.
                     </span>
                   </label>
                 </div>
