@@ -1,16 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
-
-async function myAcademyId(userId: string) {
-  const supabase = supabaseAdmin();
-  const { data } = await supabase
-    .from("academies")
-    .select("id")
-    .eq("owner_user_id", userId)
-    .maybeSingle();
-  return data?.id ?? null;
-}
+import { getAcademyForUser } from "@/lib/academy-auth";
 
 export async function PATCH(
   req: NextRequest,
@@ -36,12 +27,12 @@ export async function PATCH(
     return NextResponse.json({ status: "unauthorized" }, { status: 401 });
   }
 
-  const academyId = await myAcademyId(user.id);
-  if (!academyId) {
+  const supabase = supabaseAdmin();
+  const result = await getAcademyForUser(supabase, user.id, user.email ?? null);
+  if (!result) {
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
 
-  const supabase = supabaseAdmin();
   const { error } = await supabase
     .from("students")
     .update({
@@ -50,7 +41,7 @@ export async function PATCH(
       phone_full: digits,
     })
     .eq("id", id)
-    .eq("academy_id", academyId);
+    .eq("academy_id", result.academy.id);
 
   if (error) {
     return NextResponse.json({ status: "error" }, { status: 500 });
@@ -74,13 +65,8 @@ export async function DELETE(
   }
 
   const supabase = supabaseAdmin();
-  const { data: academy } = await supabase
-    .from("academies")
-    .select("id")
-    .eq("owner_user_id", user.id)
-    .maybeSingle();
-
-  if (!academy) {
+  const result = await getAcademyForUser(supabase, user.id, user.email ?? null);
+  if (!result) {
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
 
@@ -88,7 +74,7 @@ export async function DELETE(
     .from("students")
     .delete()
     .eq("id", id)
-    .eq("academy_id", academy.id);
+    .eq("academy_id", result.academy.id);
 
   return NextResponse.json({ status: "ok" });
 }

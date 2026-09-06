@@ -1,16 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
-
-async function myAcademyId(userId: string) {
-  const supabase = supabaseAdmin();
-  const { data } = await supabase
-    .from("academies")
-    .select("id")
-    .eq("owner_user_id", userId)
-    .maybeSingle();
-  return data?.id ?? null;
-}
+import { getAcademyForUser } from "@/lib/academy-auth";
 
 export async function POST(req: NextRequest) {
   const { name, phone } = await req.json();
@@ -32,14 +23,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ status: "unauthorized" }, { status: 401 });
   }
 
-  const academyId = await myAcademyId(user.id);
-  if (!academyId) {
+  const supabase = supabaseAdmin();
+  const result = await getAcademyForUser(supabase, user.id, user.email ?? null);
+  if (!result) {
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
 
-  const supabase = supabaseAdmin();
   const { error } = await supabase.from("students").insert({
-    academy_id: academyId,
+    academy_id: result.academy.id,
     name: name.trim(),
     phone_last4: digits.slice(-4),
     phone_full: digits,

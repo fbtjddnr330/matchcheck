@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
+import { getAcademyForUser } from "@/lib/academy-auth";
 
 function randomSlug() {
   return Math.random().toString(36).slice(2, 10);
@@ -25,14 +26,13 @@ export async function POST(req: NextRequest) {
 
   const supabase = supabaseAdmin();
 
-  const { data: existing } = await supabase
-    .from("academies")
-    .select("id, slug")
-    .eq("owner_user_id", user.id)
-    .maybeSingle();
-
+  const existing = await getAcademyForUser(supabase, user.id, user.email ?? null);
   if (existing) {
-    return NextResponse.json({ status: "ok", academyId: existing.id, slug: existing.slug });
+    return NextResponse.json({
+      status: "ok",
+      academyId: existing.academy.id,
+      slug: existing.academy.slug,
+    });
   }
 
   const slug = randomSlug();
@@ -51,6 +51,14 @@ export async function POST(req: NextRequest) {
   if (error || !academy) {
     return NextResponse.json({ status: "error" }, { status: 500 });
   }
+
+  await supabase.from("academy_members").insert({
+    academy_id: academy.id,
+    user_id: user.id,
+    email: user.email,
+    role: "owner",
+    joined_at: new Date().toISOString(),
+  });
 
   await supabase
     .from("events")

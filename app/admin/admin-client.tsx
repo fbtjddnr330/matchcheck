@@ -124,12 +124,21 @@ function avatarColor(name: string) {
   return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
 }
 
+type TeamMember = {
+  id: string;
+  email: string;
+  role: "owner" | "staff";
+  invited_at: string;
+  joined_at: string | null;
+};
+
 export default function AdminClient({
   academy,
   students,
   checkedInTodayIds,
   checkins,
   insights,
+  teamMembers,
 }: {
   academy: {
     id: string;
@@ -138,11 +147,13 @@ export default function AdminClient({
     checkin_mode: string;
     prompt_template: string | null;
     example_messages: string | null;
+    role: "owner" | "staff";
   };
   students: Student[];
   checkedInTodayIds: string[];
   checkins: Checkin[];
   insights: Insight[];
+  teamMembers: TeamMember[];
 }) {
   const router = useRouter();
   const [list, setList] = useState(students);
@@ -201,6 +212,14 @@ export default function AdminClient({
   const [styleExamplesInput, setStyleExamplesInput] = useState("");
   const [styleGenerating, setStyleGenerating] = useState(false);
   const [styleError, setStyleError] = useState(false);
+  const [manualPromptEditing, setManualPromptEditing] = useState(false);
+  const [manualPromptDraft, setManualPromptDraft] = useState("");
+  const [savingManualPrompt, setSavingManualPrompt] = useState(false);
+
+  const [members, setMembers] = useState(teamMembers);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviting, setInviting] = useState(false);
+  const [inviteError, setInviteError] = useState(false);
   const [styleResetting, setStyleResetting] = useState(false);
 
   const filteredList = list
@@ -576,6 +595,72 @@ export default function AdminClient({
     }
   }
 
+  async function saveManualPrompt() {
+    if (!manualPromptDraft.trim()) return;
+    setSavingManualPrompt(true);
+    try {
+      const res = await fetch("/api/admin/academy/prompt-template", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ promptTemplate: manualPromptDraft.trim() }),
+      });
+      const data = await res.json();
+      if (data.status === "ok") {
+        setAcademyPromptTemplate(manualPromptDraft.trim());
+        setAcademyExampleMessages(null);
+        setManualPromptEditing(false);
+      }
+    } finally {
+      setSavingManualPrompt(false);
+    }
+  }
+
+  async function inviteMember() {
+    const email = inviteEmail.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setInviteError(true);
+      return;
+    }
+    setInviteError(false);
+    setInviting(true);
+    try {
+      const res = await fetch("/api/admin/team", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+      if (data.status === "ok") {
+        setMembers((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            email: email.toLowerCase(),
+            role: "staff",
+            invited_at: new Date().toISOString(),
+            joined_at: null,
+          },
+        ]);
+        setInviteEmail("");
+      } else {
+        setInviteError(true);
+      }
+    } catch {
+      setInviteError(true);
+    } finally {
+      setInviting(false);
+    }
+  }
+
+  async function removeMember(memberId: string) {
+    setMembers((prev) => prev.filter((m) => m.id !== memberId));
+    await fetch("/api/admin/team", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ memberId }),
+    });
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 bg-muted/40 px-5 py-6 sm:px-6">
       <div className="flex items-start justify-between">
@@ -601,6 +686,82 @@ export default function AdminClient({
           </Button>
         </div>
       </div>
+
+      {academy.role === "owner" && (
+        <section className="flex flex-col gap-2.5">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">팀원 관리</h2>
+            <p className="text-xs text-muted-foreground">
+              구글 계정을 등록해두면 그 계정으로 로그인했을 때 자동으로 연결돼요
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
+            <div className="flex gap-2">
+              <Input
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                placeholder="부원장님 구글 이메일"
+                className="flex-1"
+              />
+              <Button
+                onClick={inviteMember}
+                disabled={inviting}
+                className="shrink-0 bg-blue-600 text-white hover:bg-blue-600/90"
+              >
+                초대하기
+              </Button>
+            </div>
+            {inviteError && (
+              <p className="text-xs text-destructive">
+                올바른 이메일을 입력해주세요 (이미 등록된 이메일일 수도 있어요)
+              </p>
+            )}
+            <div className="flex flex-col divide-y divide-border/60">
+              {members.map((m) => (
+                <div key={m.id} className="flex items-center gap-3 px-1 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {m.email}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {m.role === "owner"
+                        ? "원장"
+                        : m.joined_at
+                          ? "스태프"
+                          : "초대됨 (로그인 대기중)"}
+                    </p>
+                  </div>
+                  {m.role === "staff" && (
+                    <AlertDialog>
+                      <AlertDialogTrigger
+                        render={
+                          <Button variant="ghost" size="icon-sm">
+                            <X className="size-3.5 text-muted-foreground" />
+                          </Button>
+                        }
+                      />
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>{m.email}님을 삭제할까요?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            더 이상 관리자 페이지에 접근할 수 없게 돼요.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>취소</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => removeMember(m.id)}>
+                            삭제
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="flex flex-col gap-2.5">
         <div>
@@ -1358,7 +1519,35 @@ export default function AdminClient({
             </SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-3 px-4 pb-4">
-            {!styleEditing && academyPromptTemplate ? (
+            {manualPromptEditing ? (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  완성된 프롬프트를 직접 붙여넣거나 수정하세요.
+                </p>
+                <textarea
+                  value={manualPromptDraft}
+                  onChange={(e) => setManualPromptDraft(e.target.value)}
+                  rows={14}
+                  className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                />
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => setManualPromptEditing(false)}
+                    variant="ghost"
+                    className="h-11 flex-1 rounded-full text-muted-foreground"
+                  >
+                    취소
+                  </Button>
+                  <Button
+                    onClick={saveManualPrompt}
+                    disabled={savingManualPrompt || !manualPromptDraft.trim()}
+                    className="h-11 flex-1 rounded-full bg-blue-600 text-white hover:bg-blue-600/90"
+                  >
+                    저장
+                  </Button>
+                </div>
+              </>
+            ) : !styleEditing && academyPromptTemplate ? (
               <>
                 <div className="flex flex-col gap-1.5">
                   <Label>학습된 스타일</Label>
@@ -1381,6 +1570,16 @@ export default function AdminClient({
                     </div>
                   </div>
                 )}
+                <Button
+                  onClick={() => {
+                    setManualPromptDraft(academyPromptTemplate ?? "");
+                    setManualPromptEditing(true);
+                  }}
+                  variant="outline"
+                  className="h-11 rounded-full"
+                >
+                  직접 수정하기
+                </Button>
                 <div className="flex gap-2">
                   <Button
                     onClick={() => {
@@ -1427,6 +1626,16 @@ export default function AdminClient({
                 >
                   <Sparkles className="size-4" />
                   {styleGenerating ? "학습 중..." : "학습하기"}
+                </Button>
+                <Button
+                  onClick={() => {
+                    setManualPromptDraft("");
+                    setManualPromptEditing(true);
+                  }}
+                  variant="ghost"
+                  className="h-11 rounded-full text-muted-foreground"
+                >
+                  완성된 프롬프트 직접 입력하기
                 </Button>
                 {academyPromptTemplate && (
                   <Button

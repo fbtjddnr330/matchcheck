@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
+import { getAcademyForUser } from "@/lib/academy-auth";
 import { generateFeedbackMessage } from "@/lib/gemini";
 
 const TEMPLATE_TYPES = [
@@ -33,15 +34,11 @@ export async function POST(req: NextRequest) {
   }
 
   const supabase = supabaseAdmin();
-  const { data: academy } = await supabase
-    .from("academies")
-    .select("id, name, prompt_template")
-    .eq("owner_user_id", user.id)
-    .maybeSingle();
-
-  if (!academy) {
+  const result = await getAcademyForUser(supabase, user.id, user.email ?? null);
+  if (!result) {
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
+  const { academy } = result;
 
   const { data: student } = await supabase
     .from("students")

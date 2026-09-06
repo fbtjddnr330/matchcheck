@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
+import { getAcademyForUser } from "@/lib/academy-auth";
 
 export async function PATCH(req: NextRequest) {
   const { checkinMode } = await req.json();
@@ -18,10 +19,15 @@ export async function PATCH(req: NextRequest) {
   }
 
   const supabase = supabaseAdmin();
+  const result = await getAcademyForUser(supabase, user.id, user.email ?? null);
+  if (!result) {
+    return NextResponse.json({ status: "invalid" }, { status: 404 });
+  }
+
   const { error } = await supabase
     .from("academies")
     .update({ checkin_mode: checkinMode })
-    .eq("owner_user_id", user.id);
+    .eq("id", result.academy.id);
 
   if (error) {
     return NextResponse.json({ status: "error" }, { status: 500 });

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
+import { getAcademyForUser } from "@/lib/academy-auth";
 import { startOfTodayKstIso, formatKstDateTime } from "@/lib/kst";
 import AdminClient from "./admin-client";
 
@@ -77,19 +78,13 @@ export default async function AdminPage() {
   }
 
   const supabase = supabaseAdmin();
-  const { data: academy, error: academyError } = await supabase
-    .from("academies")
-    .select("id, slug, name, checkin_mode, prompt_template, example_messages")
-    .eq("owner_user_id", user.id)
-    .maybeSingle();
+  const result = await getAcademyForUser(supabase, user.id, user.email ?? null);
 
-  if (academyError) {
-    throw new Error(`학원 정보를 불러오지 못했습니다: ${academyError.message}`);
-  }
-
-  if (!academy) {
+  if (!result) {
     redirect("/onboarding");
   }
+
+  const { academy, role } = result;
 
   const [
     { data: students },
@@ -152,9 +147,22 @@ export default async function AdminPage() {
 
   const insights = computeInsights(studentNameById, perStudent, handledKeys);
 
+  const teamMembers =
+    role === "owner"
+      ? (
+          await supabase
+            .from("academy_members")
+            .select("id, email, role, invited_at, joined_at")
+            .eq("academy_id", academy.id)
+            .order("role", { ascending: true })
+            .order("invited_at", { ascending: true })
+        ).data ?? []
+      : [];
+
   return (
     <AdminClient
-      academy={academy}
+      academy={{ ...academy, role }}
+      teamMembers={teamMembers}
       students={students ?? []}
       checkedInTodayIds={[...new Set((todayCheckins ?? []).map((c) => c.student_id))]}
       checkins={
