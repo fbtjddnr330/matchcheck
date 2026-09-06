@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Check,
   ChevronRight,
@@ -64,6 +64,9 @@ type Student = {
   name: string;
   phone_last4: string;
   phone_full: string | null;
+  draft_template?: string | null;
+  draft_keyword?: string | null;
+  draft_message?: string | null;
 };
 type Checkin = { checkedInAt: string; studentName: string };
 type StudentHistory = {
@@ -200,6 +203,26 @@ export default function AdminClient({
     "validation" | "server" | null
   >(null);
   const [composerCopied, setComposerCopied] = useState(false);
+
+  const [draftsByStudentId, setDraftsByStudentId] = useState<
+    Record<string, { template: TemplateType; keyword: string; message: string }>
+  >(() => {
+    const initial: Record<
+      string,
+      { template: TemplateType; keyword: string; message: string }
+    > = {};
+    for (const s of students) {
+      if (s.draft_keyword || s.draft_message) {
+        initial[s.id] = {
+          template: (s.draft_template as TemplateType) || "regular_feedback",
+          keyword: s.draft_keyword ?? "",
+          message: s.draft_message ?? "",
+        };
+      }
+    }
+    return initial;
+  });
+  const draftSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [academyPromptTemplate, setAcademyPromptTemplate] = useState(
     academy.prompt_template
@@ -448,13 +471,55 @@ export default function AdminClient({
     template: TemplateType,
     insight: Insight | null = null
   ) {
+    const draft = draftsByStudentId[student.id];
     setComposerStudent(student);
-    setComposerTemplate(template);
     setComposerInsight(insight);
-    setComposerKeyword("");
-    setComposerDraft("");
+    setComposerTemplate(draft?.template ?? template);
+    setComposerKeyword(draft?.keyword ?? "");
+    setComposerDraft(draft?.message ?? "");
     setComposerError(null);
     setComposerOpen(true);
+  }
+
+  function scheduleDraftSave(
+    studentId: string,
+    patch: { template?: TemplateType; keyword?: string; message?: string }
+  ) {
+    setDraftsByStudentId((prev) => ({
+      ...prev,
+      [studentId]: {
+        template: patch.template ?? prev[studentId]?.template ?? "regular_feedback",
+        keyword: patch.keyword ?? prev[studentId]?.keyword ?? "",
+        message: patch.message ?? prev[studentId]?.message ?? "",
+      },
+    }));
+
+    if (draftSaveTimerRef.current) clearTimeout(draftSaveTimerRef.current);
+    draftSaveTimerRef.current = setTimeout(() => {
+      fetch(`/api/admin/students/${studentId}/draft`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+    }, 600);
+  }
+
+  function resetDraft() {
+    if (!composerStudent) return;
+    const studentId = composerStudent.id;
+    setComposerKeyword("");
+    setComposerDraft("");
+    setDraftsByStudentId((prev) => {
+      const next = { ...prev };
+      delete next[studentId];
+      return next;
+    });
+    if (draftSaveTimerRef.current) clearTimeout(draftSaveTimerRef.current);
+    fetch(`/api/admin/students/${studentId}/draft`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ template: null, keyword: null, message: null }),
+    });
   }
 
   async function dismissInsight(insight: Insight) {
@@ -499,6 +564,7 @@ export default function AdminClient({
       const data = await res.json();
       if (data.status === "ok") {
         setComposerDraft(data.draft);
+        scheduleDraftSave(composerStudent.id, { message: data.draft });
       } else {
         setComposerError("server");
       }
@@ -1404,6 +1470,12 @@ export default function AdminClient({
                     onClick={() => {
                       setComposerTemplate(t.key);
                       setComposerDraft("");
+                      if (composerStudent) {
+                        scheduleDraftSave(composerStudent.id, {
+                          template: t.key,
+                          message: "",
+                        });
+                      }
                     }}
                     className={`rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
                       composerTemplate === t.key
@@ -1417,6 +1489,16 @@ export default function AdminClient({
               </div>
             </div>
 
+            {(composerKeyword || composerDraft) && (
+              <button
+                type="button"
+                onClick={resetDraft}
+                className="self-start text-xs font-medium text-muted-foreground underline-offset-2 hover:underline"
+              >
+                초기화
+              </button>
+            )}
+
             <div className="flex flex-col gap-1.5">
               <Label>
                 {composerTemplate === "special_day"
@@ -1427,7 +1509,12 @@ export default function AdminClient({
               </Label>
               <textarea
                 value={composerKeyword}
-                onChange={(e) => setComposerKeyword(e.target.value)}
+                onChange={(e) => {
+                  setComposerKeyword(e.target.value);
+                  if (composerStudent) {
+                    scheduleDraftSave(composerStudent.id, { keyword: e.target.value });
+                  }
+                }}
                 placeholder={
                   composerTemplate === "special_day"
                     ? "예: 생일, 대회 출전"
@@ -1466,7 +1553,12 @@ export default function AdminClient({
                 <Label>메시지 초안</Label>
                 <textarea
                   value={composerDraft}
-                  onChange={(e) => setComposerDraft(e.target.value)}
+                  onChange={(e) => {
+                    setComposerDraft(e.target.value);
+                    if (composerStudent) {
+                      scheduleDraftSave(composerStudent.id, { message: e.target.value });
+                    }
+                  }}
                   rows={5}
                   className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 />
