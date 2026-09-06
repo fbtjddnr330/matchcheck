@@ -52,8 +52,19 @@ function stripMarkdown(text: string): string {
   return text.replace(/[*#`]/g, "").trim();
 }
 
+const META_LABEL_RE =
+  /^(paragraph|step|section|섹션|단락|문단)\s*\d*\s*[:：.\-)]/i;
+
+function stripMetaLabels(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !META_LABEL_RE.test(line.trim()))
+    .join("\n")
+    .trim();
+}
+
 function formatFeedbackText(text: string): string {
-  const stripped = stripMarkdown(text);
+  const stripped = stripMetaLabels(stripMarkdown(text));
   const lines = stripped
     .split("\n")
     .map((l) => l.trim())
@@ -101,6 +112,7 @@ function buildCommonRules(studentName: string) {
 메모에 없는 구체적 기술명, 수치, 에피소드는 절대 지어내지 마세요.
 부족한 부분은 지적이 아니라 성장 과정의 흐름으로 자연스럽게 녹여서 표현하세요.
 "ㅋㅋ" 같은 웃음 표현은 실제로 웃기거나 유쾌한 내용일 때만 아주 가끔 쓰고, 상황과 안 맞으면 절대 습관적으로 넣지 마세요.
+"Paragraph 1", "Step 2", "섹션", "단락" 같은 구조 설명이나 메타 표시는 절대 포함하지 말고, 학부모에게 바로 보낼 완성된 문자 내용만 출력하세요.
 `.trim();
 }
 
@@ -151,7 +163,7 @@ ${contextBlock}
 
 위 내용을 바탕으로 학부모에게 보낼 피드백 문자를 작성해 주세요. 문자 메시지로 바로 보낼 수 있는 완성된 내용만 출력하세요.`;
     const text = await callGemini(prompt);
-    return stripMarkdown(text);
+    return stripMetaLabels(stripMarkdown(text));
   }
 
   const prompt = `당신은 "${input.academyName}" 학원의 강사입니다. 따뜻한 톤으로 학부모에게 보낼 피드백 문자를 작성하세요.
