@@ -185,7 +185,9 @@ export default function AdminClient({
   const [composerKeyword, setComposerKeyword] = useState("");
   const [composerDraft, setComposerDraft] = useState("");
   const [composerGenerating, setComposerGenerating] = useState(false);
-  const [composerError, setComposerError] = useState(false);
+  const [composerError, setComposerError] = useState<
+    "validation" | "server" | null
+  >(null);
   const [composerCopied, setComposerCopied] = useState(false);
 
   const [academyPromptTemplate, setAcademyPromptTemplate] = useState(
@@ -432,7 +434,7 @@ export default function AdminClient({
     setComposerInsight(insight);
     setComposerKeyword("");
     setComposerDraft("");
-    setComposerError(false);
+    setComposerError(null);
     setComposerOpen(true);
   }
 
@@ -459,10 +461,10 @@ export default function AdminClient({
     const needsKeyword =
       composerTemplate === "special_day" || composerTemplate === "regular_feedback";
     if (needsKeyword && !composerKeyword.trim()) {
-      setComposerError(true);
+      setComposerError("validation");
       return;
     }
-    setComposerError(false);
+    setComposerError(null);
     setComposerGenerating(true);
     try {
       const res = await fetch("/api/admin/insights/generate-message", {
@@ -479,10 +481,10 @@ export default function AdminClient({
       if (data.status === "ok") {
         setComposerDraft(data.draft);
       } else {
-        setComposerError(true);
+        setComposerError("server");
       }
     } catch {
-      setComposerError(true);
+      setComposerError("server");
     } finally {
       setComposerGenerating(false);
     }
@@ -1220,7 +1222,7 @@ export default function AdminClient({
             setComposerInsight(null);
             setComposerDraft("");
             setComposerKeyword("");
-            setComposerError(false);
+            setComposerError(null);
           }
         }}
       >
@@ -1277,10 +1279,9 @@ export default function AdminClient({
               />
               {composerError && (
                 <p className="text-xs text-destructive">
-                  {composerTemplate === "special_day" ||
-                  composerTemplate === "regular_feedback"
+                  {composerError === "validation"
                     ? "메모를 입력해주세요"
-                    : "잠시 후 다시 시도해주세요"}
+                    : "일시적인 오류예요. 잠시 후 다시 시도해주세요"}
                 </p>
               )}
             </div>

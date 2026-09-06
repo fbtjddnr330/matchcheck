@@ -6,13 +6,8 @@ type TemplateType =
 
 const MODEL = "gemini-flash-latest";
 
-async function callGemini(prompt: string): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY가 설정되지 않았습니다");
-  }
-
-  const res = await fetch(
+async function requestGemini(prompt: string, apiKey: string) {
+  return fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`,
     {
       method: "POST",
@@ -26,6 +21,21 @@ async function callGemini(prompt: string): Promise<string> {
       }),
     }
   );
+}
+
+async function callGemini(prompt: string): Promise<string> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY가 설정되지 않았습니다");
+  }
+
+  let res = await requestGemini(prompt, apiKey);
+
+  // Gemini는 503(과부하)을 종종 반환하는데 보통 몇 초 안에 풀리므로 한 번 재시도한다.
+  if (res.status === 503) {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    res = await requestGemini(prompt, apiKey);
+  }
 
   if (!res.ok) {
     throw new Error(`Gemini API 오류: ${res.status}`);
