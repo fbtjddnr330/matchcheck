@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Settings2,
   Sparkles,
   Trash2,
   UploadCloud,
@@ -135,6 +136,8 @@ export default function AdminClient({
     slug: string;
     name: string;
     checkin_mode: string;
+    prompt_template: string | null;
+    example_messages: string | null;
   };
   students: Student[];
   checkedInTodayIds: string[];
@@ -184,6 +187,19 @@ export default function AdminClient({
   const [composerGenerating, setComposerGenerating] = useState(false);
   const [composerError, setComposerError] = useState(false);
   const [composerCopied, setComposerCopied] = useState(false);
+
+  const [academyPromptTemplate, setAcademyPromptTemplate] = useState(
+    academy.prompt_template
+  );
+  const [academyExampleMessages, setAcademyExampleMessages] = useState(
+    academy.example_messages
+  );
+  const [styleSheetOpen, setStyleSheetOpen] = useState(false);
+  const [styleEditing, setStyleEditing] = useState(false);
+  const [styleExamplesInput, setStyleExamplesInput] = useState("");
+  const [styleGenerating, setStyleGenerating] = useState(false);
+  const [styleError, setStyleError] = useState(false);
+  const [styleResetting, setStyleResetting] = useState(false);
 
   const filteredList = list
     .filter((s) => !query.trim() || s.name.includes(query.trim()))
@@ -485,6 +501,7 @@ export default function AdminClient({
         insightType,
         insightKey,
         message: composerDraft,
+        keyword: composerKeyword,
       }),
     });
     if (composerInsight) {
@@ -502,6 +519,59 @@ export default function AdminClient({
     await navigator.clipboard.writeText(composerDraft);
     setComposerCopied(true);
     setTimeout(() => setComposerCopied(false), 1500);
+  }
+
+  function openStyleSheet() {
+    setStyleEditing(!academyPromptTemplate);
+    setStyleExamplesInput("");
+    setStyleError(false);
+    setStyleSheetOpen(true);
+  }
+
+  async function learnStyle() {
+    const examples = styleExamplesInput
+      .split(/\n\s*\n/)
+      .map((e) => e.trim())
+      .filter((e) => e.length > 0);
+
+    if (examples.length < 2) {
+      setStyleError(true);
+      return;
+    }
+    setStyleError(false);
+    setStyleGenerating(true);
+    try {
+      const res = await fetch("/api/admin/academy/prompt-template", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ examples }),
+      });
+      const data = await res.json();
+      if (data.status === "ok") {
+        setAcademyPromptTemplate(data.promptTemplate);
+        setAcademyExampleMessages(examples.join("\n---\n"));
+        setStyleEditing(false);
+      } else {
+        setStyleError(true);
+      }
+    } catch {
+      setStyleError(true);
+    } finally {
+      setStyleGenerating(false);
+    }
+  }
+
+  async function resetStyle() {
+    setStyleResetting(true);
+    try {
+      await fetch("/api/admin/academy/prompt-template", { method: "DELETE" });
+      setAcademyPromptTemplate(null);
+      setAcademyExampleMessages(null);
+      setStyleEditing(true);
+      setStyleExamplesInput("");
+    } finally {
+      setStyleResetting(false);
+    }
   }
 
   return (
@@ -610,12 +680,22 @@ export default function AdminClient({
         </div>
       </section>
 
-      {insightList.length > 0 && (
-        <section className="flex flex-col gap-2.5">
+      <section className="flex flex-col gap-2.5">
+        <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-foreground">AI 피드백</h2>
             <p className="text-xs text-muted-foreground">눈에 띄는 출결 변화예요</p>
           </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0 text-muted-foreground"
+            onClick={openStyleSheet}
+          >
+            <Settings2 className="size-3.5" />
+          </Button>
+        </div>
+        {insightList.length > 0 && (
           <div className="flex flex-col divide-y divide-border/60 rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
             {insightList.map((insight) => {
               const student = list.find((s) => s.id === insight.studentId);
@@ -662,8 +742,8 @@ export default function AdminClient({
               );
             })}
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       <section className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
@@ -1261,6 +1341,100 @@ export default function AdminClient({
                   </p>
                 )}
               </div>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={styleSheetOpen} onOpenChange={setStyleSheetOpen}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>AI 피드백 스타일</SheetTitle>
+            <SheetDescription>
+              실제로 보냈던 문자 예시를 넣으면 우리 학원만의 말투를 학습해요.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-3 px-4 pb-4">
+            {!styleEditing && academyPromptTemplate ? (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <Label>학습된 스타일</Label>
+                  <p className="rounded-2xl bg-muted/50 p-3 text-xs text-muted-foreground">
+                    {academyPromptTemplate}
+                  </p>
+                </div>
+                {academyExampleMessages && (
+                  <div className="flex flex-col gap-1.5">
+                    <Label>사용된 예시</Label>
+                    <div className="flex flex-col gap-2">
+                      {academyExampleMessages.split("\n---\n").map((ex, i) => (
+                        <p
+                          key={i}
+                          className="rounded-2xl bg-muted/30 p-3 text-xs text-foreground"
+                        >
+                          {ex}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => {
+                      setStyleEditing(true);
+                      setStyleExamplesInput("");
+                    }}
+                    variant="outline"
+                    className="h-11 flex-1 rounded-full"
+                  >
+                    예시 다시 입력하기
+                  </Button>
+                  <Button
+                    onClick={resetStyle}
+                    disabled={styleResetting}
+                    variant="ghost"
+                    className="h-11 flex-1 rounded-full text-muted-foreground"
+                  >
+                    기본값으로 되돌리기
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  학부모께 실제로 보냈던 문자 예시를 2개 이상, 빈 줄로 구분해서
+                  붙여넣어 주세요.
+                </p>
+                <textarea
+                  value={styleExamplesInput}
+                  onChange={(e) => setStyleExamplesInput(e.target.value)}
+                  placeholder={"예시 1 붙여넣기\n\n예시 2 붙여넣기"}
+                  rows={10}
+                  className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                />
+                {styleError && (
+                  <p className="text-xs text-destructive">
+                    예시를 2개 이상 입력해주세요
+                  </p>
+                )}
+                <Button
+                  onClick={learnStyle}
+                  disabled={styleGenerating}
+                  className="h-11 rounded-full bg-blue-600 text-white hover:bg-blue-600/90"
+                >
+                  <Sparkles className="size-4" />
+                  {styleGenerating ? "학습 중..." : "학습하기"}
+                </Button>
+                {academyPromptTemplate && (
+                  <Button
+                    onClick={() => setStyleEditing(false)}
+                    variant="ghost"
+                    className="h-11 rounded-full text-muted-foreground"
+                  >
+                    취소
+                  </Button>
+                )}
+              </>
             )}
           </div>
         </SheetContent>

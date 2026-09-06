@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 
 export async function POST(req: NextRequest) {
-  const { studentId, insightType, insightKey, message } = await req.json();
+  const { studentId, insightType, insightKey, message, keyword } = await req.json();
 
   if (
     typeof studentId !== "string" ||
@@ -51,6 +51,7 @@ export async function POST(req: NextRequest) {
     insight_key: insightKey,
     status: "sent",
     message_sent: message,
+    keyword: typeof keyword === "string" && keyword.trim() ? keyword : null,
   });
 
   return NextResponse.json({ status: "ok" });

@@ -10,6 +10,9 @@ const TEMPLATE_TYPES = [
   "regular_feedback",
 ] as const;
 
+const HISTORY_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
+const HISTORY_LIMIT = 5;
+
 export async function POST(req: NextRequest) {
   const { studentId, templateType, keyword, daysSince } = await req.json();
 
@@ -32,7 +35,7 @@ export async function POST(req: NextRequest) {
   const supabase = supabaseAdmin();
   const { data: academy } = await supabase
     .from("academies")
-    .select("id")
+    .select("id, name, prompt_template")
     .eq("owner_user_id", user.id)
     .maybeSingle();
 
@@ -51,12 +54,33 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
 
+  const since = new Date(Date.now() - HISTORY_WINDOW_MS).toISOString();
+  const { data: historyRows } = await supabase
+    .from("ai_feedback_events")
+    .select("created_at, keyword")
+    .eq("academy_id", academy.id)
+    .eq("student_id", studentId)
+    .not("keyword", "is", null)
+    .gte("created_at", since)
+    .order("created_at", { ascending: true })
+    .limit(HISTORY_LIMIT);
+
+  const history = (historyRows ?? [])
+    .filter((h) => h.keyword && h.keyword.trim())
+    .map((h) => ({
+      date: h.created_at.slice(0, 10),
+      note: h.keyword as string,
+    }));
+
   try {
     const draft = await generateFeedbackMessage({
       studentName: student.name,
+      academyName: academy.name,
       templateType,
       keyword,
       daysSince: typeof daysSince === "number" ? daysSince : undefined,
+      promptTemplate: academy.prompt_template,
+      history,
     });
     return NextResponse.json({ status: "ok", draft });
   } catch {
