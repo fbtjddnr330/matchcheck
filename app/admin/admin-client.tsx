@@ -1269,7 +1269,7 @@ export default function AdminClient({
                   composerTemplate === "special_day"
                     ? "예: 생일, 대회 출전"
                     : composerTemplate === "regular_feedback"
-                      ? "예: 구르기 많이 늘었어요"
+                      ? "예: 이단줄넘기 기술을 연습 중이에요"
                       : "짧게 메모를 남겨보세요"
                 }
                 rows={2}
