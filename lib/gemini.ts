@@ -4,11 +4,13 @@ type TemplateType =
   | "special_day"
   | "regular_feedback";
 
-const MODEL = "gemini-flash-latest";
+// gemini-flash-latest가 트래픽 급증으로 503을 반환하는 경우가 있어,
+// 안정적으로 동작해온 고정 버전을 2차 폴백으로 둔다.
+const MODELS = ["gemini-flash-latest", "gemini-3.6-flash"];
 
-async function requestGemini(prompt: string, apiKey: string) {
+async function requestGemini(model: string, prompt: string, apiKey: string) {
   return fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -29,26 +31,21 @@ async function callGemini(prompt: string): Promise<string> {
     throw new Error("GEMINI_API_KEY가 설정되지 않았습니다");
   }
 
-  let res = await requestGemini(prompt, apiKey);
-
-  // Gemini는 503(과부하)을 종종 반환하는데 보통 몇 초 안에 풀리므로 한 번 재시도한다.
-  if (res.status === 503) {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    res = await requestGemini(prompt, apiKey);
+  let lastStatus = 0;
+  for (const model of MODELS) {
+    const res = await requestGemini(model, prompt, apiKey);
+    if (res.ok) {
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (typeof text === "string" && text.trim()) {
+        return text.trim();
+      }
+      continue;
+    }
+    lastStatus = res.status;
   }
 
-  if (!res.ok) {
-    throw new Error(`Gemini API 오류: ${res.status}`);
-  }
-
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-  if (typeof text !== "string" || !text.trim()) {
-    throw new Error("Gemini 응답에서 메시지를 찾을 수 없습니다");
-  }
-
-  return text.trim();
+  throw new Error(`Gemini API 오류: ${lastStatus}`);
 }
 
 function stripMarkdown(text: string): string {
