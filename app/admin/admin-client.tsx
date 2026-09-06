@@ -404,9 +404,14 @@ export default function AdminClient({
           <p className="text-xs text-muted-foreground">태블릿 브라우저에 이 주소를 띄워두세요</p>
         </div>
         <div className="flex items-center gap-2 rounded-2xl bg-card p-2 pl-4 shadow-sm ring-1 ring-border/50">
-          <span className="flex-1 truncate font-mono text-xs text-foreground">
+          <a
+            href={kioskUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 truncate font-mono text-xs text-foreground hover:underline"
+          >
             {kioskUrl}
-          </span>
+          </a>
           <Button
             onClick={copyLink}
             size="icon"
