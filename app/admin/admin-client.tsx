@@ -10,6 +10,7 @@ import {
   MessageCircle,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Settings2,
   Sparkles,
@@ -1454,13 +1455,24 @@ export default function AdminClient({
         }}
       >
         <SheetContent>
-          <SheetHeader>
+          <SheetHeader className="pr-10">
             <SheetTitle>{composerStudent?.name} 학부모님께 메시지</SheetTitle>
             <SheetDescription>
               AI가 초안을 만들어드려요. 보내기 전에 자유롭게 수정하세요.
             </SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-3 px-4 pb-4">
+            <Button
+              type="button"
+              onClick={resetDraft}
+              variant="outline"
+              size="sm"
+              className="w-fit gap-1.5"
+            >
+              <RotateCcw className="size-3.5" />
+              메모·초안 초기화
+            </Button>
+
             <div className="flex flex-col gap-1.5">
               <Label>템플릿</Label>
               <div className="grid grid-cols-2 gap-2">
@@ -1488,14 +1500,6 @@ export default function AdminClient({
                 ))}
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={resetDraft}
-              className="self-start text-xs font-medium text-muted-foreground underline-offset-2 hover:underline"
-            >
-              초기화
-            </button>
 
             <div className="flex flex-col gap-1.5">
               <Label>
