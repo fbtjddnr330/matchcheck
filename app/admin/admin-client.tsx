@@ -753,82 +753,6 @@ export default function AdminClient({
         </div>
       </div>
 
-      {academy.role === "owner" && (
-        <section className="flex flex-col gap-2.5">
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">팀원 관리</h2>
-            <p className="text-xs text-muted-foreground">
-              구글 계정을 등록해두면 그 계정으로 로그인했을 때 자동으로 연결돼요
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
-            <div className="flex gap-2">
-              <Input
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder="부원장님 구글 이메일"
-                className="flex-1"
-              />
-              <Button
-                onClick={inviteMember}
-                disabled={inviting}
-                className="shrink-0 bg-blue-600 text-white hover:bg-blue-600/90"
-              >
-                초대하기
-              </Button>
-            </div>
-            {inviteError && (
-              <p className="text-xs text-destructive">
-                올바른 이메일을 입력해주세요 (이미 등록된 이메일일 수도 있어요)
-              </p>
-            )}
-            <div className="flex flex-col divide-y divide-border/60">
-              {members.map((m) => (
-                <div key={m.id} className="flex items-center gap-3 px-1 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {m.email}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {m.role === "owner"
-                        ? "원장"
-                        : m.joined_at
-                          ? "스태프"
-                          : "초대됨 (로그인 대기중)"}
-                    </p>
-                  </div>
-                  {m.role === "staff" && (
-                    <AlertDialog>
-                      <AlertDialogTrigger
-                        render={
-                          <Button variant="ghost" size="icon-sm">
-                            <X className="size-3.5 text-muted-foreground" />
-                          </Button>
-                        }
-                      />
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>{m.email}님을 삭제할까요?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            더 이상 관리자 페이지에 접근할 수 없게 돼요.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>취소</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => removeMember(m.id)}>
-                            삭제
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
       <section className="flex flex-col gap-2.5">
         <div>
           <h2 className="text-sm font-semibold text-foreground">체크인 키오스크 링크</h2>
@@ -1131,6 +1055,82 @@ export default function AdminClient({
           ))}
         </div>
       </section>
+
+      {academy.role === "owner" && (
+        <section className="flex flex-col gap-2.5">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">팀원 관리</h2>
+            <p className="text-xs text-muted-foreground">
+              구글 계정을 등록해두면 그 계정으로 로그인했을 때 자동으로 연결돼요
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
+            <div className="flex gap-2">
+              <Input
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                placeholder="부원장님 구글 이메일"
+                className="flex-1"
+              />
+              <Button
+                onClick={inviteMember}
+                disabled={inviting}
+                className="shrink-0 bg-blue-600 text-white hover:bg-blue-600/90"
+              >
+                초대하기
+              </Button>
+            </div>
+            {inviteError && (
+              <p className="text-xs text-destructive">
+                올바른 이메일을 입력해주세요 (이미 등록된 이메일일 수도 있어요)
+              </p>
+            )}
+            <div className="flex flex-col divide-y divide-border/60">
+              {members.map((m) => (
+                <div key={m.id} className="flex items-center gap-3 px-1 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {m.email}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {m.role === "owner"
+                        ? "원장"
+                        : m.joined_at
+                          ? "스태프"
+                          : "초대됨 (로그인 대기중)"}
+                    </p>
+                  </div>
+                  {m.role === "staff" && (
+                    <AlertDialog>
+                      <AlertDialogTrigger
+                        render={
+                          <Button variant="ghost" size="icon-sm">
+                            <X className="size-3.5 text-muted-foreground" />
+                          </Button>
+                        }
+                      />
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>{m.email}님을 삭제할까요?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            더 이상 관리자 페이지에 접근할 수 없게 돼요.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>취소</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => removeMember(m.id)}>
+                            삭제
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <Sheet
         open={addStudentOpen}
@@ -1489,15 +1489,13 @@ export default function AdminClient({
               </div>
             </div>
 
-            {(composerKeyword || composerDraft) && (
-              <button
-                type="button"
-                onClick={resetDraft}
-                className="self-start text-xs font-medium text-muted-foreground underline-offset-2 hover:underline"
-              >
-                초기화
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={resetDraft}
+              className="self-start text-xs font-medium text-muted-foreground underline-offset-2 hover:underline"
+            >
+              초기화
+            </button>
 
             <div className="flex flex-col gap-1.5">
               <Label>
