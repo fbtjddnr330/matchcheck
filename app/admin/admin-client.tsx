@@ -85,14 +85,14 @@ function formatMonth(month: string) {
 }
 
 const AVATAR_PALETTE = [
-  "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
-  "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
-  "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300",
-  "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-  "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-  "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
-  "bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300",
-  "bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300",
+  "bg-blue-500 text-white",
+  "bg-violet-500 text-white",
+  "bg-rose-500 text-white",
+  "bg-amber-500 text-white",
+  "bg-emerald-500 text-white",
+  "bg-sky-500 text-white",
+  "bg-orange-500 text-white",
+  "bg-teal-500 text-white",
 ];
 
 function avatarColor(name: string) {
@@ -373,7 +373,7 @@ export default function AdminClient({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 bg-background px-5 py-6 sm:px-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 bg-muted/40 px-5 py-6 sm:px-6">
       <div className="flex items-start justify-between">
         <div>
           <p className="text-xs font-medium text-muted-foreground">학원 관리자</p>
@@ -403,7 +403,7 @@ export default function AdminClient({
           <h2 className="text-sm font-semibold text-foreground">체크인 키오스크 링크</h2>
           <p className="text-xs text-muted-foreground">태블릿 브라우저에 이 주소를 띄워두세요</p>
         </div>
-        <div className="flex items-center gap-2 rounded-2xl bg-muted/60 p-2 pl-4">
+        <div className="flex items-center gap-2 rounded-2xl bg-card p-2 pl-4 shadow-sm ring-1 ring-border/50">
           <span className="flex-1 truncate font-mono text-xs text-foreground">
             {kioskUrl}
           </span>
@@ -446,8 +446,10 @@ export default function AdminClient({
                 key={opt.mode}
                 onClick={() => changeCheckinMode(opt.mode)}
                 disabled={modeSaving}
-                className={`flex flex-1 items-center justify-between gap-2 rounded-2xl p-3.5 text-left transition-colors disabled:opacity-60 ${
-                  selected ? "bg-blue-50 dark:bg-blue-950/40" : "bg-muted/60 hover:bg-muted"
+                className={`flex flex-1 items-center justify-between gap-2 rounded-2xl p-3.5 text-left shadow-sm ring-1 transition-colors disabled:opacity-60 ${
+                  selected
+                    ? "bg-blue-50 ring-blue-200 dark:bg-blue-950/40 dark:ring-blue-900"
+                    : "bg-card ring-border/50 hover:bg-muted/40"
                 }`}
               >
                 <div>
@@ -499,121 +501,120 @@ export default function AdminClient({
           </div>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative sm:flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="이름으로 검색"
-              className="rounded-full border-transparent bg-muted/60 pl-9 focus-visible:border-ring"
-            />
+        <div className="flex flex-col gap-3 rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative sm:flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="이름으로 검색"
+                className="rounded-full border-transparent bg-muted/60 pl-9 focus-visible:border-ring"
+              />
+            </div>
+            <div className="flex items-center gap-0.5 self-start rounded-full bg-muted/60 p-1">
+              {(
+                [
+                  { key: "all" as const, label: "전체" },
+                  { key: "present" as const, label: "출석" },
+                  { key: "absent" as const, label: "미출석" },
+                ]
+              ).map((f) => (
+                <button
+                  key={f.key}
+                  onClick={() => setAttendanceFilter(f.key)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                    attendanceFilter === f.key
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex items-center gap-0.5 self-start rounded-full bg-muted/60 p-1">
-            {(
-              [
-                { key: "all" as const, label: "전체" },
-                { key: "present" as const, label: "출석" },
-                { key: "absent" as const, label: "미출석" },
-              ]
-            ).map((f) => (
-              <button
-                key={f.key}
-                onClick={() => setAttendanceFilter(f.key)}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                  attendanceFilter === f.key
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+
+          <div className="flex max-h-[420px] flex-col divide-y divide-border/60 overflow-y-auto">
+            {filteredList.length === 0 && (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                {query.trim()
+                  ? "일치하는 원생이 없어요"
+                  : attendanceFilter === "absent"
+                    ? "전원 출석했어요"
+                    : attendanceFilter === "present"
+                      ? "아직 출석한 원생이 없어요"
+                      : "등록된 원생이 없어요"}
+              </p>
+            )}
+            {filteredList.map((s) => (
+              <div
+                key={s.id}
+                onClick={() => openHistory(s)}
+                className="flex cursor-pointer items-center gap-3 px-1 py-2.5 transition-colors hover:bg-muted/40"
               >
-                {f.label}
-              </button>
+                <span
+                  className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarColor(s.name)}`}
+                >
+                  {s.name[0]}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-foreground">{s.name}</p>
+                  <p className="text-xs text-muted-foreground">···{s.phone_last4}</p>
+                </div>
+                {checkedToday.has(s.id) ? (
+                  <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                    출석
+                  </Badge>
+                ) : (
+                  <span className="text-xs font-medium text-muted-foreground">미출석</span>
+                )}
+                <div onClick={(e) => e.stopPropagation()}>
+                  <AlertDialog>
+                    <AlertDialogTrigger
+                      render={
+                        <Button variant="ghost" size="icon-sm">
+                          <Trash2 className="size-3.5 text-muted-foreground" />
+                        </Button>
+                      }
+                    />
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          {s.name} 원생을 삭제할까요?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          삭제하면 명단에서 사라지고, 태블릿에서
+                          체크인할 수 없게 돼요. 이전 체크인 기록은
+                          유지됩니다.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>취소</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => removeStudent(s.id)}>
+                          삭제
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
+              </div>
             ))}
           </div>
-        </div>
-
-        <div className="flex max-h-[420px] flex-col overflow-y-auto">
-          {filteredList.length === 0 && (
-            <p className="py-10 text-center text-sm text-muted-foreground">
-              {query.trim()
-                ? "일치하는 원생이 없어요"
-                : attendanceFilter === "absent"
-                  ? "전원 출석했어요"
-                  : attendanceFilter === "present"
-                    ? "아직 출석한 원생이 없어요"
-                    : "등록된 원생이 없어요"}
-            </p>
-          )}
-          {filteredList.map((s) => (
-            <div
-              key={s.id}
-              onClick={() => openHistory(s)}
-              className="flex cursor-pointer items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors hover:bg-muted/50"
-            >
-              <span
-                className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarColor(s.name)}`}
-              >
-                {s.name[0]}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-foreground">{s.name}</p>
-                <p className="text-xs text-muted-foreground">···{s.phone_last4}</p>
-              </div>
-              {checkedToday.has(s.id) ? (
-                <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-                  출석
-                </Badge>
-              ) : (
-                <Badge variant="secondary">미출석</Badge>
-              )}
-              <div onClick={(e) => e.stopPropagation()}>
-                <AlertDialog>
-                  <AlertDialogTrigger
-                    render={
-                      <Button variant="ghost" size="icon-sm">
-                        <Trash2 className="size-3.5 text-muted-foreground" />
-                      </Button>
-                    }
-                  />
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>
-                        {s.name} 원생을 삭제할까요?
-                      </AlertDialogTitle>
-                      <AlertDialogDescription>
-                        삭제하면 명단에서 사라지고, 태블릿에서
-                        체크인할 수 없게 돼요. 이전 체크인 기록은
-                        유지됩니다.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>취소</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => removeStudent(s.id)}>
-                        삭제
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
-            </div>
-          ))}
         </div>
       </section>
 
       <section className="flex flex-col gap-2.5">
         <h2 className="text-sm font-semibold text-foreground">최근 체크인</h2>
-        <div className="flex flex-col">
+        <div className="flex flex-col divide-y divide-border/60 rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
           {checkins.length === 0 && (
             <p className="py-10 text-center text-sm text-muted-foreground">
               아직 체크인 기록이 없어요
             </p>
           )}
           {checkins.map((c, i) => (
-            <div
-              key={i}
-              className="flex items-center justify-between rounded-2xl px-3 py-2.5 odd:bg-muted/30"
-            >
+            <div key={i} className="flex items-center justify-between px-1 py-2.5">
               <span className="text-sm font-medium text-foreground">{c.studentName}</span>
               <span className="text-xs text-muted-foreground">{formatTime(c.checkedInAt)}</span>
             </div>
