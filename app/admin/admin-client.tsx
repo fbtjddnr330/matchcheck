@@ -684,7 +684,9 @@ export default function AdminClient({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-foreground">AI 피드백</h2>
-            <p className="text-xs text-muted-foreground">눈에 띄는 출결 변화예요</p>
+            <p className="text-xs text-muted-foreground">
+              키워드 한 줄이면 학부모께 보낼 메시지를 AI가 완성해드려요
+            </p>
           </div>
           <Button
             variant="ghost"
