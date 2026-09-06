@@ -1,0 +1,57 @@
+import { NextRequest, NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabase-admin";
+import { supabaseServer } from "@/lib/supabase-server";
+
+export async function POST(req: NextRequest) {
+  const { studentId, insightType, insightKey, message } = await req.json();
+
+  if (
+    typeof studentId !== "string" ||
+    typeof insightType !== "string" ||
+    typeof insightKey !== "string" ||
+    typeof message !== "string"
+  ) {
+    return NextResponse.json({ status: "invalid" }, { status: 400 });
+  }
+
+  const auth = await supabaseServer();
+  const {
+    data: { user },
+  } = await auth.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ status: "unauthorized" }, { status: 401 });
+  }
+
+  const supabase = supabaseAdmin();
+  const { data: academy } = await supabase
+    .from("academies")
+    .select("id")
+    .eq("owner_user_id", user.id)
+    .maybeSingle();
+
+  if (!academy) {
+    return NextResponse.json({ status: "invalid" }, { status: 404 });
+  }
+
+  const { data: student } = await supabase
+    .from("students")
+    .select("id")
+    .eq("id", studentId)
+    .eq("academy_id", academy.id)
+    .maybeSingle();
+
+  if (!student) {
+    return NextResponse.json({ status: "invalid" }, { status: 404 });
+  }
+
+  await supabase.from("ai_feedback_events").insert({
+    academy_id: academy.id,
+    student_id: studentId,
+    insight_type: insightType,
+    insight_key: insightKey,
+    status: "sent",
+    message_sent: message,
+  });
+
+  return NextResponse.json({ status: "ok" });
+}

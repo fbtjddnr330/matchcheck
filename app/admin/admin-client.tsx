@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Sparkles,
   Trash2,
   UploadCloud,
   X,
@@ -69,6 +70,25 @@ type StudentHistory = {
   monthly: { month: string; count: number }[];
   checkedInAt: string[];
 };
+type Insight = {
+  studentId: string;
+  studentName: string;
+  insightType: "first_checkin" | "absence_streak";
+  insightKey: string;
+  daysSince?: number;
+};
+type TemplateType =
+  | "first_checkin"
+  | "absence_streak"
+  | "special_day"
+  | "regular_feedback";
+
+const TEMPLATES: { key: TemplateType; label: string }[] = [
+  { key: "first_checkin", label: "첫 수업 완료" },
+  { key: "absence_streak", label: "결석 누적" },
+  { key: "special_day", label: "특별한 날" },
+  { key: "regular_feedback", label: "정기 피드백" },
+];
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleString("ko-KR", {
@@ -108,6 +128,7 @@ export default function AdminClient({
   students,
   checkedInTodayIds,
   checkins,
+  insights,
 }: {
   academy: {
     id: string;
@@ -118,6 +139,7 @@ export default function AdminClient({
   students: Student[];
   checkedInTodayIds: string[];
   checkins: Checkin[];
+  insights: Insight[];
 }) {
   const router = useRouter();
   const [list, setList] = useState(students);
@@ -150,6 +172,18 @@ export default function AdminClient({
   const [editPhone, setEditPhone] = useState("");
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState(false);
+
+  const [insightList, setInsightList] = useState(insights);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerStudent, setComposerStudent] = useState<Student | null>(null);
+  const [composerInsight, setComposerInsight] = useState<Insight | null>(null);
+  const [composerTemplate, setComposerTemplate] =
+    useState<TemplateType>("regular_feedback");
+  const [composerKeyword, setComposerKeyword] = useState("");
+  const [composerDraft, setComposerDraft] = useState("");
+  const [composerGenerating, setComposerGenerating] = useState(false);
+  const [composerError, setComposerError] = useState(false);
+  const [composerCopied, setComposerCopied] = useState(false);
 
   const filteredList = list
     .filter((s) => !query.trim() || s.name.includes(query.trim()))
@@ -372,6 +406,104 @@ export default function AdminClient({
     }
   }
 
+  function openComposer(
+    student: Student,
+    template: TemplateType,
+    insight: Insight | null = null
+  ) {
+    setComposerStudent(student);
+    setComposerTemplate(template);
+    setComposerInsight(insight);
+    setComposerKeyword("");
+    setComposerDraft("");
+    setComposerError(false);
+    setComposerOpen(true);
+  }
+
+  async function dismissInsight(insight: Insight) {
+    setInsightList((prev) =>
+      prev.filter(
+        (i) =>
+          !(i.studentId === insight.studentId && i.insightKey === insight.insightKey)
+      )
+    );
+    await fetch("/api/admin/insights/dismiss", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: insight.studentId,
+        insightType: insight.insightType,
+        insightKey: insight.insightKey,
+      }),
+    });
+  }
+
+  async function generateDraft() {
+    if (!composerStudent) return;
+    const needsKeyword =
+      composerTemplate === "special_day" || composerTemplate === "regular_feedback";
+    if (needsKeyword && !composerKeyword.trim()) {
+      setComposerError(true);
+      return;
+    }
+    setComposerError(false);
+    setComposerGenerating(true);
+    try {
+      const res = await fetch("/api/admin/insights/generate-message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: composerStudent.id,
+          templateType: composerTemplate,
+          keyword: composerKeyword,
+          daysSince: composerInsight?.daysSince,
+        }),
+      });
+      const data = await res.json();
+      if (data.status === "ok") {
+        setComposerDraft(data.draft);
+      } else {
+        setComposerError(true);
+      }
+    } catch {
+      setComposerError(true);
+    } finally {
+      setComposerGenerating(false);
+    }
+  }
+
+  function markSent() {
+    if (!composerStudent) return;
+    const insightKey =
+      composerInsight?.insightKey ?? `manual:${new Date().toISOString().slice(0, 10)}`;
+    const insightType = composerInsight?.insightType ?? composerTemplate;
+    fetch("/api/admin/insights/mark-sent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: composerStudent.id,
+        insightType,
+        insightKey,
+        message: composerDraft,
+      }),
+    });
+    if (composerInsight) {
+      const insight = composerInsight;
+      setInsightList((prev) =>
+        prev.filter(
+          (i) =>
+            !(i.studentId === insight.studentId && i.insightKey === insight.insightKey)
+        )
+      );
+    }
+  }
+
+  async function copyDraft() {
+    await navigator.clipboard.writeText(composerDraft);
+    setComposerCopied(true);
+    setTimeout(() => setComposerCopied(false), 1500);
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 bg-muted/40 px-5 py-6 sm:px-6">
       <div className="flex items-start justify-between">
@@ -478,6 +610,61 @@ export default function AdminClient({
         </div>
       </section>
 
+      {insightList.length > 0 && (
+        <section className="flex flex-col gap-2.5">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">AI 피드백</h2>
+            <p className="text-xs text-muted-foreground">눈에 띄는 출결 변화예요</p>
+          </div>
+          <div className="flex flex-col divide-y divide-border/60 rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
+            {insightList.map((insight) => {
+              const student = list.find((s) => s.id === insight.studentId);
+              return (
+                <div
+                  key={`${insight.studentId}:${insight.insightKey}`}
+                  className="flex items-center gap-3 px-1 py-3"
+                >
+                  <span
+                    className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarColor(insight.studentName)}`}
+                  >
+                    {insight.studentName[0]}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {insight.studentName}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {insight.insightType === "first_checkin"
+                        ? "오늘 처음 출석했어요. 케어가 필요해요"
+                        : `${insight.daysSince}일째 결석 중이에요`}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0 gap-1"
+                    onClick={() =>
+                      student && openComposer(student, insight.insightType, insight)
+                    }
+                  >
+                    <Sparkles className="size-3.5" />
+                    메시지 작성
+                  </Button>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    className="shrink-0"
+                    onClick={() => dismissInsight(insight)}
+                  >
+                    <X className="size-3.5 text-muted-foreground" />
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       <section className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -574,7 +761,14 @@ export default function AdminClient({
                 ) : (
                   <span className="text-xs font-medium text-muted-foreground">미출석</span>
                 )}
-                <div onClick={(e) => e.stopPropagation()}>
+                <div onClick={(e) => e.stopPropagation()} className="flex items-center">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => openComposer(s, "regular_feedback")}
+                  >
+                    <Sparkles className="size-3.5 text-muted-foreground" />
+                  </Button>
                   <AlertDialog>
                     <AlertDialogTrigger
                       render={
@@ -686,15 +880,26 @@ export default function AdminClient({
                 <span className="text-sm text-muted-foreground">
                   전화번호 ···{activeStudent.phone_last4}
                 </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={startEdit}
-                  className="gap-1.5"
-                >
-                  <Pencil className="size-3.5" />
-                  정보 수정
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openComposer(activeStudent, "regular_feedback")}
+                    className="gap-1.5"
+                  >
+                    <Sparkles className="size-3.5" />
+                    메시지
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={startEdit}
+                    className="gap-1.5"
+                  >
+                    <Pencil className="size-3.5" />
+                    정보 수정
+                  </Button>
+                </div>
               </div>
             )}
 
@@ -919,6 +1124,143 @@ export default function AdminClient({
 
             {uploadError && (
               <p className="text-xs text-destructive">{uploadError}</p>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet
+        open={composerOpen}
+        onOpenChange={(open) => {
+          setComposerOpen(open);
+          if (!open) {
+            setComposerStudent(null);
+            setComposerInsight(null);
+            setComposerDraft("");
+            setComposerKeyword("");
+            setComposerError(false);
+          }
+        }}
+      >
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>{composerStudent?.name} 학부모님께 메시지</SheetTitle>
+            <SheetDescription>
+              AI가 초안을 만들어드려요. 보내기 전에 자유롭게 수정하세요.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-3 px-4 pb-4">
+            <div className="flex flex-col gap-1.5">
+              <Label>템플릿</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {TEMPLATES.map((t) => (
+                  <button
+                    key={t.key}
+                    onClick={() => {
+                      setComposerTemplate(t.key);
+                      setComposerDraft("");
+                    }}
+                    className={`rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                      composerTemplate === t.key
+                        ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:ring-blue-900"
+                        : "bg-muted/50 text-foreground hover:bg-muted"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>
+                {composerTemplate === "special_day"
+                  ? "무슨 특별한 날인가요?"
+                  : composerTemplate === "regular_feedback"
+                    ? "최근 학생 근황 메모"
+                    : "메모 (선택)"}
+              </Label>
+              <textarea
+                value={composerKeyword}
+                onChange={(e) => setComposerKeyword(e.target.value)}
+                placeholder={
+                  composerTemplate === "special_day"
+                    ? "예: 생일, 대회 출전"
+                    : composerTemplate === "regular_feedback"
+                      ? "예: 구르기 많이 늘었어요"
+                      : "짧게 메모를 남겨보세요"
+                }
+                rows={2}
+                className="w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              />
+              {composerError && (
+                <p className="text-xs text-destructive">
+                  {composerTemplate === "special_day" ||
+                  composerTemplate === "regular_feedback"
+                    ? "메모를 입력해주세요"
+                    : "잠시 후 다시 시도해주세요"}
+                </p>
+              )}
+            </div>
+
+            <Button
+              onClick={generateDraft}
+              disabled={composerGenerating}
+              variant="outline"
+              className="gap-1.5"
+            >
+              <Sparkles className="size-3.5" />
+              {composerGenerating
+                ? "만드는 중..."
+                : composerDraft
+                  ? "다시 만들기"
+                  : "AI로 초안 만들기"}
+            </Button>
+
+            {composerDraft && (
+              <div className="flex flex-col gap-2">
+                <Label>메시지 초안</Label>
+                <textarea
+                  value={composerDraft}
+                  onChange={(e) => setComposerDraft(e.target.value)}
+                  rows={5}
+                  className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                />
+                <div className="flex gap-2">
+                  <Button
+                    onClick={copyDraft}
+                    variant="outline"
+                    className="h-11 flex-1 gap-1.5 rounded-full"
+                  >
+                    {composerCopied ? (
+                      <Check className="size-4" />
+                    ) : (
+                      <Copy className="size-4" />
+                    )}
+                    복사하기
+                  </Button>
+                  <a
+                    href={
+                      composerStudent?.phone_full
+                        ? `sms:${composerStudent.phone_full}?body=${encodeURIComponent(composerDraft)}`
+                        : undefined
+                    }
+                    onClick={() => composerStudent?.phone_full && markSent()}
+                    className={buttonVariants({
+                      className: `h-11 flex-1 gap-1.5 rounded-full bg-blue-600 text-white hover:bg-blue-600/90 ${
+                        composerStudent?.phone_full ? "" : "pointer-events-none opacity-50"
+                      }`,
+                    })}
+                  >
+                    문자 보내기
+                  </a>
+                </div>
+                {!composerStudent?.phone_full && (
+                  <p className="text-xs text-muted-foreground">
+                    등록된 전화번호가 없어 복사만 가능해요
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </SheetContent>
