@@ -77,11 +77,15 @@ export default async function AdminPage() {
   }
 
   const supabase = supabaseAdmin();
-  const { data: academy } = await supabase
+  const { data: academy, error: academyError } = await supabase
     .from("academies")
     .select("id, slug, name, checkin_mode, prompt_template, example_messages")
     .eq("owner_user_id", user.id)
     .maybeSingle();
+
+  if (academyError) {
+    throw new Error(`학원 정보를 불러오지 못했습니다: ${academyError.message}`);
+  }
 
   if (!academy) {
     redirect("/onboarding");
