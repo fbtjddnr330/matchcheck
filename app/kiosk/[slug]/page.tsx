@@ -131,30 +131,52 @@ function Keypad({
   return (
     <div className="grid w-full grid-cols-3 gap-4">
       {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
-        <button
-          key={d}
-          onClick={() => onDigit(d)}
-          disabled={disabled}
-          className="flex aspect-square w-full [container-type:inline-size] items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
-        >
-          <span className="text-[36cqw] leading-none tabular-nums">{d}</span>
-        </button>
+        <div key={d} className="relative w-full" style={{ paddingBottom: "100%" }}>
+          <button
+            onClick={() => onDigit(d)}
+            disabled={disabled}
+            className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+          >
+            <span
+              className="leading-none tabular-nums"
+              style={{ fontSize: "clamp(2.5rem, 9vw, 3.5rem)" }}
+            >
+              {d}
+            </span>
+          </button>
+        </div>
       ))}
-      <button
-        onClick={onBackspace}
-        disabled={disabled}
-        className="flex aspect-square w-full [container-type:inline-size] flex-col items-center justify-center gap-1 rounded-full border border-rose-100 bg-rose-50 text-rose-400 transition-all duration-100 active:scale-90 active:bg-rose-100 active:text-rose-500 disabled:opacity-40"
-      >
-        <span className="text-[26cqw] leading-none">⌫</span>
-        <span className="text-[13cqw] font-bold leading-none">지우기</span>
-      </button>
-      <button
-        onClick={() => onDigit("0")}
-        disabled={disabled}
-        className="flex aspect-square w-full [container-type:inline-size] items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
-      >
-        <span className="text-[36cqw] leading-none tabular-nums">0</span>
-      </button>
+      <div className="relative w-full" style={{ paddingBottom: "100%" }}>
+        <button
+          onClick={onBackspace}
+          disabled={disabled}
+          className="absolute top-0 right-0 bottom-0 left-0 flex flex-col items-center justify-center gap-1 rounded-full border border-rose-100 bg-rose-50 text-rose-400 transition-all duration-100 active:scale-90 active:bg-rose-100 active:text-rose-500 disabled:opacity-40"
+        >
+          <span className="leading-none" style={{ fontSize: "clamp(1.75rem, 7vw, 2.5rem)" }}>
+            ⌫
+          </span>
+          <span
+            className="font-bold leading-none"
+            style={{ fontSize: "clamp(0.875rem, 3.2vw, 1.25rem)" }}
+          >
+            지우기
+          </span>
+        </button>
+      </div>
+      <div className="relative w-full" style={{ paddingBottom: "100%" }}>
+        <button
+          onClick={() => onDigit("0")}
+          disabled={disabled}
+          className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+        >
+          <span
+            className="leading-none tabular-nums"
+            style={{ fontSize: "clamp(2.5rem, 9vw, 3.5rem)" }}
+          >
+            0
+          </span>
+        </button>
+      </div>
     </div>
   );
 }
@@ -223,14 +245,20 @@ function ChosungPicker({
         </p>
         <div className="grid w-full grid-cols-4 gap-3 portrait:grid-cols-3 landscape:grid-cols-5 landscape:gap-4">
           {available.map((c) => (
-            <button
-              key={c}
-              onClick={() => setSelected(c)}
-              disabled={disabled}
-              className="flex aspect-square w-full [container-type:inline-size] items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
-            >
-              <span className="text-[42cqw] leading-none">{c}</span>
-            </button>
+            <div key={c} className="relative w-full" style={{ paddingBottom: "100%" }}>
+              <button
+                onClick={() => setSelected(c)}
+                disabled={disabled}
+                className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+              >
+                <span
+                  className="leading-none"
+                  style={{ fontSize: "clamp(2.75rem, 11vw, 4.5rem)" }}
+                >
+                  {c}
+                </span>
+              </button>
+            </div>
           ))}
         </div>
       </div>
