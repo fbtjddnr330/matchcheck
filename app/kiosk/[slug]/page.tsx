@@ -129,11 +129,48 @@ function Keypad({
   disabled: boolean;
 }) {
   return (
-    <div className="grid w-full grid-cols-3 gap-4">
+    <div className="flex w-full flex-wrap">
       {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
-        <div key={d} className="relative w-full" style={{ paddingBottom: "100%" }}>
+        <div key={d} className="w-1/3 p-2">
+          <div className="relative w-full" style={{ paddingBottom: "100%" }}>
+            <button
+              onClick={() => onDigit(d)}
+              disabled={disabled}
+              className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+            >
+              <span
+                className="leading-none tabular-nums"
+                style={{ fontSize: "clamp(2.5rem, 9vw, 3.5rem)" }}
+              >
+                {d}
+              </span>
+            </button>
+          </div>
+        </div>
+      ))}
+      <div className="w-1/3 p-2">
+        <div className="relative w-full" style={{ paddingBottom: "100%" }}>
           <button
-            onClick={() => onDigit(d)}
+            onClick={onBackspace}
+            disabled={disabled}
+            className="absolute top-0 right-0 bottom-0 left-0 flex flex-col items-center justify-center gap-1 rounded-full border border-rose-100 bg-rose-50 text-rose-400 transition-all duration-100 active:scale-90 active:bg-rose-100 active:text-rose-500 disabled:opacity-40"
+          >
+            <span className="leading-none" style={{ fontSize: "clamp(1.75rem, 7vw, 2.5rem)" }}>
+              ⌫
+            </span>
+            <span
+              className="font-bold leading-none"
+              style={{ fontSize: "clamp(0.875rem, 3.2vw, 1.25rem)" }}
+            >
+              지우기
+            </span>
+          </button>
+        </div>
+      </div>
+      <div className="w-1/3 p-2">
+        <div className="relative w-full" style={{ paddingBottom: "100%" }}>
+          <button
+            onClick={() => onDigit("0")}
             disabled={disabled}
             className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
           >
@@ -141,41 +178,10 @@ function Keypad({
               className="leading-none tabular-nums"
               style={{ fontSize: "clamp(2.5rem, 9vw, 3.5rem)" }}
             >
-              {d}
+              0
             </span>
           </button>
         </div>
-      ))}
-      <div className="relative w-full" style={{ paddingBottom: "100%" }}>
-        <button
-          onClick={onBackspace}
-          disabled={disabled}
-          className="absolute top-0 right-0 bottom-0 left-0 flex flex-col items-center justify-center gap-1 rounded-full border border-rose-100 bg-rose-50 text-rose-400 transition-all duration-100 active:scale-90 active:bg-rose-100 active:text-rose-500 disabled:opacity-40"
-        >
-          <span className="leading-none" style={{ fontSize: "clamp(1.75rem, 7vw, 2.5rem)" }}>
-            ⌫
-          </span>
-          <span
-            className="font-bold leading-none"
-            style={{ fontSize: "clamp(0.875rem, 3.2vw, 1.25rem)" }}
-          >
-            지우기
-          </span>
-        </button>
-      </div>
-      <div className="relative w-full" style={{ paddingBottom: "100%" }}>
-        <button
-          onClick={() => onDigit("0")}
-          disabled={disabled}
-          className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
-        >
-          <span
-            className="leading-none tabular-nums"
-            style={{ fontSize: "clamp(2.5rem, 9vw, 3.5rem)" }}
-          >
-            0
-          </span>
-        </button>
       </div>
     </div>
   );
@@ -243,21 +249,23 @@ function ChosungPicker({
         <p className="mb-10 text-sm text-slate-400">
           내 이름 첫 글자의 초성을 골라주세요
         </p>
-        <div className="grid w-full grid-cols-4 gap-3 portrait:grid-cols-3 landscape:grid-cols-5 landscape:gap-4">
+        <div className="flex w-full flex-wrap">
           {available.map((c) => (
-            <div key={c} className="relative w-full" style={{ paddingBottom: "100%" }}>
-              <button
-                onClick={() => setSelected(c)}
-                disabled={disabled}
-                className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
-              >
-                <span
-                  className="leading-none"
-                  style={{ fontSize: "clamp(2.75rem, 11vw, 4.5rem)" }}
+            <div key={c} className="w-1/4 p-1.5 portrait:w-1/3 landscape:w-1/5">
+              <div className="relative w-full" style={{ paddingBottom: "100%" }}>
+                <button
+                  onClick={() => setSelected(c)}
+                  disabled={disabled}
+                  className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
                 >
-                  {c}
-                </span>
-              </button>
+                  <span
+                    className="leading-none"
+                    style={{ fontSize: "clamp(2.75rem, 11vw, 4.5rem)" }}
+                  >
+                    {c}
+                  </span>
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -275,16 +283,17 @@ function ChosungPicker({
         <span className="text-xl leading-none">←</span>
         다시 선택
       </button>
-      <div className="grid w-full grid-cols-2 gap-3 portrait:grid-cols-2 landscape:grid-cols-3">
+      <div className="flex w-full flex-wrap">
         {matches.map((s) => (
-          <button
-            key={s.id}
-            onClick={() => setPending(s)}
-            disabled={disabled}
-            className="w-full rounded-2xl border border-slate-100 bg-white px-4 py-6 text-xl font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-violet-50 disabled:opacity-40"
-          >
-            {s.name}
-          </button>
+          <div key={s.id} className="w-1/2 p-1.5 landscape:w-1/3">
+            <button
+              onClick={() => setPending(s)}
+              disabled={disabled}
+              className="w-full rounded-2xl border border-slate-100 bg-white px-4 py-6 text-xl font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-violet-50 disabled:opacity-40"
+            >
+              {s.name}
+            </button>
+          </div>
         ))}
       </div>
     </div>
