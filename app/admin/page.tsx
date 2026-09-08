@@ -115,7 +115,7 @@ export default async function AdminPage() {
       .eq("academy_id", academy.id),
     supabase
       .from("ai_feedback_events")
-      .select("student_id, insight_type, insight_key")
+      .select("student_id, insight_type, insight_key, status")
       .eq("academy_id", academy.id),
   ]);
 
@@ -147,6 +147,14 @@ export default async function AdminPage() {
 
   const insights = computeInsights(studentNameById, perStudent, handledKeys);
 
+  const feedbackSentIds = [
+    ...new Set(
+      (handledInsights ?? [])
+        .filter((h) => h.status === "sent")
+        .map((h) => h.student_id)
+    ),
+  ];
+
   const teamMembers =
     role === "owner"
       ? (
@@ -172,6 +180,7 @@ export default async function AdminPage() {
         }))
       }
       insights={insights}
+      feedbackSentIds={feedbackSentIds}
     />
   );
 }

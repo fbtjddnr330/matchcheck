@@ -144,6 +144,7 @@ export default function AdminClient({
   checkins,
   insights,
   teamMembers,
+  feedbackSentIds,
 }: {
   academy: {
     id: string;
@@ -159,10 +160,12 @@ export default function AdminClient({
   checkins: Checkin[];
   insights: Insight[];
   teamMembers: TeamMember[];
+  feedbackSentIds: string[];
 }) {
   const router = useRouter();
   const [list, setList] = useState(students);
   const [checkedToday] = useState(() => new Set(checkedInTodayIds));
+  const [feedbackSent, setFeedbackSent] = useState(() => new Set(feedbackSentIds));
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [copied, setCopied] = useState(false);
@@ -579,6 +582,7 @@ export default function AdminClient({
 
   function markSent() {
     if (!composerStudent) return;
+    setFeedbackSent((prev) => new Set(prev).add(composerStudent.id));
     const insightKey =
       composerInsight?.insightKey ?? `manual:${new Date().toISOString().slice(0, 10)}`;
     const insightType = composerInsight?.insightType ?? composerTemplate;
@@ -988,7 +992,12 @@ export default function AdminClient({
                   {s.name[0]}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">{s.name}</p>
+                  <p className="flex min-w-0 items-center gap-1 text-sm font-medium text-foreground">
+                    <span className="truncate">{s.name}</span>
+                    {feedbackSent.has(s.id) && (
+                      <Sparkles className="size-3 shrink-0 text-amber-500" />
+                    )}
+                  </p>
                   <p className="text-xs text-muted-foreground">···{s.phone_last4}</p>
                 </div>
                 {checkedToday.has(s.id) ? (
