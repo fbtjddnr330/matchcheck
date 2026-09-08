@@ -4,9 +4,16 @@ type TemplateType =
   | "special_day"
   | "regular_feedback";
 
-// gemini-flash-latest가 트래픽 급증으로 503을 반환하는 경우가 있어,
-// 안정적으로 동작해온 고정 버전을 2차 폴백으로 둔다.
-const MODELS = ["gemini-flash-latest", "gemini-3.6-flash"];
+// 무료 티어 일일 요청 한도(RPD)는 모델별로 독립적으로 집계된다.
+// 서로 다른 모델을 여러 개 순서대로 시도하면, 한 모델의 한도가 소진돼도
+// 다음 모델의 한도로 계속 무료로 요청을 처리할 수 있다.
+const MODELS = [
+  "gemini-flash-lite-latest",
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash-lite",
+  "gemini-flash-latest",
+  "gemini-3.6-flash",
+];
 
 async function requestGemini(model: string, prompt: string, apiKey: string) {
   return fetch(
