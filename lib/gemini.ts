@@ -19,6 +19,7 @@ async function requestGemini(model: string, prompt: string, apiKey: string) {
         generationConfig: {
           temperature: 0.7,
           maxOutputTokens: 2048,
+          thinkingConfig: { thinkingBudget: 0 },
         },
       }),
     }
@@ -36,7 +37,9 @@ async function callGemini(prompt: string): Promise<string> {
     const res = await requestGemini(model, prompt, apiKey);
     if (res.ok) {
       const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const text = data?.candidates?.[0]?.content?.parts
+        ?.map((p: { text?: string }) => p.text ?? "")
+        .join("");
       if (typeof text === "string" && text.trim()) {
         return text.trim();
       }
