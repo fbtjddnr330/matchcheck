@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { parseRosterFile } from "@/lib/parse-roster";
+import { formatPhone } from "@/lib/phone";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -425,7 +426,7 @@ export default function AdminClient({
   function startEdit() {
     if (!activeStudent) return;
     setEditName(activeStudent.name);
-    setEditPhone(activeStudent.phone_full ?? "");
+    setEditPhone(formatPhone(activeStudent.phone_full ?? ""));
     setEditError(false);
     setIsEditing(true);
   }
@@ -1161,7 +1162,7 @@ export default function AdminClient({
               <Label>전화번호</Label>
               <Input
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => setPhone(formatPhone(e.target.value))}
                 placeholder="전화번호"
               />
             </div>
@@ -1224,7 +1225,7 @@ export default function AdminClient({
                 />
                 <Input
                   value={editPhone}
-                  onChange={(e) => setEditPhone(e.target.value)}
+                  onChange={(e) => setEditPhone(formatPhone(e.target.value))}
                   placeholder="전화번호"
                 />
                 {editError && (

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
+import { formatPhone } from "@/lib/phone";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -119,7 +120,7 @@ export default async function ConsolePage() {
                   <TableRow key={a.id}>
                     <TableCell className="font-medium">{a.name}</TableCell>
                     <TableCell className="text-muted-foreground">
-                      {a.contact_phone ?? "-"}
+                      {a.contact_phone ? formatPhone(a.contact_phone) : "-"}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {CHECKIN_MODE_LABEL[a.checkin_mode] ?? a.checkin_mode}
