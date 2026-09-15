@@ -1030,18 +1030,18 @@ export default function AdminClient({
                     <AlertDialogContent>
                       <AlertDialogHeader>
                         <AlertDialogTitle>
-                          {s.name} 원생을 삭제할까요?
+                          {s.name} 원생을 퇴원 처리할까요?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                          삭제하면 명단에서 사라지고, 태블릿에서
-                          체크인할 수 없게 돼요. 이전 체크인 기록은
-                          유지됩니다.
+                          명단에서 사라지고 태블릿에서 체크인할 수
+                          없게 돼요. 출결·상담 기록은 그대로
+                          보관되니 필요하면 나중에 복구할 수 있어요.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel>취소</AlertDialogCancel>
                         <AlertDialogAction onClick={() => removeStudent(s.id)}>
-                          삭제
+                          퇴원 처리
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>

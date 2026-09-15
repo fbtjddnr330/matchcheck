@@ -26,6 +26,7 @@ export async function POST(req: NextRequest) {
     .select("id, name, phone_full")
     .eq("id", studentId)
     .eq("academy_id", academy.id)
+    .neq("status", "withdrawn")
     .single();
 
   if (!student) {

@@ -25,7 +25,8 @@ export async function POST(req: NextRequest) {
     .from("students")
     .select("id, name, phone_full")
     .eq("academy_id", academy.id)
-    .eq("phone_last4", last4);
+    .eq("phone_last4", last4)
+    .neq("status", "withdrawn");
 
   if (!students || students.length === 0) {
     return NextResponse.json({ status: "not_found" });

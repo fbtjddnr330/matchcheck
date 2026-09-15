@@ -3,12 +3,15 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getAcademyForUser } from "@/lib/academy-auth";
 
+const STATUS_VALUES = ["active", "paused", "withdrawn"] as const;
+type StudentStatus = (typeof STATUS_VALUES)[number];
+
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const { name, phone } = await req.json();
+  const { name, phone, status } = await req.json();
 
   if (typeof name !== "string" || typeof phone !== "string" || !name.trim()) {
     return NextResponse.json({ status: "invalid" }, { status: 400 });
@@ -16,6 +19,10 @@ export async function PATCH(
 
   const digits = phone.replace(/\D/g, "");
   if (digits.length < 4) {
+    return NextResponse.json({ status: "invalid" }, { status: 400 });
+  }
+
+  if (status !== undefined && !STATUS_VALUES.includes(status)) {
     return NextResponse.json({ status: "invalid" }, { status: 400 });
   }
 
@@ -33,13 +40,19 @@ export async function PATCH(
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
 
+  const update: Record<string, unknown> = {
+    name: name.trim(),
+    phone_last4: digits.slice(-4),
+    phone_full: digits,
+  };
+  if (status !== undefined) {
+    update.status = status;
+    update.status_changed_at = new Date().toISOString();
+  }
+
   const { error } = await supabase
     .from("students")
-    .update({
-      name: name.trim(),
-      phone_last4: digits.slice(-4),
-      phone_full: digits,
-    })
+    .update(update)
     .eq("id", id)
     .eq("academy_id", result.academy.id);
 
@@ -70,9 +83,10 @@ export async function DELETE(
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
 
+  const withdrawnStatus: StudentStatus = "withdrawn";
   await supabase
     .from("students")
-    .delete()
+    .update({ status: withdrawnStatus, status_changed_at: new Date().toISOString() })
     .eq("id", id)
     .eq("academy_id", result.academy.id);
 

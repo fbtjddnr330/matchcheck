@@ -22,6 +22,7 @@ export async function GET(
     .from("students")
     .select("id, name")
     .eq("academy_id", academy.id)
+    .neq("status", "withdrawn")
     .order("name");
 
   return NextResponse.json({
