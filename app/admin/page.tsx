@@ -88,7 +88,6 @@ export default async function AdminPage() {
 
   const [
     { data: students },
-    { data: checkins },
     { data: todayCheckins },
     { data: allCheckins },
     { data: handledInsights },
@@ -100,15 +99,10 @@ export default async function AdminPage() {
       .order("name"),
     supabase
       .from("checkins")
-      .select("checked_in_at, students(name)")
+      .select("student_id, checked_in_at, students(name)")
       .eq("academy_id", academy.id)
-      .order("checked_in_at", { ascending: false })
-      .limit(50),
-    supabase
-      .from("checkins")
-      .select("student_id")
-      .eq("academy_id", academy.id)
-      .gte("checked_in_at", startOfTodayKstIso()),
+      .gte("checked_in_at", startOfTodayKstIso())
+      .order("checked_in_at", { ascending: false }),
     supabase
       .from("checkins")
       .select("student_id, checked_in_at")
@@ -173,8 +167,8 @@ export default async function AdminPage() {
       teamMembers={teamMembers}
       students={students ?? []}
       checkedInTodayIds={[...new Set((todayCheckins ?? []).map((c) => c.student_id))]}
-      checkins={
-        (checkins ?? []).map((c) => ({
+      todayCheckins={
+        (todayCheckins ?? []).map((c) => ({
           checkedInAt: c.checked_in_at,
           studentName: (c.students as unknown as { name: string } | null)?.name ?? "알 수 없음",
         }))

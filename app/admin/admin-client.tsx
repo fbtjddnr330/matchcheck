@@ -141,7 +141,7 @@ export default function AdminClient({
   academy,
   students,
   checkedInTodayIds,
-  checkins,
+  todayCheckins,
   insights,
   teamMembers,
   feedbackSentIds,
@@ -157,7 +157,7 @@ export default function AdminClient({
   };
   students: Student[];
   checkedInTodayIds: string[];
-  checkins: Checkin[];
+  todayCheckins: Checkin[];
   insights: Insight[];
   teamMembers: TeamMember[];
   feedbackSentIds: string[];
@@ -734,7 +734,8 @@ export default function AdminClient({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 bg-muted/40 px-5 py-6 sm:px-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 bg-muted/40 px-5 py-6 sm:px-6 lg:max-w-6xl">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
       <div className="flex items-start justify-between">
         <div>
           <p className="text-xs font-medium text-muted-foreground">학원 관리자</p>
@@ -905,7 +906,9 @@ export default function AdminClient({
           </div>
         )}
       </section>
+      </div>
 
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
       <section className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -968,7 +971,7 @@ export default function AdminClient({
             </div>
           </div>
 
-          <div className="flex max-h-[420px] flex-col divide-y divide-border/60 overflow-y-auto">
+          <div className="flex max-h-[560px] flex-col divide-y divide-border/60 overflow-y-auto">
             {filteredList.length === 0 && (
               <p className="py-10 text-center text-sm text-muted-foreground">
                 {query.trim()
@@ -1050,22 +1053,32 @@ export default function AdminClient({
         </div>
       </section>
 
-      <section className="flex flex-col gap-2.5">
-        <h2 className="text-sm font-semibold text-foreground">최근 체크인</h2>
+      <section className="flex flex-col gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">오늘 출석현황</h2>
+          <p className="text-xs text-muted-foreground">
+            {checkedToday.size} / {list.length}명 출석
+          </p>
+        </div>
         <div className="flex flex-col divide-y divide-border/60 rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
-          {checkins.length === 0 && (
+          {todayCheckins.length === 0 && (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              아직 체크인 기록이 없어요
+              아직 오늘 체크인한 원생이 없어요
             </p>
           )}
-          {checkins.map((c, i) => (
-            <div key={i} className="flex items-center justify-between px-1 py-2.5">
-              <span className="text-sm font-medium text-foreground">{c.studentName}</span>
-              <span className="text-xs text-muted-foreground">{formatTime(c.checkedInAt)}</span>
-            </div>
-          ))}
+          <div className="flex max-h-[560px] flex-col divide-y divide-border/60 overflow-y-auto">
+            {todayCheckins.map((c, i) => (
+              <div key={i} className="flex items-center justify-between px-1 py-2.5">
+                <span className="text-sm font-medium text-foreground">{c.studentName}</span>
+                <span className="text-xs text-muted-foreground">{formatTime(c.checkedInAt)}</span>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
+      </div>
+
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
 
       {academy.role === "owner" && (
         <section className="flex flex-col gap-2.5">
@@ -1142,6 +1155,7 @@ export default function AdminClient({
           </div>
         </section>
       )}
+      </div>
 
       <Sheet
         open={addStudentOpen}
