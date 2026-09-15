@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
+  CalendarCheck,
   Check,
   ChevronRight,
   Copy,
@@ -908,7 +909,7 @@ export default function AdminClient({
       </section>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-stretch">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
       <section className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -1054,19 +1055,34 @@ export default function AdminClient({
       </section>
 
       <section className="flex flex-col gap-3">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">오늘 출석현황</h2>
-          <p className="text-xs text-muted-foreground">
-            {checkedToday.size} / {list.length}명 출석
-          </p>
-        </div>
-        <div className="flex flex-1 flex-col rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
+        <h2 className="text-sm font-semibold text-foreground">오늘 출석현황</h2>
+        <div className="flex flex-col gap-4 rounded-3xl bg-card p-5 shadow-sm ring-1 ring-border/50">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-3xl font-bold tracking-tight text-foreground">
+                {checkedToday.size}
+              </span>
+              <span className="text-sm text-muted-foreground">/ {list.length}명 출석</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all"
+                style={{
+                  width: `${list.length ? Math.round((checkedToday.size / list.length) * 100) : 0}%`,
+                }}
+              />
+            </div>
+          </div>
+
           {todayCheckins.length === 0 ? (
-            <p className="flex flex-1 items-center justify-center text-center text-sm text-muted-foreground">
-              아직 오늘 체크인한 원생이 없어요
-            </p>
+            <div className="flex flex-col items-center gap-2 border-t border-border/60 py-8 text-center">
+              <CalendarCheck className="size-7 text-muted-foreground/40" />
+              <p className="text-sm text-muted-foreground">
+                아직 오늘 체크인한 원생이 없어요
+              </p>
+            </div>
           ) : (
-            <div className="flex max-h-[560px] flex-col divide-y divide-border/60 overflow-y-auto">
+            <div className="flex max-h-[420px] flex-col divide-y divide-border/60 overflow-y-auto border-t border-border/60 pt-1">
               {todayCheckins.map((c, i) => (
                 <div key={i} className="flex items-center justify-between px-1 py-2.5">
                   <span className="text-sm font-medium text-foreground">{c.studentName}</span>
