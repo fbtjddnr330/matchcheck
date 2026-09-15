@@ -908,7 +908,7 @@ export default function AdminClient({
       </section>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-stretch">
       <section className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -1060,20 +1060,21 @@ export default function AdminClient({
             {checkedToday.size} / {list.length}명 출석
           </p>
         </div>
-        <div className="flex flex-col divide-y divide-border/60 rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
-          {todayCheckins.length === 0 && (
-            <p className="py-10 text-center text-sm text-muted-foreground">
+        <div className="flex flex-1 flex-col rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
+          {todayCheckins.length === 0 ? (
+            <p className="flex flex-1 items-center justify-center text-center text-sm text-muted-foreground">
               아직 오늘 체크인한 원생이 없어요
             </p>
+          ) : (
+            <div className="flex max-h-[560px] flex-col divide-y divide-border/60 overflow-y-auto">
+              {todayCheckins.map((c, i) => (
+                <div key={i} className="flex items-center justify-between px-1 py-2.5">
+                  <span className="text-sm font-medium text-foreground">{c.studentName}</span>
+                  <span className="text-xs text-muted-foreground">{formatTime(c.checkedInAt)}</span>
+                </div>
+              ))}
+            </div>
           )}
-          <div className="flex max-h-[560px] flex-col divide-y divide-border/60 overflow-y-auto">
-            {todayCheckins.map((c, i) => (
-              <div key={i} className="flex items-center justify-between px-1 py-2.5">
-                <span className="text-sm font-medium text-foreground">{c.studentName}</span>
-                <span className="text-xs text-muted-foreground">{formatTime(c.checkedInAt)}</span>
-              </div>
-            ))}
-          </div>
         </div>
       </section>
       </div>
