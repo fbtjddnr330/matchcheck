@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  Building2,
   CalendarCheck,
   Check,
   CheckCircle2,
@@ -1147,7 +1148,10 @@ export default function AdminClient({
             </span>
           </div>
           <div className="hidden h-6 w-px bg-border lg:block" />
-          <p className="truncate text-sm font-semibold text-foreground">{academy.name}</p>
+          <div className="flex min-w-0 items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5">
+            <Building2 className="hidden size-4 shrink-0 text-primary sm:block" />
+            <span className="truncate text-sm font-semibold text-foreground">{academy.name}</span>
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <a
@@ -1181,6 +1185,9 @@ export default function AdminClient({
       </header>
 
       <aside className="fixed inset-y-0 left-0 top-16 z-30 hidden w-60 flex-col border-r border-border bg-card py-4 lg:flex">
+        <p className="px-6 pb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          학원 행정 포털
+        </p>
         <nav className="flex flex-1 flex-col gap-1 px-3">
           <span className="flex items-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground">
             <Clock className="size-4" />
@@ -1372,46 +1379,56 @@ export default function AdminClient({
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {insightList.map((insight) => {
               const student = list.find((s) => s.id === insight.studentId);
+              const isFirstCheckin = insight.insightType === "first_checkin";
               return (
                 <div
                   key={`${insight.studentId}:${insight.insightKey}`}
-                  className="flex flex-col justify-between gap-3 rounded-xl bg-muted p-3"
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-border/60 bg-muted p-3"
                 >
-                  <div className="flex items-start gap-2">
-                    <span
-                      className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarColor(insight.studentName)}`}
-                    >
-                      {insight.studentName[0]}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`shrink-0 rounded px-2 py-0.5 text-xs font-bold whitespace-nowrap ${
+                          isFirstCheckin
+                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
+                            : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400"
+                        }`}
+                      >
+                        {isFirstCheckin ? "신규 등원" : "결석 주의"}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-right text-sm font-bold text-foreground">
                         {insight.studentName}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {insight.insightType === "first_checkin"
-                          ? "오늘 처음 출석했어요. 케어가 필요해요"
-                          : `${insight.daysSince}일째 결석 중이에요`}
-                      </p>
+                      </span>
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        className="-mr-1.5 -mt-1 shrink-0"
+                        onClick={() => dismissInsight(insight)}
+                      >
+                        <X className="size-3.5 text-muted-foreground" />
+                      </Button>
                     </div>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {isFirstCheckin
+                        ? "첫 등원을 완료했어요. 학부모님께 안심 첫인사를 보내보세요."
+                        : `${insight.daysSince}일째 결석 중이에요. 안부 문자를 보내보세요.`}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2">
+                    <span className="text-xs text-muted-foreground">
+                      추천: {isFirstCheckin ? "첫인사 문자" : "결석 안부 문자"}
+                    </span>
                     <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      className="shrink-0"
-                      onClick={() => dismissInsight(insight)}
+                      size="sm"
+                      className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90"
+                      onClick={() =>
+                        student && openComposer(student, insight.insightType, insight)
+                      }
                     >
-                      <X className="size-3.5 text-muted-foreground" />
+                      <Sparkles className="size-3.5" />
+                      메시지 작성
                     </Button>
                   </div>
-                  <Button
-                    size="sm"
-                    className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90"
-                    onClick={() =>
-                      student && openComposer(student, insight.insightType, insight)
-                    }
-                  >
-                    <Sparkles className="size-3.5" />
-                    메시지 작성
-                  </Button>
                 </div>
               );
             })}
