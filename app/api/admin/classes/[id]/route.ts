@@ -10,22 +10,31 @@ export async function PATCH(
   if (!auth.ok) return auth.response;
   const { supabase, academy } = auth;
 
-  const { name, teacherId } = await req.json();
+  const { name, teacherIds } = await req.json();
   if (typeof name !== "string" || !name.trim()) {
     return NextResponse.json({ status: "invalid" }, { status: 400 });
   }
+  const ids = Array.isArray(teacherIds)
+    ? teacherIds.filter((tid): tid is string => typeof tid === "string")
+    : undefined;
 
   const { error } = await supabase
     .from("classes")
-    .update({
-      name: name.trim(),
-      teacher_id: typeof teacherId === "string" ? teacherId : null,
-    })
+    .update({ name: name.trim() })
     .eq("id", id)
     .eq("academy_id", academy.id);
 
   if (error) {
     return NextResponse.json({ status: "error" }, { status: 500 });
+  }
+
+  if (ids) {
+    await supabase.from("class_teachers").delete().eq("class_id", id);
+    if (ids.length > 0) {
+      await supabase
+        .from("class_teachers")
+        .insert(ids.map((teacherId) => ({ class_id: id, teacher_id: teacherId })));
+    }
   }
 
   return NextResponse.json({ status: "ok" });

@@ -97,7 +97,7 @@ type StudentHistory = {
   checkedInAt: string[];
 };
 type Teacher = { id: string; name: string };
-type ClassItem = { id: string; name: string; teacherId: string | null; teacherName: string | null };
+type ClassItem = { id: string; name: string; teacherIds: string[]; teacherNames: string[] };
 type FieldDef = {
   id: string;
   key: string;
@@ -252,7 +252,7 @@ export default function AdminClient({
   const [teamManageOpen, setTeamManageOpen] = useState(false);
   const [kioskManageOpen, setKioskManageOpen] = useState(false);
   const [newClassName, setNewClassName] = useState("");
-  const [newClassTeacherId, setNewClassTeacherId] = useState<string>("");
+  const [newClassTeacherIds, setNewClassTeacherIds] = useState<string[]>([]);
   const [newTeacherName, setNewTeacherName] = useState("");
   const [classFormSaving, setClassFormSaving] = useState(false);
 
@@ -645,6 +645,12 @@ export default function AdminClient({
     await fetch(`/api/admin/field-defs/${id}`, { method: "DELETE" });
   }
 
+  function toggleNewClassTeacher(id: string) {
+    setNewClassTeacherIds((prev) =>
+      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
+    );
+  }
+
   async function addClass() {
     if (!newClassName.trim()) return;
     setClassFormSaving(true);
@@ -654,23 +660,25 @@ export default function AdminClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: newClassName,
-          teacherId: newClassTeacherId || undefined,
+          teacherIds: newClassTeacherIds,
         }),
       });
       const data = await res.json();
       if (data.status === "ok") {
-        const teacher = teachers.find((t) => t.id === newClassTeacherId);
+        const names = newClassTeacherIds
+          .map((id) => teachers.find((t) => t.id === id)?.name)
+          .filter((n): n is string => Boolean(n));
         setClasses((prev) => [
           ...prev,
           {
             id: data.class.id,
             name: data.class.name,
-            teacherId: data.class.teacher_id,
-            teacherName: teacher?.name ?? null,
+            teacherIds: newClassTeacherIds,
+            teacherNames: names,
           },
         ]);
         setNewClassName("");
-        setNewClassTeacherId("");
+        setNewClassTeacherIds([]);
       }
     } finally {
       setClassFormSaving(false);
@@ -703,6 +711,18 @@ export default function AdminClient({
 
   async function deleteTeacher(id: string) {
     setTeachers((prev) => prev.filter((t) => t.id !== id));
+    setClasses((prev) =>
+      prev.map((c) =>
+        c.teacherIds.includes(id)
+          ? {
+              ...c,
+              teacherIds: c.teacherIds.filter((t) => t !== id),
+              teacherNames: c.teacherNames.filter((_, idx) => c.teacherIds[idx] !== id),
+            }
+          : c
+      )
+    );
+    setNewClassTeacherIds((prev) => prev.filter((t) => t !== id));
     await fetch(`/api/admin/teachers/${id}`, { method: "DELETE" });
   }
 
@@ -1511,14 +1531,19 @@ export default function AdminClient({
                       : "등록된 원생이 없어요"}
               </p>
             ) : (
-              <Table>
+              <Table className="table-fixed">
                 <TableHeader>
                   <TableRow className="h-9 hover:bg-transparent">
-                    <TableHead className="w-9 px-2 text-xs">#</TableHead>
-                    <TableHead className="px-2 text-xs">이름</TableHead>
-                    <TableHead className="px-2 text-xs">반</TableHead>
-                    <TableHead className="px-2 text-xs">상태</TableHead>
-                    <TableHead className="w-5 px-1" />
+                    <TableHead className="w-10 px-2 text-xs">#</TableHead>
+                    <TableHead className="w-56 px-2 text-xs">이름</TableHead>
+                    {fieldDefs.map((f) => (
+                      <TableHead key={f.id} className="w-28 px-2 text-xs">
+                        {f.label}
+                      </TableHead>
+                    ))}
+                    <TableHead className="w-28 px-2 text-xs">반</TableHead>
+                    <TableHead className="w-24 px-2 text-xs">상태</TableHead>
+                    <TableHead className="px-1" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1536,23 +1561,38 @@ export default function AdminClient({
                         </TableCell>
                         <TableCell className="px-2 py-1.5">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-medium whitespace-nowrap text-foreground">
+                            <span className="truncate text-sm font-medium text-foreground">
                               {s.name}
                             </span>
                             {feedbackSent.has(s.id) && (
                               <Sparkles className="size-3.5 shrink-0 text-amber-500" />
                             )}
                             {s.status === "paused" && (
-                              <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px]">
+                              <Badge variant="secondary" className="h-4.5 shrink-0 px-1.5 text-[10px]">
                                 휴원
                               </Badge>
                             )}
-                            <span className="text-xs whitespace-nowrap text-muted-foreground">
+                            <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
                               ···{s.phone_last4}
                             </span>
                           </div>
                         </TableCell>
-                        <TableCell className="px-2 py-1.5 text-xs text-muted-foreground">
+                        {fieldDefs.map((f) => {
+                          const value = s.custom_fields?.[f.key];
+                          return (
+                            <TableCell
+                              key={f.id}
+                              className="truncate px-2 py-1.5 text-xs text-muted-foreground"
+                            >
+                              {f.field_type === "checkbox"
+                                ? value
+                                  ? "✓"
+                                  : "-"
+                                : (value as string) || "-"}
+                            </TableCell>
+                          );
+                        })}
+                        <TableCell className="truncate px-2 py-1.5 text-xs text-muted-foreground">
                           {cls?.name ?? "-"}
                         </TableCell>
                         <TableCell className="px-2 py-1.5">
@@ -1828,7 +1868,10 @@ export default function AdminClient({
                   </Select>
                   {activeClass && (
                     <p className="text-xs text-muted-foreground">
-                      담당 강사: {activeClass.teacherName ?? "미배정"}
+                      담당 강사:{" "}
+                      {activeClass.teacherNames.length > 0
+                        ? activeClass.teacherNames.join(", ")
+                        : "미배정"}
                     </p>
                   )}
                 </div>
@@ -2287,7 +2330,9 @@ export default function AdminClient({
                     <div>
                       <p className="text-sm text-foreground">{c.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {c.teacherName ?? "담당 강사 미배정"}
+                        {c.teacherNames.length > 0
+                          ? c.teacherNames.join(", ")
+                          : "담당 강사 미배정"}
                       </p>
                     </div>
                     <Button variant="ghost" size="icon-sm" onClick={() => deleteClass(c.id)}>
@@ -2301,21 +2346,36 @@ export default function AdminClient({
                 onChange={(e) => setNewClassName(e.target.value)}
                 placeholder="반 이름 (예: 중등부 A반)"
               />
-              <Select
-                value={newClassTeacherId}
-                onValueChange={(v) => setNewClassTeacherId(v ?? "")}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="담당 강사 선택 (선택)" />
-                </SelectTrigger>
-                <SelectContent>
-                  {teachers.map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-xs text-muted-foreground">
+                  담당 강사 (여러 명 선택 가능)
+                </Label>
+                {teachers.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    먼저 위에서 강사를 등록해주세요
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {teachers.map((t) => {
+                      const selected = newClassTeacherIds.includes(t.id);
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => toggleNewClassTeacher(t.id)}
+                          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                            selected
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {t.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
               <Button
                 onClick={addClass}
                 disabled={classFormSaving || !newClassName.trim()}
