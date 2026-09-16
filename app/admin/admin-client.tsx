@@ -156,6 +156,34 @@ function hashToIndex(id: string, mod: number) {
   return hash % mod;
 }
 
+const WEEKDAY_ORDER: Record<string, number> = {
+  월: 0,
+  화: 1,
+  수: 2,
+  목: 3,
+  금: 4,
+  토: 5,
+  일: 6,
+};
+
+function classSortKey(name: string): [number, number, string] {
+  const m = name.match(/^([월화수목금토일])요일\s*(\d+)시/);
+  if (m) {
+    return [WEEKDAY_ORDER[m[1]] ?? 99, parseInt(m[2], 10), name];
+  }
+  return [99, 0, name];
+}
+
+function sortClasses<T extends { name: string }>(list: T[]): T[] {
+  return [...list].sort((a, b) => {
+    const ka = classSortKey(a.name);
+    const kb = classSortKey(b.name);
+    if (ka[0] !== kb[0]) return ka[0] - kb[0];
+    if (ka[1] !== kb[1]) return ka[1] - kb[1];
+    return ka[2].localeCompare(kb[2]);
+  });
+}
+
 const DAY_LABELS: Record<string, string> = {
   월: "월요일",
   화: "화요일",
@@ -535,7 +563,7 @@ export default function AdminClient({
       .then((d) => d.status === "ok" && setTeachers(d.teachers));
     fetch("/api/admin/classes")
       .then((r) => r.json())
-      .then((d) => d.status === "ok" && setClasses(d.classes));
+      .then((d) => d.status === "ok" && setClasses(sortClasses(d.classes)));
     fetch("/api/admin/field-defs")
       .then((r) => r.json())
       .then((d) => d.status === "ok" && setFieldDefs(d.fields));
@@ -844,15 +872,17 @@ export default function AdminClient({
         const names = newClassTeacherIds
           .map((id) => teachers.find((t) => t.id === id)?.name)
           .filter((n): n is string => Boolean(n));
-        setClasses((prev) => [
-          ...prev,
-          {
-            id: data.class.id,
-            name: data.class.name,
-            teacherIds: newClassTeacherIds,
-            teacherNames: names,
-          },
-        ]);
+        setClasses((prev) =>
+          sortClasses([
+            ...prev,
+            {
+              id: data.class.id,
+              name: data.class.name,
+              teacherIds: newClassTeacherIds,
+              teacherNames: names,
+            },
+          ])
+        );
         setNewClassName("");
         setNewClassTeacherIds([]);
       }
@@ -905,15 +935,17 @@ export default function AdminClient({
           const data = await res.json();
           if (data.status === "ok") {
             created += 1;
-            setClasses((prev) => [
-              ...prev,
-              {
-                id: data.class.id,
-                name: data.class.name,
-                teacherIds: matchedTeachers.map((t) => t.id),
-                teacherNames: matchedTeachers.map((t) => t.name),
-              },
-            ]);
+            setClasses((prev) =>
+              sortClasses([
+                ...prev,
+                {
+                  id: data.class.id,
+                  name: data.class.name,
+                  teacherIds: matchedTeachers.map((t) => t.id),
+                  teacherNames: matchedTeachers.map((t) => t.name),
+                },
+              ])
+            );
           }
         }
       }
