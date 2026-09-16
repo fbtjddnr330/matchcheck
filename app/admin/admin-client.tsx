@@ -1502,7 +1502,7 @@ export default function AdminClient({
             <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-white/20">
               <Clock className="size-3.5" />
             </span>
-            출결 · 원생 관리
+            홈
           </span>
 
           <button
