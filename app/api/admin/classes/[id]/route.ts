@@ -10,7 +10,7 @@ export async function PATCH(
   if (!auth.ok) return auth.response;
   const { supabase, academy } = auth;
 
-  const { name, teacherIds } = await req.json();
+  const { name, teacherIds, sortOrder } = await req.json();
   if (typeof name !== "string" || !name.trim()) {
     return NextResponse.json({ status: "invalid" }, { status: 400 });
   }
@@ -18,9 +18,14 @@ export async function PATCH(
     ? teacherIds.filter((tid): tid is string => typeof tid === "string")
     : undefined;
 
+  const update: Record<string, unknown> = { name: name.trim() };
+  if (typeof sortOrder === "number") {
+    update.sort_order = sortOrder;
+  }
+
   const { error } = await supabase
     .from("classes")
-    .update({ name: name.trim() })
+    .update(update)
     .eq("id", id)
     .eq("academy_id", academy.id);
 

@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  GripVertical,
   Clock,
   Copy,
   ExternalLink,
@@ -99,7 +100,13 @@ type StudentHistory = {
   checkedInAt: string[];
 };
 type Teacher = { id: string; name: string };
-type ClassItem = { id: string; name: string; teacherIds: string[]; teacherNames: string[] };
+type ClassItem = {
+  id: string;
+  name: string;
+  sortOrder: number;
+  teacherIds: string[];
+  teacherNames: string[];
+};
 type FieldDef = {
   id: string;
   key: string;
@@ -154,34 +161,6 @@ function hashToIndex(id: string, mod: number) {
   let hash = 0;
   for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
   return hash % mod;
-}
-
-const WEEKDAY_ORDER: Record<string, number> = {
-  월: 0,
-  화: 1,
-  수: 2,
-  목: 3,
-  금: 4,
-  토: 5,
-  일: 6,
-};
-
-function classSortKey(name: string): [number, number, string] {
-  const m = name.match(/^([월화수목금토일])요일\s*(\d+)시/);
-  if (m) {
-    return [WEEKDAY_ORDER[m[1]] ?? 99, parseInt(m[2], 10), name];
-  }
-  return [99, 0, name];
-}
-
-function sortClasses<T extends { name: string }>(list: T[]): T[] {
-  return [...list].sort((a, b) => {
-    const ka = classSortKey(a.name);
-    const kb = classSortKey(b.name);
-    if (ka[0] !== kb[0]) return ka[0] - kb[0];
-    if (ka[1] !== kb[1]) return ka[1] - kb[1];
-    return ka[2].localeCompare(kb[2]);
-  });
 }
 
 const DAY_LABELS: Record<string, string> = {
@@ -326,6 +305,7 @@ export default function AdminClient({
   const [assigningStudentIds, setAssigningStudentIds] = useState<string[]>([]);
   const [assignFieldSaving, setAssignFieldSaving] = useState(false);
   const [assignFieldQuery, setAssignFieldQuery] = useState("");
+  const [draggingClassIndex, setDraggingClassIndex] = useState<number | null>(null);
 
   const [classManageOpen, setClassManageOpen] = useState(false);
   const [teamManageOpen, setTeamManageOpen] = useState(false);
@@ -563,7 +543,7 @@ export default function AdminClient({
       .then((d) => d.status === "ok" && setTeachers(d.teachers));
     fetch("/api/admin/classes")
       .then((r) => r.json())
-      .then((d) => d.status === "ok" && setClasses(sortClasses(d.classes)));
+      .then((d) => d.status === "ok" && setClasses(d.classes));
     fetch("/api/admin/field-defs")
       .then((r) => r.json())
       .then((d) => d.status === "ok" && setFieldDefs(d.fields));
@@ -872,17 +852,16 @@ export default function AdminClient({
         const names = newClassTeacherIds
           .map((id) => teachers.find((t) => t.id === id)?.name)
           .filter((n): n is string => Boolean(n));
-        setClasses((prev) =>
-          sortClasses([
-            ...prev,
-            {
-              id: data.class.id,
-              name: data.class.name,
-              teacherIds: newClassTeacherIds,
-              teacherNames: names,
-            },
-          ])
-        );
+        setClasses((prev) => [
+          ...prev,
+          {
+            id: data.class.id,
+            name: data.class.name,
+            sortOrder: data.class.sortOrder,
+            teacherIds: newClassTeacherIds,
+            teacherNames: names,
+          },
+        ]);
         setNewClassName("");
         setNewClassTeacherIds([]);
       }
@@ -935,17 +914,16 @@ export default function AdminClient({
           const data = await res.json();
           if (data.status === "ok") {
             created += 1;
-            setClasses((prev) =>
-              sortClasses([
-                ...prev,
-                {
-                  id: data.class.id,
-                  name: data.class.name,
-                  teacherIds: matchedTeachers.map((t) => t.id),
-                  teacherNames: matchedTeachers.map((t) => t.name),
-                },
-              ])
-            );
+            setClasses((prev) => [
+              ...prev,
+              {
+                id: data.class.id,
+                name: data.class.name,
+                sortOrder: data.class.sortOrder,
+                teacherIds: matchedTeachers.map((t) => t.id),
+                teacherNames: matchedTeachers.map((t) => t.name),
+              },
+            ]);
           }
         }
       }
@@ -964,6 +942,24 @@ export default function AdminClient({
   async function deleteClass(id: string) {
     setClasses((prev) => prev.filter((c) => c.id !== id));
     await fetch(`/api/admin/classes/${id}`, { method: "DELETE" });
+  }
+
+  async function reorderClasses(fromIndex: number, toIndex: number) {
+    if (fromIndex === toIndex) return;
+    const reordered = [...classes];
+    const [moved] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, moved);
+    const updated = reordered.map((c, i) => ({ ...c, sortOrder: i }));
+    setClasses(updated);
+    await Promise.all(
+      updated.map((c) =>
+        fetch(`/api/admin/classes/${c.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: c.name, sortOrder: c.sortOrder }),
+        })
+      )
+    );
   }
 
   function openTeacherAssign(teacherId: string) {
@@ -2922,19 +2918,37 @@ export default function AdminClient({
                     등록된 반이 없어요
                   </p>
                 )}
-                {classes.map((c) => (
-                  <div key={c.id} className="flex items-center justify-between px-3 py-2">
-                    <div>
-                      <p className="text-sm text-foreground">{c.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {c.teacherNames.length > 0
-                          ? c.teacherNames.join(", ")
-                          : "담당 강사 미배정"}
-                      </p>
+                {classes.map((c, i) => (
+                  <div
+                    key={c.id}
+                    draggable
+                    onDragStart={() => setDraggingClassIndex(i)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => {
+                      if (draggingClassIndex !== null) reorderClasses(draggingClassIndex, i);
+                      setDraggingClassIndex(null);
+                    }}
+                    onDragEnd={() => setDraggingClassIndex(null)}
+                    className={`flex items-center justify-between px-3 py-2 transition-opacity ${
+                      draggingClassIndex === i ? "opacity-40" : ""
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground/50 active:cursor-grabbing" />
+                      <div>
+                        <p className="text-sm text-foreground">{c.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {c.teacherNames.length > 0
+                            ? c.teacherNames.join(", ")
+                            : "담당 강사 미배정"}
+                        </p>
+                      </div>
                     </div>
-                    <Button variant="ghost" size="icon-sm" onClick={() => deleteClass(c.id)}>
-                      <X className="size-3.5 text-muted-foreground" />
-                    </Button>
+                    <div className="flex items-center gap-0.5">
+                      <Button variant="ghost" size="icon-sm" onClick={() => deleteClass(c.id)}>
+                        <X className="size-3.5 text-muted-foreground" />
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>
