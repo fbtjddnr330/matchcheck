@@ -1209,37 +1209,51 @@ export default function AdminClient({
           학원 행정 포털
         </p>
         <nav className="flex flex-1 flex-col gap-1 px-3">
-          <span className="flex items-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground">
-            <Clock className="size-4" />
+          <span className="flex items-center gap-2.5 rounded-lg bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-white/20">
+              <Clock className="size-3.5" />
+            </span>
             실시간 출결 대시보드
           </span>
+
+          <p className="px-3 pt-4 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
+            학원 관리
+          </p>
           <button
             onClick={() => setKioskManageOpen(true)}
-            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <Tablet className="size-4" />
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400">
+              <Tablet className="size-3.5" />
+            </span>
             키오스크 제어
           </button>
           <button
             onClick={() => setClassManageOpen(true)}
-            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <GraduationCap className="size-4" />
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400">
+              <GraduationCap className="size-3.5" />
+            </span>
             수강반 및 강사 관리
           </button>
           <button
             onClick={() => setFieldManageOpen(true)}
-            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <Settings2 className="size-4" />
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
+              <Settings2 className="size-3.5" />
+            </span>
             원생 커스텀 필드 설정
           </button>
           {academy.role === "owner" && (
             <button
               onClick={() => setTeamManageOpen(true)}
-              className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <Users className="size-4" />
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
+                <Users className="size-3.5" />
+              </span>
               팀원 관리
             </button>
           )}
