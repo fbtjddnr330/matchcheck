@@ -5,8 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import {
   CalendarCheck,
   Check,
+  CheckCircle2,
   ChevronRight,
+  Clock,
   Copy,
+  ExternalLink,
+  GraduationCap,
+  Hash,
   LogOut,
   MessageCircle,
   Pencil,
@@ -15,6 +20,7 @@ import {
   Search,
   Settings2,
   Sparkles,
+  Tablet,
   Trash2,
   UploadCloud,
   X,
@@ -1114,17 +1120,42 @@ export default function AdminClient({
     });
   }
 
+  const attendancePct = list.length
+    ? Math.round((checkedToday.size / list.length) * 100)
+    : 0;
+
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 bg-muted/40 px-5 py-6 sm:px-6 lg:max-w-6xl">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs font-medium text-muted-foreground">학원 관리자</p>
-          <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-foreground">
-            {academy.name}
-          </h1>
+    <div className="min-h-screen bg-background">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between gap-4 border-b border-border bg-card px-5 sm:px-6">
+        <div className="flex items-center gap-3 overflow-hidden">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
+            매
+          </div>
+          <div className="hidden items-center gap-1.5 sm:flex">
+            <span className="font-heading text-base font-bold tracking-tight text-primary">
+              매치체크
+            </span>
+            <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-secondary-foreground">
+              출결·원생 관리
+            </span>
+          </div>
+          <div className="hidden h-6 w-px bg-border lg:block" />
+          <p className="truncate text-sm font-semibold text-foreground">{academy.name}</p>
         </div>
-        <div className="flex items-center gap-1 pt-0.5">
+        <div className="flex shrink-0 items-center gap-1">
+          <a
+            href={kioskUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({
+              variant: "secondary",
+              size: "sm",
+              className: "gap-1.5",
+            })}
+          >
+            <ExternalLink className="size-3.5" />
+            <span className="hidden sm:inline">키오스크 열기</span>
+          </a>
           <a
             href="https://open.kakao.com/o/s3nS4ayg"
             target="_blank"
@@ -1132,179 +1163,68 @@ export default function AdminClient({
             className={buttonVariants({ variant: "ghost", size: "sm", className: "gap-1.5 text-muted-foreground" })}
           >
             <MessageCircle className="size-3.5" />
-            문의하기
+            <span className="hidden md:inline">문의하기</span>
           </a>
+          <div className="mx-1 hidden h-6 w-px bg-border sm:block" />
           <Button variant="ghost" size="sm" onClick={logout} className="gap-1.5 text-muted-foreground">
             <LogOut className="size-3.5" />
-            로그아웃
+            <span className="hidden sm:inline">로그아웃</span>
           </Button>
         </div>
-      </div>
+      </header>
 
-      <section className="flex flex-col gap-2.5">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">체크인 키오스크 링크</h2>
-          <p className="text-xs text-muted-foreground">태블릿 브라우저에 이 주소를 띄워두세요</p>
-        </div>
-        <div className="flex items-center gap-2 rounded-2xl bg-card p-2 pl-4 shadow-sm ring-1 ring-border/50">
-          <a
-            href={kioskUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex-1 truncate font-mono text-xs text-foreground hover:underline"
+      <aside className="fixed inset-y-0 left-0 top-16 z-30 hidden w-60 flex-col border-r border-border bg-card py-4 lg:flex">
+        <nav className="flex flex-1 flex-col gap-1 px-3">
+          <span className="flex items-center gap-2 rounded-lg bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground">
+            <Clock className="size-4" />
+            실시간 출결 대시보드
+          </span>
+          <button
+            onClick={() => setClassManageOpen(true)}
+            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            {kioskUrl}
-          </a>
-          <Button
-            onClick={copyLink}
-            size="icon"
-            className="shrink-0 rounded-full bg-blue-600 text-white hover:bg-blue-600/90"
+            <GraduationCap className="size-4" />
+            수강반 및 강사 관리
+          </button>
+          <button
+            onClick={() => setFieldManageOpen(true)}
+            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-          </Button>
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-2.5">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">체크인 방식</h2>
-          <p className="text-xs text-muted-foreground">
-            학생이 본인을 확인하는 방법이에요. 언제든 바꿔도 이전 출결
-            기록에는 영향이 없어요.
-          </p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          {(
-            [
-              {
-                mode: "phone_last4" as const,
-                title: "전화번호 뒷 4자리",
-                desc: "숫자패드로 빠르게 입력",
-              },
-              {
-                mode: "chosung" as const,
-                title: "이름 초성",
-                desc: "어린 원생이나 소규모 학원에 적합",
-              },
-            ]
-          ).map((opt) => {
-            const selected = checkinMode === opt.mode;
-            return (
-              <button
-                key={opt.mode}
-                onClick={() => changeCheckinMode(opt.mode)}
-                disabled={modeSaving}
-                className={`flex flex-1 items-center justify-between gap-2 rounded-2xl p-3.5 text-left shadow-sm ring-1 transition-colors disabled:opacity-60 ${
-                  selected
-                    ? "bg-blue-50 ring-blue-200 dark:bg-blue-950/40 dark:ring-blue-900"
-                    : "bg-card ring-border/50 hover:bg-muted/40"
-                }`}
-              >
-                <div>
-                  <p
-                    className={`text-sm font-semibold ${
-                      selected ? "text-blue-700 dark:text-blue-300" : "text-foreground"
-                    }`}
-                  >
-                    {opt.title}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{opt.desc}</p>
-                </div>
-                {selected && (
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
-                    <Check className="size-3" />
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-2.5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">AI 피드백</h2>
-            <p className="text-xs text-muted-foreground">
-              키워드 한 줄이면 학부모께 보낼 메시지를 AI가 완성해드려요
-            </p>
+            <Settings2 className="size-4" />
+            원생 커스텀 필드 설정
+          </button>
+        </nav>
+        <div className="px-3 pt-3">
+          <div className="flex items-center justify-between rounded-lg bg-muted p-3">
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground">오늘 전체 출석률</p>
+              <p className="text-sm font-bold text-primary">
+                {attendancePct}% ({checkedToday.size}/{list.length}명)
+              </p>
+            </div>
+            <CheckCircle2 className="size-6 text-primary" />
           </div>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="shrink-0 text-muted-foreground"
-            onClick={openStyleSheet}
-          >
-            <Settings2 className="size-3.5" />
-          </Button>
         </div>
-        {insightList.length > 0 && (
-          <div className="flex flex-col divide-y divide-border/60 rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
-            {insightList.map((insight) => {
-              const student = list.find((s) => s.id === insight.studentId);
-              return (
-                <div
-                  key={`${insight.studentId}:${insight.insightKey}`}
-                  className="flex items-center gap-3 px-1 py-3"
-                >
-                  <span
-                    className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarColor(insight.studentName)}`}
-                  >
-                    {insight.studentName[0]}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {insight.studentName}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {insight.insightType === "first_checkin"
-                        ? "오늘 처음 출석했어요. 케어가 필요해요"
-                        : `${insight.daysSince}일째 결석 중이에요`}
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="shrink-0 gap-1"
-                    onClick={() =>
-                      student && openComposer(student, insight.insightType, insight)
-                    }
-                  >
-                    <Sparkles className="size-3.5" />
-                    메시지 작성
-                  </Button>
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    className="shrink-0"
-                    onClick={() => dismissInsight(insight)}
-                  >
-                    <X className="size-3.5 text-muted-foreground" />
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-      </div>
+      </aside>
 
-      <div className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold text-foreground">오늘 출석현황</h2>
-        <div className="flex flex-col gap-4 rounded-3xl bg-card p-5 shadow-sm ring-1 ring-border/50">
+      <div className="pt-16 lg:pl-60">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-6 sm:px-6 lg:max-w-6xl">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50 lg:col-span-7">
           <div className="flex flex-col gap-2">
             <div className="flex items-baseline gap-1.5">
               <span className="text-3xl font-bold tracking-tight text-foreground">
                 {checkedToday.size}
               </span>
               <span className="text-sm text-muted-foreground">/ {list.length}명 출석</span>
+              <span className="ml-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-secondary-foreground">
+                {attendancePct}%
+              </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
               <div
                 className="h-full rounded-full bg-emerald-500 transition-all"
-                style={{
-                  width: `${list.length ? Math.round((checkedToday.size / list.length) * 100) : 0}%`,
-                }}
+                style={{ width: `${attendancePct}%` }}
               />
             </div>
           </div>
@@ -1327,7 +1247,130 @@ export default function AdminClient({
             </div>
           )}
         </div>
-      </div>
+
+        <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50 lg:col-span-5">
+          <div className="flex items-center gap-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
+              <Tablet className="size-4" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-foreground">키오스크 제어</h3>
+              <p className="text-xs text-muted-foreground">태블릿 브라우저에 이 주소를 띄워두세요</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 rounded-xl bg-muted p-2 pl-3">
+            <a
+              href={kioskUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 truncate font-mono text-xs text-foreground hover:underline"
+            >
+              {kioskUrl}
+            </a>
+            <Button onClick={copyLink} size="icon-sm" variant="secondary" className="shrink-0">
+              {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+            </Button>
+          </div>
+          <div className="flex flex-col gap-2 rounded-xl bg-muted p-2">
+            <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+              <Hash className="size-3.5 text-primary" />
+              체크인 인증 방식
+            </div>
+            <div className="flex gap-1.5">
+              {(
+                [
+                  { mode: "phone_last4" as const, title: "전화번호 뒷 4자리" },
+                  { mode: "chosung" as const, title: "이름 초성" },
+                ]
+              ).map((opt) => {
+                const selected = checkinMode === opt.mode;
+                return (
+                  <button
+                    key={opt.mode}
+                    onClick={() => changeCheckinMode(opt.mode)}
+                    disabled={modeSaving}
+                    className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                      selected
+                        ? "bg-card text-primary shadow-sm ring-1 ring-border/50"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {opt.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-foreground">AI 피드백</h2>
+            <p className="text-xs text-muted-foreground">
+              키워드 한 줄이면 학부모께 보낼 메시지를 AI가 완성해드려요
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0 text-muted-foreground"
+            onClick={openStyleSheet}
+          >
+            <Settings2 className="size-3.5" />
+          </Button>
+        </div>
+        {insightList.length > 0 && (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {insightList.map((insight) => {
+              const student = list.find((s) => s.id === insight.studentId);
+              return (
+                <div
+                  key={`${insight.studentId}:${insight.insightKey}`}
+                  className="flex flex-col justify-between gap-3 rounded-xl bg-muted p-3"
+                >
+                  <div className="flex items-start gap-2">
+                    <span
+                      className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarColor(insight.studentName)}`}
+                    >
+                      {insight.studentName[0]}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {insight.studentName}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {insight.insightType === "first_checkin"
+                          ? "오늘 처음 출석했어요. 케어가 필요해요"
+                          : `${insight.daysSince}일째 결석 중이에요`}
+                      </p>
+                    </div>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      className="shrink-0"
+                      onClick={() => dismissInsight(insight)}
+                    >
+                      <X className="size-3.5 text-muted-foreground" />
+                    </Button>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90"
+                    onClick={() =>
+                      student && openComposer(student, insight.insightType, insight)
+                    }
+                  >
+                    <Sparkles className="size-3.5" />
+                    메시지 작성
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
       <section className="flex flex-col gap-3">
@@ -1421,27 +1464,36 @@ export default function AdminClient({
                       <TableRow
                         key={s.id}
                         onClick={() => openHistory(s)}
-                        aria-selected={activeStudent?.id === s.id}
+                        data-state={activeStudent?.id === s.id ? "selected" : undefined}
                         className="cursor-pointer"
                       >
                         <TableCell className="text-xs text-muted-foreground">
                           {i + 1}
                         </TableCell>
                         <TableCell>
-                          <span className="flex items-center gap-1 text-sm font-medium text-foreground">
-                            {s.name}
-                            {feedbackSent.has(s.id) && (
-                              <Sparkles className="size-3 shrink-0 text-amber-500" />
-                            )}
-                            {s.status === "paused" && (
-                              <Badge variant="secondary" className="text-[10px]">
-                                휴원
-                              </Badge>
-                            )}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            ···{s.phone_last4}
-                          </span>
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${avatarColor(s.name)}`}
+                            >
+                              {s.name.slice(-2)}
+                            </span>
+                            <div className="flex flex-col">
+                              <span className="flex items-center gap-1 text-sm font-medium text-foreground">
+                                {s.name}
+                                {feedbackSent.has(s.id) && (
+                                  <Sparkles className="size-3 shrink-0 text-amber-500" />
+                                )}
+                                {s.status === "paused" && (
+                                  <Badge variant="secondary" className="text-[10px]">
+                                    휴원
+                                  </Badge>
+                                )}
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                ···{s.phone_last4}
+                              </span>
+                            </div>
+                          </div>
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
                           {cls?.name ?? "-"}
@@ -1470,7 +1522,7 @@ export default function AdminClient({
         </div>
       </section>
 
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 lg:sticky lg:top-20 lg:self-start">
         <h2 className="text-sm font-semibold text-foreground">
           {activeStudent ? activeStudent.name : "학생 상세"}
         </h2>
@@ -2652,6 +2704,8 @@ export default function AdminClient({
           </div>
         </SheetContent>
       </Sheet>
+      </main>
+      </div>
     </div>
   );
 }
