@@ -2912,6 +2912,11 @@ export default function AdminClient({
 
             <div className="flex flex-col gap-2">
               <Label>반</Label>
+              {classes.length > 1 && (
+                <p className="text-xs text-muted-foreground">
+                  왼쪽의 ⠿ 아이콘을 잡고 끌면 순서를 바꿀 수 있어요
+                </p>
+              )}
               <div className="flex flex-col divide-y divide-border/60 rounded-2xl bg-muted/30">
                 {classes.length === 0 && (
                   <p className="px-3 py-4 text-center text-sm text-muted-foreground">
