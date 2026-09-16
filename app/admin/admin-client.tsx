@@ -292,6 +292,12 @@ export default function AdminClient({
   const [editingFieldOptions, setEditingFieldOptions] = useState("");
   const [fieldOptionsSaving, setFieldOptionsSaving] = useState(false);
   const [fieldSaving, setFieldSaving] = useState(false);
+  const [fieldAssignOpenId, setFieldAssignOpenId] = useState<string | null>(null);
+  const [assigningFieldKey, setAssigningFieldKey] = useState<string | null>(null);
+  const [assigningValue, setAssigningValue] = useState<string | null>(null);
+  const [assigningStudentIds, setAssigningStudentIds] = useState<string[]>([]);
+  const [assignFieldSaving, setAssignFieldSaving] = useState(false);
+  const [assignFieldQuery, setAssignFieldQuery] = useState("");
 
   const [classManageOpen, setClassManageOpen] = useState(false);
   const [teamManageOpen, setTeamManageOpen] = useState(false);
@@ -730,6 +736,85 @@ export default function AdminClient({
       }
     } finally {
       setFieldOptionsSaving(false);
+    }
+  }
+
+  function openValueAssign(fieldKey: string, value: string) {
+    if (assigningFieldKey === fieldKey && assigningValue === value) {
+      setAssigningFieldKey(null);
+      setAssigningValue(null);
+      return;
+    }
+    setAssigningFieldKey(fieldKey);
+    setAssigningValue(value);
+    setAssignFieldQuery("");
+    setAssigningStudentIds(
+      list.filter((s) => s.custom_fields?.[fieldKey] === value).map((s) => s.id)
+    );
+  }
+
+  function toggleAssigningStudent(studentId: string) {
+    setAssigningStudentIds((prev) =>
+      prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId]
+    );
+  }
+
+  async function saveValueAssign() {
+    const fieldKey = assigningFieldKey;
+    const value = assigningValue;
+    if (!fieldKey || value === null) return;
+    const toUpdate = list.filter(
+      (s) => (s.custom_fields?.[fieldKey] === value) !== assigningStudentIds.includes(s.id)
+    );
+    setAssignFieldSaving(true);
+    try {
+      for (const s of toUpdate) {
+        const shouldHave = assigningStudentIds.includes(s.id);
+        const newCustomFields = { ...s.custom_fields };
+        if (shouldHave) {
+          newCustomFields[fieldKey] = value;
+        } else if (newCustomFields[fieldKey] === value) {
+          delete newCustomFields[fieldKey];
+        }
+        await fetch(`/api/admin/students/${s.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: s.name,
+            phone: s.phone_full ?? "",
+            customFields: newCustomFields,
+          }),
+        });
+      }
+      setList((prev) =>
+        prev.map((s) => {
+          const shouldHave = assigningStudentIds.includes(s.id);
+          const has = s.custom_fields?.[fieldKey] === value;
+          if (has === shouldHave) return s;
+          const newCustomFields = { ...s.custom_fields };
+          if (shouldHave) {
+            newCustomFields[fieldKey] = value;
+          } else if (newCustomFields[fieldKey] === value) {
+            delete newCustomFields[fieldKey];
+          }
+          return { ...s, custom_fields: newCustomFields };
+        })
+      );
+      if (activeStudent && toUpdate.some((s) => s.id === activeStudent.id)) {
+        const shouldHave = assigningStudentIds.includes(activeStudent.id);
+        const newCustomFields = { ...activeStudent.custom_fields };
+        if (shouldHave) {
+          newCustomFields[fieldKey] = value;
+        } else if (newCustomFields[fieldKey] === value) {
+          delete newCustomFields[fieldKey];
+        }
+        setActiveStudent({ ...activeStudent, custom_fields: newCustomFields });
+        setCustomFieldsDraft(newCustomFields);
+      }
+      setAssigningFieldKey(null);
+      setAssigningValue(null);
+    } finally {
+      setAssignFieldSaving(false);
     }
   }
 
@@ -1427,7 +1512,7 @@ export default function AdminClient({
             <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400">
               <GraduationCap className="size-3.5" />
             </span>
-            수강반 및 강사 관리
+            반·강사 관리
           </button>
           <button
             onClick={() => setFieldManageOpen(true)}
@@ -1436,7 +1521,7 @@ export default function AdminClient({
             <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
               <Settings2 className="size-3.5" />
             </span>
-            원생 커스텀 필드 설정
+            원생 커스텀 필드
           </button>
 
           <p className="px-3 pt-4 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
@@ -2499,13 +2584,26 @@ export default function AdminClient({
                     </div>
                     <div className="flex items-center gap-1">
                       {f.field_type === "select" && editingFieldId !== f.id && (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => startEditFieldOptions(f)}
-                        >
-                          <Pencil className="size-3.5 text-muted-foreground" />
-                        </Button>
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => {
+                              setFieldAssignOpenId((prev) => (prev === f.id ? null : f.id));
+                              setAssigningFieldKey(null);
+                              setAssigningValue(null);
+                            }}
+                          >
+                            <Users className="size-3.5 text-muted-foreground" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => startEditFieldOptions(f)}
+                          >
+                            <Pencil className="size-3.5 text-muted-foreground" />
+                          </Button>
+                        </>
                       )}
                       <Button variant="ghost" size="icon-sm" onClick={() => deleteFieldDef(f.id)}>
                         <Trash2 className="size-3.5 text-muted-foreground" />
@@ -2535,6 +2633,83 @@ export default function AdminClient({
                           저장
                         </Button>
                       </div>
+                    </div>
+                  )}
+                  {fieldAssignOpenId === f.id && (
+                    <div className="flex flex-col gap-2 rounded-xl bg-background p-2.5">
+                      <p className="text-xs text-muted-foreground">
+                        값을 고르면 그 값을 가질 학생을 다중 선택할 수 있어요
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(f.options ?? []).map((opt) => {
+                          const active = assigningFieldKey === f.key && assigningValue === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => openValueAssign(f.key, opt)}
+                              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                active
+                                  ? "bg-primary text-primary-foreground"
+                                  : "bg-muted text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {assigningFieldKey === f.key && assigningValue && (
+                        <div className="flex flex-col gap-2 rounded-xl border border-border/60 p-2">
+                          <p className="text-xs font-semibold text-foreground">
+                            &ldquo;{assigningValue}&rdquo; 학생 선택 ({assigningStudentIds.length}명)
+                          </p>
+                          <Input
+                            value={assignFieldQuery}
+                            onChange={(e) => setAssignFieldQuery(e.target.value)}
+                            placeholder="이름으로 검색"
+                            className="h-8 text-xs"
+                          />
+                          <ScrollArea className="h-48 pr-2">
+                            <div className="flex flex-col gap-0.5">
+                              {list
+                                .filter((s) => s.name.includes(assignFieldQuery))
+                                .map((s) => {
+                                  const currentValue = s.custom_fields?.[f.key];
+                                  return (
+                                    <label
+                                      key={s.id}
+                                      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/60"
+                                    >
+                                      <Checkbox
+                                        checked={assigningStudentIds.includes(s.id)}
+                                        onCheckedChange={() => toggleAssigningStudent(s.id)}
+                                      />
+                                      <span className="flex-1 truncate text-foreground">
+                                        {s.name}
+                                      </span>
+                                      {currentValue !== undefined &&
+                                        currentValue !== assigningValue &&
+                                        currentValue !== "" && (
+                                          <span className="shrink-0 text-[10px] text-muted-foreground">
+                                            현재: {String(currentValue)}
+                                          </span>
+                                        )}
+                                    </label>
+                                  );
+                                })}
+                            </div>
+                          </ScrollArea>
+                          <Button
+                            size="sm"
+                            onClick={saveValueAssign}
+                            disabled={assignFieldSaving}
+                            className="self-end"
+                          >
+                            저장
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
