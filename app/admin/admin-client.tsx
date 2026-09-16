@@ -2939,8 +2939,10 @@ export default function AdminClient({
               {bulkClassOpen && (
                 <div className="flex flex-col gap-2 rounded-2xl bg-muted/30 p-3">
                   <p className="text-xs text-muted-foreground">
-                    한 줄에 반 하나씩, 반이름과 담당 강사를 쉼표(또는 탭)로 구분해서
-                    적어주세요. 강사 이름은 위에 등록된 이름과 똑같아야 매칭돼요.
+                    한 줄에 반 하나씩, 반이름과 담당 강사를 쉼표로 구분해서
+                    적어주세요 (엑셀에서 복사해온 경우 탭으로 구분돼 있어도 돼요).
+                    쉼표 앞뒤에 띄어쓰기가 있어도 없어도 상관없어요. 강사 이름은
+                    위에 등록된 이름과 똑같아야 매칭돼요.
                     <br />
                     같은 요일에 시간대별로 반이 이어질 땐 <b>월2~월6</b> 처럼 쓰면
                     월요일 2시~6시 반이 한 번에 만들어져요.
@@ -2948,7 +2950,7 @@ export default function AdminClient({
                   <textarea
                     value={bulkClassText}
                     onChange={(e) => setBulkClassText(e.target.value)}
-                    placeholder={"월2~월6, 지현우, 류성욱\n중등부 A반, 곽채영"}
+                    placeholder={"월2~월6, 홍길동, 김민수\n중등부 A반, 이영희"}
                     rows={5}
                     className="rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring"
                   />
