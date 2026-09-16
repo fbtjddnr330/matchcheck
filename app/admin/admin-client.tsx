@@ -156,6 +156,31 @@ function hashToIndex(id: string, mod: number) {
   return hash % mod;
 }
 
+const DAY_LABELS: Record<string, string> = {
+  월: "월요일",
+  화: "화요일",
+  수: "수요일",
+  목: "목요일",
+  금: "금요일",
+  토: "토요일",
+  일: "일요일",
+};
+
+function expandClassRangeToken(token: string): string[] {
+  const m = token.match(/^([월화수목금토일])\s*(\d+)\s*~\s*(?:[월화수목금토일])?\s*(\d+)$/);
+  if (!m) return [token];
+  const [, day, startStr, endStr] = m;
+  const start = parseInt(startStr, 10);
+  const end = parseInt(endStr, 10);
+  if (Number.isNaN(start) || Number.isNaN(end) || start > end || end - start > 30) {
+    return [token];
+  }
+  const label = DAY_LABELS[day];
+  const result: string[] = [];
+  for (let n = start; n <= end; n++) result.push(`${label} ${n}시`);
+  return result;
+}
+
 function formatTime(iso: string) {
   return new Date(iso).toLocaleString("ko-KR", {
     month: "numeric",
@@ -275,6 +300,13 @@ export default function AdminClient({
   const [newClassTeacherIds, setNewClassTeacherIds] = useState<string[]>([]);
   const [newTeacherName, setNewTeacherName] = useState("");
   const [classFormSaving, setClassFormSaving] = useState(false);
+  const [bulkClassOpen, setBulkClassOpen] = useState(false);
+  const [bulkClassText, setBulkClassText] = useState("");
+  const [bulkClassSaving, setBulkClassSaving] = useState(false);
+  const [bulkClassResult, setBulkClassResult] = useState<string | null>(null);
+  const [assigningTeacherId, setAssigningTeacherId] = useState<string | null>(null);
+  const [assigningClassIds, setAssigningClassIds] = useState<string[]>([]);
+  const [assignSaving, setAssignSaving] = useState(false);
 
   const [newNoteCategory, setNewNoteCategory] = useState<"internal" | "parent">("internal");
   const [newNoteContent, setNewNoteContent] = useState("");
@@ -741,9 +773,136 @@ export default function AdminClient({
     }
   }
 
+  async function addClassesBulk() {
+    const lines = bulkClassText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+
+    const teacherByName = new Map(
+      teachers.map((t) => [t.name.trim().toLowerCase(), t] as const)
+    );
+
+    setBulkClassSaving(true);
+    setBulkClassResult(null);
+    try {
+      let created = 0;
+      const unmatched = new Set<string>();
+      for (const line of lines) {
+        const parts = line
+          .split(/\t|,/)
+          .map((p) => p.trim())
+          .filter(Boolean);
+        if (parts.length === 0) continue;
+        const [nameToken, ...teacherNames] = parts;
+        const matchedTeachers = teacherNames
+          .map((n) => {
+            const t = teacherByName.get(n.toLowerCase());
+            if (!t) unmatched.add(n);
+            return t;
+          })
+          .filter((t): t is Teacher => Boolean(t));
+        const names = expandClassRangeToken(nameToken);
+
+        for (const name of names) {
+          const res = await fetch("/api/admin/classes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name,
+              teacherIds: matchedTeachers.map((t) => t.id),
+            }),
+          });
+          const data = await res.json();
+          if (data.status === "ok") {
+            created += 1;
+            setClasses((prev) => [
+              ...prev,
+              {
+                id: data.class.id,
+                name: data.class.name,
+                teacherIds: matchedTeachers.map((t) => t.id),
+                teacherNames: matchedTeachers.map((t) => t.name),
+              },
+            ]);
+          }
+        }
+      }
+      setBulkClassResult(
+        `${created}개 반을 추가했어요.` +
+          (unmatched.size > 0
+            ? ` 강사 이름을 찾지 못해 건너뛴 항목: ${[...unmatched].join(", ")}`
+            : "")
+      );
+      setBulkClassText("");
+    } finally {
+      setBulkClassSaving(false);
+    }
+  }
+
   async function deleteClass(id: string) {
     setClasses((prev) => prev.filter((c) => c.id !== id));
     await fetch(`/api/admin/classes/${id}`, { method: "DELETE" });
+  }
+
+  function openTeacherAssign(teacherId: string) {
+    if (assigningTeacherId === teacherId) {
+      setAssigningTeacherId(null);
+      return;
+    }
+    setAssigningTeacherId(teacherId);
+    setAssigningClassIds(
+      classes.filter((c) => c.teacherIds.includes(teacherId)).map((c) => c.id)
+    );
+  }
+
+  function toggleAssigningClass(classId: string) {
+    setAssigningClassIds((prev) =>
+      prev.includes(classId) ? prev.filter((id) => id !== classId) : [...prev, classId]
+    );
+  }
+
+  async function saveTeacherAssign() {
+    const teacherId = assigningTeacherId;
+    if (!teacherId) return;
+    const teacherName = teachers.find((t) => t.id === teacherId)?.name ?? "";
+    const toUpdate = classes.filter(
+      (c) => c.teacherIds.includes(teacherId) !== assigningClassIds.includes(c.id)
+    );
+    setAssignSaving(true);
+    try {
+      for (const c of toUpdate) {
+        const shouldHave = assigningClassIds.includes(c.id);
+        const newTeacherIds = shouldHave
+          ? [...c.teacherIds, teacherId]
+          : c.teacherIds.filter((id) => id !== teacherId);
+        await fetch(`/api/admin/classes/${c.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: c.name, teacherIds: newTeacherIds }),
+        });
+      }
+      setClasses((prev) =>
+        prev.map((c) => {
+          const shouldHave = assigningClassIds.includes(c.id);
+          const has = c.teacherIds.includes(teacherId);
+          if (has === shouldHave) return c;
+          return {
+            ...c,
+            teacherIds: shouldHave
+              ? [...c.teacherIds, teacherId]
+              : c.teacherIds.filter((id) => id !== teacherId),
+            teacherNames: shouldHave
+              ? [...c.teacherNames, teacherName]
+              : c.teacherNames.filter((n) => n !== teacherName),
+          };
+        })
+      );
+      setAssigningTeacherId(null);
+    } finally {
+      setAssignSaving(false);
+    }
   }
 
   async function addTeacher() {
@@ -2448,14 +2607,68 @@ export default function AdminClient({
                     등록된 강사가 없어요
                   </p>
                 )}
-                {teachers.map((t) => (
-                  <div key={t.id} className="flex items-center justify-between px-3 py-2">
-                    <span className="text-sm text-foreground">{t.name}</span>
-                    <Button variant="ghost" size="icon-sm" onClick={() => deleteTeacher(t.id)}>
-                      <X className="size-3.5 text-muted-foreground" />
-                    </Button>
-                  </div>
-                ))}
+                {teachers.map((t) => {
+                  const count = classes.filter((c) => c.teacherIds.includes(t.id)).length;
+                  return (
+                    <div key={t.id} className="flex flex-col">
+                      <div className="flex items-center justify-between px-3 py-2">
+                        <button
+                          type="button"
+                          onClick={() => openTeacherAssign(t.id)}
+                          className="flex flex-1 items-center gap-2 text-left"
+                        >
+                          <span className="text-sm text-foreground">{t.name}</span>
+                          <span className="text-xs text-muted-foreground">
+                            담당 {count}개 반
+                          </span>
+                        </button>
+                        <Button variant="ghost" size="icon-sm" onClick={() => deleteTeacher(t.id)}>
+                          <X className="size-3.5 text-muted-foreground" />
+                        </Button>
+                      </div>
+                      {assigningTeacherId === t.id && (
+                        <div className="flex flex-col gap-2 bg-muted/50 px-3 py-3">
+                          <p className="text-xs text-muted-foreground">
+                            {t.name} 강사가 담당할 반을 선택하세요
+                          </p>
+                          {classes.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">
+                              먼저 아래에서 반을 추가해주세요
+                            </p>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {classes.map((c) => {
+                                const selected = assigningClassIds.includes(c.id);
+                                return (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    onClick={() => toggleAssigningClass(c.id)}
+                                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                      selected
+                                        ? "bg-primary text-primary-foreground"
+                                        : "bg-background text-muted-foreground hover:text-foreground"
+                                    }`}
+                                  >
+                                    {c.name}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                          <Button
+                            size="sm"
+                            onClick={saveTeacherAssign}
+                            disabled={assignSaving}
+                            className="self-end"
+                          >
+                            저장
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
               <div className="flex gap-2">
                 <Input
@@ -2541,6 +2754,44 @@ export default function AdminClient({
               >
                 추가
               </Button>
+
+              <button
+                type="button"
+                onClick={() => setBulkClassOpen((v) => !v)}
+                className="self-start text-xs font-semibold text-primary hover:underline"
+              >
+                {bulkClassOpen ? "여러 개 한번에 추가 닫기" : "반이 많나요? 여러 개 한번에 추가하기"}
+              </button>
+
+              {bulkClassOpen && (
+                <div className="flex flex-col gap-2 rounded-2xl bg-muted/30 p-3">
+                  <p className="text-xs text-muted-foreground">
+                    한 줄에 반 하나씩, 반이름과 담당 강사를 쉼표(또는 탭)로 구분해서
+                    적어주세요. 강사 이름은 위에 등록된 이름과 똑같아야 매칭돼요.
+                    <br />
+                    같은 요일에 시간대별로 반이 이어질 땐 <b>월2~월6</b> 처럼 쓰면
+                    월요일 2시~6시 반이 한 번에 만들어져요.
+                  </p>
+                  <textarea
+                    value={bulkClassText}
+                    onChange={(e) => setBulkClassText(e.target.value)}
+                    placeholder={"월2~월6, 지현우, 류성욱\n중등부 A반, 곽채영"}
+                    rows={5}
+                    className="rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring"
+                  />
+                  {bulkClassResult && (
+                    <p className="text-xs text-muted-foreground">{bulkClassResult}</p>
+                  )}
+                  <Button
+                    size="sm"
+                    onClick={addClassesBulk}
+                    disabled={bulkClassSaving || !bulkClassText.trim()}
+                    className="self-end"
+                  >
+                    {bulkClassSaving ? "추가 중..." : "일괄 추가"}
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </SheetContent>
