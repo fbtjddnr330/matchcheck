@@ -1195,7 +1195,7 @@ export default function AdminClient({
               매치체크
             </span>
             <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-secondary-foreground">
-              출결·원생 관리
+              원장님의 AI 비서
             </span>
           </div>
           <div className="hidden h-6 w-px bg-border lg:block" />
