@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   Building2,
   CalendarCheck,
   Check,
@@ -138,6 +140,21 @@ const TEMPLATES: { key: TemplateType; label: string }[] = [
   { key: "special_day", label: "특별한 날" },
   { key: "regular_feedback", label: "정기 피드백" },
 ];
+
+const AVATAR_COLORS = [
+  "bg-indigo-500",
+  "bg-rose-500",
+  "bg-amber-500",
+  "bg-emerald-500",
+  "bg-sky-500",
+  "bg-violet-500",
+];
+
+function hashToIndex(id: string, mod: number) {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return hash % mod;
+}
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleString("ko-KR", {
@@ -1330,13 +1347,16 @@ export default function AdminClient({
               <span className="text-sm font-medium text-muted-foreground">명</span>
               {todayWeekdayAvg > 0 && (
                 <span
-                  className={`ml-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                    checkedToday.size >= todayWeekdayAvg
-                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
-                      : "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400"
+                  className={`ml-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-white ${
+                    checkedToday.size >= todayWeekdayAvg ? "bg-emerald-600" : "bg-amber-600"
                   }`}
                 >
-                  {WEEKDAY_LABEL[todayWeekday]}요일 평균 {todayWeekdayAvg}명 대비{" "}
+                  {checkedToday.size >= todayWeekdayAvg ? (
+                    <ArrowUp className="size-3" />
+                  ) : (
+                    <ArrowDown className="size-3" />
+                  )}
+                  {WEEKDAY_LABEL[todayWeekday]}요일 평균 대비{" "}
                   {checkedToday.size - todayWeekdayAvg >= 0 ? "+" : ""}
                   {Math.round((checkedToday.size - todayWeekdayAvg) * 10) / 10}
                 </span>
@@ -1620,7 +1640,14 @@ export default function AdminClient({
                           {i + 1}
                         </TableCell>
                         <TableCell className="px-2 py-1.5">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white ${
+                                AVATAR_COLORS[hashToIndex(s.id, AVATAR_COLORS.length)]
+                              }`}
+                            >
+                              {s.name.slice(0, 1)}
+                            </span>
                             <span className="truncate text-sm font-medium text-foreground">
                               {s.name}
                             </span>
@@ -1689,7 +1716,11 @@ export default function AdminClient({
           ) : (
             <>
               <div className="flex items-center gap-3 rounded-2xl bg-muted/40 p-3">
-                <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground">
+                <div
+                  className={`flex size-12 shrink-0 items-center justify-center rounded-full text-lg font-bold text-white ${
+                    AVATAR_COLORS[hashToIndex(activeStudent.id, AVATAR_COLORS.length)]
+                  }`}
+                >
                   {activeStudent.name.slice(0, 1)}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
