@@ -2914,7 +2914,7 @@ export default function AdminClient({
               <Label>반</Label>
               {classes.length > 1 && (
                 <p className="text-xs text-muted-foreground">
-                  왼쪽의 ⠿ 아이콘을 잡고 끌면 순서를 바꿀 수 있어요
+                  왼쪽의 ⠿ 아이콘을 드래그하면 순서를 바꿀 수 있어요
                 </p>
               )}
               <div className="flex flex-col divide-y divide-border/60 rounded-2xl bg-muted/30">
