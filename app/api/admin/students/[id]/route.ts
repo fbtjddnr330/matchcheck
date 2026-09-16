@@ -9,7 +9,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const { name, phone, status, classId, customFields } = await req.json();
+  const { name, phone, status, classIds, customFields } = await req.json();
 
   if (typeof name !== "string" || typeof phone !== "string" || !name.trim()) {
     return NextResponse.json({ status: "invalid" }, { status: 400 });
@@ -44,9 +44,9 @@ export async function PATCH(
     update.status = status;
     update.status_changed_at = new Date().toISOString();
   }
-  if (classId !== undefined) {
-    update.class_id = typeof classId === "string" ? classId : null;
-  }
+  const ids = Array.isArray(classIds)
+    ? classIds.filter((cid): cid is string => typeof cid === "string")
+    : undefined;
   if (customFields !== undefined) {
     update.custom_fields = customFields;
   }
@@ -59,6 +59,15 @@ export async function PATCH(
 
   if (error) {
     return NextResponse.json({ status: "error" }, { status: 500 });
+  }
+
+  if (ids) {
+    await supabase.from("student_classes").delete().eq("student_id", id);
+    if (ids.length > 0) {
+      await supabase
+        .from("student_classes")
+        .insert(ids.map((classId) => ({ student_id: id, class_id: classId })));
+    }
   }
 
   return NextResponse.json({ status: "ok" });

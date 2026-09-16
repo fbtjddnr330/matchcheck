@@ -86,7 +86,7 @@ type Student = {
   phone_last4: string;
   phone_full: string | null;
   status: string;
-  class_id: string | null;
+  classIds: string[];
   custom_fields: Record<string, string | boolean>;
   draft_template?: string | null;
   draft_keyword?: string | null;
@@ -445,7 +445,7 @@ export default function AdminClient({
             phone_last4: digits.slice(-4),
             phone_full: digits,
             status: "active",
-            class_id: null,
+            classIds: [],
             custom_fields: {},
           },
         ].sort((a, b) => a.name.localeCompare(b.name))
@@ -515,7 +515,7 @@ export default function AdminClient({
                 phone_last4: digits.slice(-4),
                 phone_full: digits,
                 status: "active",
-                class_id: null,
+                classIds: [],
                 custom_fields: {},
               };
             }),
@@ -599,9 +599,9 @@ export default function AdminClient({
   const activeHistory = activeStudent ? history[activeStudent.id] : null;
   const activeNotes = activeStudent ? notesByStudentId[activeStudent.id] ?? [] : [];
   const activeAbsences = activeStudent ? absencesByStudentId[activeStudent.id] ?? [] : [];
-  const activeClass = activeStudent
-    ? classes.find((c) => c.id === activeStudent.class_id) ?? null
-    : null;
+  const activeClasses = activeStudent
+    ? classes.filter((c) => activeStudent.classIds.includes(c.id))
+    : [];
 
   async function changeStatus(status: "active" | "paused" | "withdrawn") {
     if (!activeStudent) return;
@@ -631,8 +631,11 @@ export default function AdminClient({
     }
   }
 
-  async function saveClassAssignment(classId: string | null) {
+  async function toggleStudentClass(classId: string) {
     if (!activeStudent) return;
+    const newClassIds = activeStudent.classIds.includes(classId)
+      ? activeStudent.classIds.filter((id) => id !== classId)
+      : [...activeStudent.classIds, classId];
     setClassSaving(true);
     try {
       const res = await fetch(`/api/admin/students/${activeStudent.id}`, {
@@ -641,12 +644,12 @@ export default function AdminClient({
         body: JSON.stringify({
           name: activeStudent.name,
           phone: activeStudent.phone_full ?? "",
-          classId,
+          classIds: newClassIds,
         }),
       });
       const data = await res.json();
       if (data.status !== "ok") return;
-      const updated = { ...activeStudent, class_id: classId };
+      const updated = { ...activeStudent, classIds: newClassIds };
       setList((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
       setActiveStudent(updated);
     } finally {
@@ -1870,7 +1873,7 @@ export default function AdminClient({
                 </TableHeader>
                 <TableBody>
                   {filteredList.map((s, i) => {
-                    const cls = classes.find((c) => c.id === s.class_id);
+                    const studentClasses = classes.filter((c) => s.classIds.includes(c.id));
                     return (
                       <TableRow
                         key={s.id}
@@ -1921,8 +1924,13 @@ export default function AdminClient({
                             </TableCell>
                           );
                         })}
-                        <TableCell className="truncate px-2 py-1.5 text-xs text-muted-foreground">
-                          {cls?.name ?? "-"}
+                        <TableCell
+                          className="truncate px-2 py-1.5 text-xs text-muted-foreground"
+                          title={studentClasses.map((c) => c.name).join(", ")}
+                        >
+                          {studentClasses.length > 0
+                            ? studentClasses.map((c) => c.name).join(", ")
+                            : "-"}
                         </TableCell>
                         <TableCell className="px-2 py-1.5">
                           {checkedToday.has(s.id) ? (
@@ -1977,7 +1985,11 @@ export default function AdminClient({
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                    <span>{activeClass?.name ?? "반 미배정"}</span>
+                    <span>
+                      {activeClasses.length > 0
+                        ? activeClasses.map((c) => c.name).join(", ")
+                        : "반 미배정"}
+                    </span>
                     <span className="text-border">·</span>
                     <span className="tabular-nums">
                       {historyLoading === activeStudent.id
@@ -2210,30 +2222,39 @@ export default function AdminClient({
                       <Settings2 className="size-3.5 text-muted-foreground" />
                     </Button>
                   </div>
-                  <Select
-                    value={activeStudent.class_id ?? "none"}
-                    onValueChange={(v) => saveClassAssignment(v === "none" ? null : v)}
-                    disabled={classSaving}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="반 선택" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">미배정</SelectItem>
-                      {classes.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
-                        </SelectItem>
+                  {classes.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">등록된 반이 없어요</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {classes.map((c) => {
+                        const selected = activeStudent.classIds.includes(c.id);
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            disabled={classSaving}
+                            onClick={() => toggleStudentClass(c.id)}
+                            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                              selected
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-muted text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {c.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {activeClasses.length > 0 && (
+                    <div className="flex flex-col gap-0.5 pt-1">
+                      {activeClasses.map((c) => (
+                        <p key={c.id} className="text-xs text-muted-foreground">
+                          {c.name} 담당 강사:{" "}
+                          {c.teacherNames.length > 0 ? c.teacherNames.join(", ") : "미배정"}
+                        </p>
                       ))}
-                    </SelectContent>
-                  </Select>
-                  {activeClass && (
-                    <p className="text-xs text-muted-foreground">
-                      담당 강사:{" "}
-                      {activeClass.teacherNames.length > 0
-                        ? activeClass.teacherNames.join(", ")
-                        : "미배정"}
-                    </p>
+                    </div>
                   )}
                 </div>
               </TabsContent>

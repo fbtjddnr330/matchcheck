@@ -95,7 +95,7 @@ export default async function AdminPage() {
     supabase
       .from("students")
       .select(
-        "id, name, phone_last4, phone_full, status, class_id, custom_fields, draft_template, draft_keyword, draft_message"
+        "id, name, phone_last4, phone_full, status, custom_fields, draft_template, draft_keyword, draft_message, student_classes(class_id)"
       )
       .eq("academy_id", academy.id)
       .neq("status", "withdrawn")
@@ -185,11 +185,18 @@ export default async function AdminPage() {
         ).data ?? []
       : [];
 
+  const studentsWithClasses = (students ?? []).map((s) => {
+    const { student_classes, ...rest } = s as typeof s & {
+      student_classes: { class_id: string }[] | null;
+    };
+    return { ...rest, classIds: (student_classes ?? []).map((sc) => sc.class_id) };
+  });
+
   return (
     <AdminClient
       academy={{ ...academy, role }}
       teamMembers={teamMembers}
-      students={students ?? []}
+      students={studentsWithClasses}
       checkedInTodayIds={[...new Set((todayCheckins ?? []).map((c) => c.student_id))]}
       todayCheckins={
         (todayCheckins ?? []).map((c) => ({
