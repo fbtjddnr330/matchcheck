@@ -1512,7 +1512,7 @@ export default function AdminClient({
             <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400">
               <GraduationCap className="size-3.5" />
             </span>
-            반·강사 관리
+            시간표 관리
           </button>
           <button
             onClick={() => setFieldManageOpen(true)}
