@@ -1412,9 +1412,6 @@ export default function AdminClient({
       </header>
 
       <aside className="fixed inset-y-0 left-0 top-16 z-30 hidden w-60 flex-col border-r border-border bg-card py-4 lg:flex">
-        <p className="px-6 pb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-          학원 행정 포털
-        </p>
         <nav className="flex flex-1 flex-col gap-1 px-3">
           <span className="flex items-center gap-2.5 rounded-lg bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground">
             <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-white/20">
@@ -1423,18 +1420,6 @@ export default function AdminClient({
             출결 · 원생 관리
           </span>
 
-          <p className="px-3 pt-4 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
-            학원 관리
-          </p>
-          <button
-            onClick={() => setKioskManageOpen(true)}
-            className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400">
-              <Tablet className="size-3.5" />
-            </span>
-            키오스크 제어
-          </button>
           <button
             onClick={() => setClassManageOpen(true)}
             className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -1452,6 +1437,19 @@ export default function AdminClient({
               <Settings2 className="size-3.5" />
             </span>
             원생 커스텀 필드 설정
+          </button>
+
+          <p className="px-3 pt-4 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
+            설정
+          </p>
+          <button
+            onClick={() => setKioskManageOpen(true)}
+            className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400">
+              <Tablet className="size-3.5" />
+            </span>
+            키오스크 제어
           </button>
           {academy.role === "owner" && (
             <button
