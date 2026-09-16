@@ -246,6 +246,9 @@ export default function AdminClient({
   const [newFieldLabel, setNewFieldLabel] = useState("");
   const [newFieldType, setNewFieldType] = useState<"text" | "select" | "checkbox">("text");
   const [newFieldOptions, setNewFieldOptions] = useState("");
+  const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
+  const [editingFieldOptions, setEditingFieldOptions] = useState("");
+  const [fieldOptionsSaving, setFieldOptionsSaving] = useState(false);
   const [fieldSaving, setFieldSaving] = useState(false);
 
   const [classManageOpen, setClassManageOpen] = useState(false);
@@ -651,6 +654,34 @@ export default function AdminClient({
   async function deleteFieldDef(id: string) {
     setFieldDefs((prev) => prev.filter((f) => f.id !== id));
     await fetch(`/api/admin/field-defs/${id}`, { method: "DELETE" });
+  }
+
+  function startEditFieldOptions(f: FieldDef) {
+    setEditingFieldId(f.id);
+    setEditingFieldOptions((f.options ?? []).join(", "));
+  }
+
+  async function saveFieldOptions(id: string) {
+    const options = editingFieldOptions
+      .split(",")
+      .map((o) => o.trim())
+      .filter(Boolean);
+    if (options.length === 0) return;
+    setFieldOptionsSaving(true);
+    try {
+      const res = await fetch(`/api/admin/field-defs/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ options }),
+      });
+      const data = await res.json();
+      if (data.status === "ok") {
+        setFieldDefs((prev) => prev.map((f) => (f.id === id ? data.field : f)));
+        setEditingFieldId(null);
+      }
+    } finally {
+      setFieldOptionsSaving(false);
+    }
   }
 
   function toggleNewClassTeacher(id: string) {
@@ -1213,7 +1244,7 @@ export default function AdminClient({
             <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-white/20">
               <Clock className="size-3.5" />
             </span>
-            실시간 출결 대시보드
+            출결 · 원생 관리
           </span>
 
           <p className="px-3 pt-4 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
@@ -2266,20 +2297,58 @@ export default function AdminClient({
                 </p>
               )}
               {fieldDefs.map((f) => (
-                <div key={f.id} className="flex items-center justify-between px-3 py-2.5">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{f.label}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {f.field_type === "text"
-                        ? "텍스트"
-                        : f.field_type === "select"
-                          ? `선택목록 (${(f.options ?? []).join(", ")})`
-                          : "체크박스"}
-                    </p>
+                <div key={f.id} className="flex flex-col gap-2 px-3 py-2.5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">{f.label}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {f.field_type === "text"
+                          ? "텍스트"
+                          : f.field_type === "select"
+                            ? `선택목록 (${(f.options ?? []).join(", ")})`
+                            : "체크박스"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {f.field_type === "select" && editingFieldId !== f.id && (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => startEditFieldOptions(f)}
+                        >
+                          <Pencil className="size-3.5 text-muted-foreground" />
+                        </Button>
+                      )}
+                      <Button variant="ghost" size="icon-sm" onClick={() => deleteFieldDef(f.id)}>
+                        <Trash2 className="size-3.5 text-muted-foreground" />
+                      </Button>
+                    </div>
                   </div>
-                  <Button variant="ghost" size="icon-sm" onClick={() => deleteFieldDef(f.id)}>
-                    <Trash2 className="size-3.5 text-muted-foreground" />
-                  </Button>
+                  {editingFieldId === f.id && (
+                    <div className="flex flex-col gap-1.5">
+                      <Input
+                        value={editingFieldOptions}
+                        onChange={(e) => setEditingFieldOptions(e.target.value)}
+                        placeholder="선택지를 쉼표로 구분 (예: 초급,중급,고급)"
+                      />
+                      <div className="flex justify-end gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setEditingFieldId(null)}
+                        >
+                          취소
+                        </Button>
+                        <Button
+                          size="sm"
+                          disabled={fieldOptionsSaving || !editingFieldOptions.trim()}
+                          onClick={() => saveFieldOptions(f.id)}
+                        >
+                          저장
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
