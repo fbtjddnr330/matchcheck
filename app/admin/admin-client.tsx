@@ -170,6 +170,8 @@ export default function AdminClient({
   insights,
   teamMembers,
   feedbackSentIds,
+  weekdayStats,
+  todayWeekday,
 }: {
   academy: {
     id: string;
@@ -186,6 +188,8 @@ export default function AdminClient({
   insights: Insight[];
   teamMembers: TeamMember[];
   feedbackSentIds: string[];
+  weekdayStats: { label: string; avg: number }[];
+  todayWeekday: number;
 }) {
   const router = useRouter();
   const [list, setList] = useState(students);
@@ -246,6 +250,7 @@ export default function AdminClient({
 
   const [classManageOpen, setClassManageOpen] = useState(false);
   const [teamManageOpen, setTeamManageOpen] = useState(false);
+  const [kioskManageOpen, setKioskManageOpen] = useState(false);
   const [newClassName, setNewClassName] = useState("");
   const [newClassTeacherId, setNewClassTeacherId] = useState<string>("");
   const [newTeacherName, setNewTeacherName] = useState("");
@@ -1115,6 +1120,9 @@ export default function AdminClient({
     day: "numeric",
     weekday: "long",
   });
+  const WEEKDAY_LABEL = ["일", "월", "화", "수", "목", "금", "토"];
+  const todayWeekdayAvg = weekdayStats[todayWeekday]?.avg ?? 0;
+  const maxWeekdayAvg = Math.max(1, ...weekdayStats.map((w) => w.avg));
 
   return (
     <div className="min-h-screen bg-background">
@@ -1178,6 +1186,13 @@ export default function AdminClient({
             실시간 출결 대시보드
           </span>
           <button
+            onClick={() => setKioskManageOpen(true)}
+            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <Tablet className="size-4" />
+            키오스크 제어
+          </button>
+          <button
             onClick={() => setClassManageOpen(true)}
             className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
@@ -1215,7 +1230,7 @@ export default function AdminClient({
       </aside>
 
       <div className="pt-16 lg:pl-60">
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-6 sm:px-6 lg:max-w-6xl">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-6 sm:px-6 lg:max-w-[1800px] lg:px-8 lg:py-8">
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="flex flex-col justify-between gap-4 rounded-2xl bg-card p-6 shadow-sm ring-1 ring-border/50 lg:col-span-7">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1239,10 +1254,20 @@ export default function AdminClient({
             <div className="flex shrink-0 items-baseline gap-1.5 self-start rounded-xl bg-muted px-4 py-2 sm:self-auto">
               <span className="text-sm font-medium text-muted-foreground">오늘 출석:</span>
               <span className="text-2xl leading-none font-bold text-primary">{checkedToday.size}</span>
-              <span className="text-sm font-medium text-muted-foreground">/ {list.length}명</span>
-              <span className="ml-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-                {attendancePct}%
-              </span>
+              <span className="text-sm font-medium text-muted-foreground">명</span>
+              {todayWeekdayAvg > 0 && (
+                <span
+                  className={`ml-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                    checkedToday.size >= todayWeekdayAvg
+                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
+                      : "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400"
+                  }`}
+                >
+                  {WEEKDAY_LABEL[todayWeekday]}요일 평균 {todayWeekdayAvg}명 대비{" "}
+                  {checkedToday.size - todayWeekdayAvg >= 0 ? "+" : ""}
+                  {Math.round((checkedToday.size - todayWeekdayAvg) * 10) / 10}
+                </span>
+              )}
             </div>
           </div>
 
@@ -1250,7 +1275,9 @@ export default function AdminClient({
             <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-muted shadow-inner">
               <div
                 className="h-full bg-emerald-500 transition-all"
-                style={{ width: `${attendancePct}%` }}
+                style={{
+                  width: `${todayWeekdayAvg > 0 ? Math.min(100, Math.round((checkedToday.size / todayWeekdayAvg) * 100)) : attendancePct}%`,
+                }}
                 title={`출석 ${checkedToday.size}명`}
               />
             </div>
@@ -1296,57 +1323,37 @@ export default function AdminClient({
         </div>
 
         <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50 lg:col-span-5">
-          <div className="flex items-center gap-2">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground">
-              <Tablet className="size-4" />
-            </span>
-            <div>
-              <h3 className="text-sm font-bold text-foreground">키오스크 제어</h3>
-              <p className="text-xs text-muted-foreground">태블릿 브라우저에 이 주소를 띄워두세요</p>
-            </div>
+          <div>
+            <h3 className="text-sm font-bold text-foreground">요일별 평균 등원</h3>
+            <p className="text-xs text-muted-foreground">
+              누적된 체크인 기록 기준 · 쌓일수록 정확해져요
+            </p>
           </div>
-          <div className="flex items-center gap-2 rounded-xl bg-muted p-2 pl-3">
-            <a
-              href={kioskUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex-1 truncate font-mono text-xs text-foreground hover:underline"
-            >
-              {kioskUrl}
-            </a>
-            <Button onClick={copyLink} size="icon-sm" variant="secondary" className="shrink-0">
-              {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-            </Button>
-          </div>
-          <div className="flex flex-col gap-2 rounded-xl bg-muted p-2">
-            <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-              <Hash className="size-3.5 text-primary" />
-              체크인 인증 방식
-            </div>
-            <div className="flex gap-1.5">
-              {(
-                [
-                  { mode: "phone_last4" as const, title: "전화번호 뒷 4자리" },
-                  { mode: "chosung" as const, title: "이름 초성" },
-                ]
-              ).map((opt) => {
-                const selected = checkinMode === opt.mode;
-                return (
-                  <button
-                    key={opt.mode}
-                    onClick={() => changeCheckinMode(opt.mode)}
-                    disabled={modeSaving}
-                    className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
-                      selected
-                        ? "bg-card text-primary shadow-sm ring-1 ring-border/50"
-                        : "text-muted-foreground hover:text-foreground"
+          <div className="flex flex-1 items-end justify-between gap-2 px-1 pt-2">
+            {weekdayStats.map((w, i) => (
+              <div key={w.label} className="flex flex-1 flex-col items-center gap-1.5">
+                <span className="text-xs font-bold tabular-nums text-foreground">
+                  {w.avg > 0 ? w.avg : "-"}
+                </span>
+                <div className="flex h-24 w-full items-end rounded-md bg-muted">
+                  <div
+                    className={`w-full rounded-md transition-all ${
+                      i === todayWeekday ? "bg-primary" : "bg-primary/30"
                     }`}
-                  >
-                    {opt.title}
-                  </button>
-                );
-              })}
-            </div>
+                    style={{
+                      height: `${w.avg > 0 ? Math.max(6, (w.avg / maxWeekdayAvg) * 100) : 0}%`,
+                    }}
+                  />
+                </div>
+                <span
+                  className={`text-xs font-semibold ${
+                    i === todayWeekday ? "text-primary" : "text-muted-foreground"
+                  }`}
+                >
+                  {w.label}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -1492,7 +1499,7 @@ export default function AdminClient({
             </div>
           </div>
 
-          <div className="max-h-[560px] overflow-y-auto">
+          <div className="max-h-[720px] overflow-y-auto">
             {filteredList.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
                 {query.trim()
@@ -1506,11 +1513,11 @@ export default function AdminClient({
             ) : (
               <Table>
                 <TableHeader>
-                  <TableRow className="h-8 hover:bg-transparent">
-                    <TableHead className="w-8 px-2 text-[11px]">#</TableHead>
-                    <TableHead className="px-2 text-[11px]">이름</TableHead>
-                    <TableHead className="px-2 text-[11px]">반</TableHead>
-                    <TableHead className="px-2 text-[11px]">상태</TableHead>
+                  <TableRow className="h-9 hover:bg-transparent">
+                    <TableHead className="w-9 px-2 text-xs">#</TableHead>
+                    <TableHead className="px-2 text-xs">이름</TableHead>
+                    <TableHead className="px-2 text-xs">반</TableHead>
+                    <TableHead className="px-2 text-xs">상태</TableHead>
                     <TableHead className="w-5 px-1" />
                   </TableRow>
                 </TableHeader>
@@ -1522,45 +1529,45 @@ export default function AdminClient({
                         key={s.id}
                         onClick={() => openHistory(s)}
                         data-state={activeStudent?.id === s.id ? "selected" : undefined}
-                        className="h-9 cursor-pointer"
+                        className="h-11 cursor-pointer"
                       >
-                        <TableCell className="px-2 py-1 text-[11px] text-muted-foreground">
+                        <TableCell className="px-2 py-1.5 text-xs text-muted-foreground">
                           {i + 1}
                         </TableCell>
-                        <TableCell className="px-2 py-1">
+                        <TableCell className="px-2 py-1.5">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-medium whitespace-nowrap text-foreground">
+                            <span className="text-sm font-medium whitespace-nowrap text-foreground">
                               {s.name}
                             </span>
                             {feedbackSent.has(s.id) && (
-                              <Sparkles className="size-3 shrink-0 text-amber-500" />
+                              <Sparkles className="size-3.5 shrink-0 text-amber-500" />
                             )}
                             {s.status === "paused" && (
-                              <Badge variant="secondary" className="h-4 px-1 text-[9px]">
+                              <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px]">
                                 휴원
                               </Badge>
                             )}
-                            <span className="text-[11px] whitespace-nowrap text-muted-foreground">
+                            <span className="text-xs whitespace-nowrap text-muted-foreground">
                               ···{s.phone_last4}
                             </span>
                           </div>
                         </TableCell>
-                        <TableCell className="px-2 py-1 text-[11px] text-muted-foreground">
+                        <TableCell className="px-2 py-1.5 text-xs text-muted-foreground">
                           {cls?.name ?? "-"}
                         </TableCell>
-                        <TableCell className="px-2 py-1">
+                        <TableCell className="px-2 py-1.5">
                           {checkedToday.has(s.id) ? (
-                            <Badge className="h-5 bg-emerald-100 px-1.5 text-[10px] text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                            <Badge className="h-5.5 bg-emerald-100 px-2 text-xs text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
                               출석
                             </Badge>
                           ) : (
-                            <span className="text-[11px] font-medium text-muted-foreground">
+                            <span className="text-xs font-medium text-muted-foreground">
                               미출석
                             </span>
                           )}
                         </TableCell>
-                        <TableCell className="px-1 py-1">
-                          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" />
+                        <TableCell className="px-1 py-1.5">
+                          <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
                         </TableCell>
                       </TableRow>
                     );
@@ -2083,6 +2090,60 @@ export default function AdminClient({
                   )}
                 </div>
               ))}
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={kioskManageOpen} onOpenChange={setKioskManageOpen}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>키오스크 제어</SheetTitle>
+            <SheetDescription>태블릿 브라우저에 이 주소를 띄워두세요</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-3 px-4 pb-4">
+            <div className="flex items-center gap-2 rounded-xl bg-muted p-2 pl-3">
+              <a
+                href={kioskUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 truncate font-mono text-xs text-foreground hover:underline"
+              >
+                {kioskUrl}
+              </a>
+              <Button onClick={copyLink} size="icon-sm" variant="secondary" className="shrink-0">
+                {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+              </Button>
+            </div>
+            <div className="flex flex-col gap-2 rounded-xl bg-muted p-2">
+              <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+                <Hash className="size-3.5 text-primary" />
+                체크인 인증 방식
+              </div>
+              <div className="flex gap-1.5">
+                {(
+                  [
+                    { mode: "phone_last4" as const, title: "전화번호 뒷 4자리" },
+                    { mode: "chosung" as const, title: "이름 초성" },
+                  ]
+                ).map((opt) => {
+                  const selected = checkinMode === opt.mode;
+                  return (
+                    <button
+                      key={opt.mode}
+                      onClick={() => changeCheckinMode(opt.mode)}
+                      disabled={modeSaving}
+                      className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                        selected
+                          ? "bg-card text-primary shadow-sm ring-1 ring-border/50"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {opt.title}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </SheetContent>
