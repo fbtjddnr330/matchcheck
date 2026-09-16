@@ -1123,6 +1123,13 @@ export default function AdminClient({
   const attendancePct = list.length
     ? Math.round((checkedToday.size / list.length) * 100)
     : 0;
+  const pausedCount = list.filter((s) => s.status === "paused").length;
+  const todayLabel = new Date().toLocaleDateString("ko-KR", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+  });
 
   return (
     <div className="min-h-screen bg-background">
@@ -1210,38 +1217,78 @@ export default function AdminClient({
       <div className="pt-16 lg:pl-60">
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-6 sm:px-6 lg:max-w-6xl">
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="flex flex-col gap-4 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50 lg:col-span-7">
-          <div className="flex flex-col gap-2">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-bold tracking-tight text-foreground">
-                {checkedToday.size}
-              </span>
-              <span className="text-sm text-muted-foreground">/ {list.length}명 출석</span>
-              <span className="ml-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-bold text-secondary-foreground">
+        <div className="flex flex-col justify-between gap-4 rounded-2xl bg-card p-6 shadow-sm ring-1 ring-border/50 lg:col-span-7">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <CalendarCheck className="size-6" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-bold text-foreground">{todayLabel}</h2>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                    <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
+                    실시간 자동 갱신
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {academy.name} · 재적 {list.length}명 기준
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-baseline gap-1.5 self-start rounded-xl bg-muted px-4 py-2 sm:self-auto">
+              <span className="text-sm font-medium text-muted-foreground">오늘 출석:</span>
+              <span className="text-2xl leading-none font-bold text-primary">{checkedToday.size}</span>
+              <span className="text-sm font-medium text-muted-foreground">/ {list.length}명</span>
+              <span className="ml-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
                 {attendancePct}%
               </span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-muted shadow-inner">
               <div
-                className="h-full rounded-full bg-emerald-500 transition-all"
+                className="h-full bg-emerald-500 transition-all"
                 style={{ width: `${attendancePct}%` }}
+                title={`출석 ${checkedToday.size}명`}
               />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="flex items-center gap-1.5 whitespace-nowrap text-foreground">
+                  <span className="size-2.5 rounded-full bg-emerald-500" />
+                  출석 완료 <strong className="font-bold text-emerald-600">{checkedToday.size}명</strong>
+                </span>
+                <span className="flex items-center gap-1.5 whitespace-nowrap text-foreground">
+                  <span className="size-2.5 rounded-full bg-muted-foreground/30" />
+                  미출석 <strong className="font-bold text-muted-foreground">{list.length - checkedToday.size}명</strong>
+                </span>
+              </div>
+              {pausedCount > 0 && (
+                <span className="hidden font-medium tabular-nums md:inline">휴원 {pausedCount}명 별도</span>
+              )}
             </div>
           </div>
 
           {todayCheckins.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 border-t border-border/60 py-8 text-center">
-              <CalendarCheck className="size-7 text-muted-foreground/40" />
-              <p className="text-sm text-muted-foreground">
-                아직 오늘 체크인한 원생이 없어요
-              </p>
+            <div className="flex flex-col items-center gap-2 border-t border-border/60 py-6 text-center">
+              <p className="text-sm text-muted-foreground">아직 오늘 체크인한 원생이 없어요</p>
             </div>
           ) : (
-            <div className="flex max-h-[420px] flex-col divide-y divide-border/60 overflow-y-auto border-t border-border/60 pt-1">
-              {todayCheckins.map((c, i) => (
-                <div key={i} className="flex items-center justify-between px-1 py-2.5">
-                  <span className="text-sm font-medium text-foreground">{c.studentName}</span>
-                  <span className="text-xs text-muted-foreground">{formatTime(c.checkedInAt)}</span>
+            <div className="flex items-center gap-2 overflow-x-auto border-t border-border/60 pt-2.5">
+              <span className="shrink-0 pr-1 text-xs font-bold whitespace-nowrap text-foreground">
+                실시간 체크인:
+              </span>
+              {todayCheckins.slice(0, 12).map((c, i) => (
+                <div
+                  key={i}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1"
+                >
+                  <span className="text-xs font-bold tabular-nums text-emerald-600">
+                    {formatTime(c.checkedInAt)}
+                  </span>
+                  <span className="text-xs font-bold text-foreground">{c.studentName}</span>
                 </div>
               ))}
             </div>

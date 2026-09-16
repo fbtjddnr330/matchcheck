@@ -136,7 +136,7 @@ function Keypad({
             <button
               onClick={() => onDigit(d)}
               disabled={disabled}
-              className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+              className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-primary/10 active:text-primary disabled:opacity-40"
             >
               <span
                 className="leading-none tabular-nums"
@@ -172,7 +172,7 @@ function Keypad({
           <button
             onClick={() => onDigit("0")}
             disabled={disabled}
-            className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+            className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-primary/10 active:text-primary disabled:opacity-40"
           >
             <span
               className="leading-none tabular-nums"
@@ -209,11 +209,11 @@ function ChosungPicker({
   if (pending) {
     return (
       <div className="flex w-full flex-col items-center gap-6 text-center">
-        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-violet-100 text-4xl">
+        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 text-4xl">
           🙋
         </div>
         <p className="flex flex-wrap items-baseline justify-center gap-x-1.5">
-          <span className="text-4xl font-extrabold text-violet-600">
+          <span className="text-4xl font-extrabold text-primary">
             {pending.name}
           </span>
           <span className="text-lg font-bold text-slate-400">
@@ -224,7 +224,7 @@ function ChosungPicker({
           <button
             onClick={() => onSelectStudent(pending.id)}
             disabled={disabled}
-            className="w-full rounded-full bg-violet-500 px-6 py-5 text-xl font-bold text-white shadow-[0_8px_24px_-6px_rgba(139,92,246,0.5)] transition-all active:scale-95 active:bg-violet-600 disabled:opacity-40"
+            className="w-full rounded-full bg-primary px-6 py-5 text-xl font-bold text-white shadow-[0_8px_24px_-6px_rgba(139,92,246,0.5)] transition-all active:scale-95 active:bg-primary/90 disabled:opacity-40"
           >
             네, 맞아요
           </button>
@@ -256,7 +256,7 @@ function ChosungPicker({
                 <button
                   onClick={() => setSelected(c)}
                   disabled={disabled}
-                  className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-violet-50 active:text-violet-600 disabled:opacity-40"
+                  className="absolute top-0 right-0 bottom-0 left-0 flex items-center justify-center rounded-full border border-slate-100 bg-white font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-primary/10 active:text-primary disabled:opacity-40"
                 >
                   <span
                     className="leading-none"
@@ -289,7 +289,7 @@ function ChosungPicker({
             <button
               onClick={() => setPending(s)}
               disabled={disabled}
-              className="w-full rounded-2xl border border-slate-100 bg-white px-4 py-6 text-xl font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-violet-50 disabled:opacity-40"
+              className="w-full rounded-2xl border border-slate-100 bg-white px-4 py-6 text-xl font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-primary/10 disabled:opacity-40"
             >
               {s.name}
             </button>
@@ -310,6 +310,21 @@ export default function KioskPage() {
   const [result, setResult] = useState<Result | null>(null);
   const [showLog, setShowLog] = useState(false);
   const [resetKey, setResetKey] = useState(0);
+  const [clock, setClock] = useState<string | null>(null);
+
+  useEffect(() => {
+    function tick() {
+      setClock(
+        new Date().toLocaleTimeString("ko-KR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      );
+    }
+    tick();
+    const t = setInterval(tick, 30_000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     fetch(`/api/academy/${slug}`)
@@ -435,17 +450,27 @@ export default function KioskPage() {
         오늘 출석
       </button>
 
-      <button
-        onClick={() => window.location.reload()}
-        aria-label="새로고침"
-        className="absolute left-5 top-5 flex h-7 w-7 items-center justify-center rounded-full border border-slate-100 bg-white/80 text-sm text-slate-300 shadow-sm backdrop-blur-sm active:bg-white active:text-slate-400"
+      <div
+        className="absolute left-5 top-5 flex items-center gap-2"
         style={{
           top: "max(1.25rem, env(safe-area-inset-top))",
           left: "max(1.25rem, env(safe-area-inset-left))",
         }}
       >
-        ↻
-      </button>
+        <button
+          onClick={() => window.location.reload()}
+          aria-label="새로고침"
+          className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-100 bg-white/80 text-sm text-slate-300 shadow-sm backdrop-blur-sm active:bg-white active:text-slate-400"
+        >
+          ↻
+        </button>
+        {clock && (
+          <span className="flex items-center gap-1.5 rounded-full border border-slate-100 bg-white/80 px-3 py-1.5 text-xs font-bold tabular-nums text-slate-500 shadow-sm backdrop-blur-sm">
+            <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
+            {clock}
+          </span>
+        )}
+      </div>
 
       {showLog && (
         <TodayLog slug={slug} onClose={() => setShowLog(false)} />
@@ -459,7 +484,7 @@ export default function KioskPage() {
         {!result && checkinMode === "phone_last4" && (
           <div className="animate-fade-in-up flex w-full flex-col items-center">
             {academyName && (
-              <p className="mb-2 text-sm font-bold tracking-wide text-violet-500">
+              <p className="mb-2 text-sm font-bold tracking-wide text-primary">
                 {academyName}
               </p>
             )}
@@ -477,7 +502,7 @@ export default function KioskPage() {
                   className="flex h-4 w-4 items-center justify-center border-b-2 border-slate-200 pb-3"
                 >
                   {digits[i] && (
-                    <span className="animate-dot-fill block h-3 w-3 rounded-full bg-violet-500" />
+                    <span className="animate-dot-fill block h-3 w-3 rounded-full bg-primary" />
                   )}
                 </div>
               ))}
@@ -490,7 +515,7 @@ export default function KioskPage() {
         {!result && checkinMode === "chosung" && (
           <div className="animate-fade-in-up flex w-full flex-col items-center">
             {academyName && (
-              <p className="mb-2 text-sm font-bold tracking-wide text-violet-500">
+              <p className="mb-2 text-sm font-bold tracking-wide text-primary">
                 {academyName}
               </p>
             )}
@@ -522,9 +547,9 @@ export default function KioskPage() {
                   key={s.id}
                   onClick={() => confirmStudent(s.id, false)}
                   disabled={loading}
-                  className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-6 py-4 text-lg font-semibold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-violet-50"
+                  className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-6 py-4 text-lg font-semibold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-primary/10"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-100 text-sm font-bold text-violet-600">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
                     {s.name[0]}
                   </span>
                   {s.name}
