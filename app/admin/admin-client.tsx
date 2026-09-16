@@ -530,6 +530,14 @@ export default function AdminClient({
     }
   }
 
+  useEffect(() => {
+    if (!activeStudent && list.length > 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      openHistory(list[0]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list]);
+
   const activeHistory = activeStudent ? history[activeStudent.id] : null;
   const activeNotes = activeStudent ? notesByStudentId[activeStudent.id] ?? [] : [];
   const activeAbsences = activeStudent ? absencesByStudentId[activeStudent.id] ?? [] : [];
@@ -1395,7 +1403,14 @@ export default function AdminClient({
             <Settings2 className="size-3.5" />
           </Button>
         </div>
-        {insightList.length > 0 && (
+        {insightList.length === 0 ? (
+          <div className="flex items-center gap-3 rounded-xl border border-dashed border-border/60 bg-muted/40 px-4 py-5">
+            <Sparkles className="size-4 shrink-0 text-muted-foreground" />
+            <p className="text-xs text-muted-foreground">
+              지금은 챙길 학생이 없어요. 신규 등원이나 결석이 감지되면 여기에 카드로 떠요.
+            </p>
+          </div>
+        ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {insightList.map((insight) => {
               const student = list.find((s) => s.id === insight.studentId);
@@ -1620,16 +1635,44 @@ export default function AdminClient({
       </section>
 
       <section className="flex flex-col gap-3 lg:sticky lg:top-20 lg:self-start">
-        <h2 className="text-sm font-semibold text-foreground">
-          {activeStudent ? activeStudent.name : "학생 상세"}
-        </h2>
+        <h2 className="text-sm font-semibold text-foreground">학생 상세</h2>
         <div className="flex flex-col gap-4 rounded-3xl bg-card p-4 shadow-sm ring-1 ring-border/50">
           {!activeStudent ? (
             <p className="py-16 text-center text-sm text-muted-foreground">
               왼쪽에서 학생을 선택하세요
             </p>
           ) : (
-            <Tabs value={detailTab} onValueChange={(v) => setDetailTab(v as string)}>
+            <>
+              <div className="flex items-center gap-3 rounded-2xl bg-muted/40 p-3">
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground">
+                  {activeStudent.name.slice(0, 1)}
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-base font-bold text-foreground">
+                      {activeStudent.name}
+                    </span>
+                    {checkedToday.has(activeStudent.id) && (
+                      <Badge className="h-5 shrink-0 bg-emerald-100 px-1.5 text-[10px] text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                        오늘 출석
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    <span>{activeClass?.name ?? "반 미배정"}</span>
+                    <span className="text-border">·</span>
+                    <span className="tabular-nums">
+                      {historyLoading === activeStudent.id
+                        ? "출결 불러오는 중..."
+                        : activeHistory
+                          ? `누적 출석 ${activeHistory.total}회`
+                          : "출결 기록 없음"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <Tabs value={detailTab} onValueChange={(v) => setDetailTab(v as string)}>
               <TabsList>
                 <TabsIndicator />
                 <TabsTrigger value="info">학생정보</TabsTrigger>
@@ -2057,6 +2100,7 @@ export default function AdminClient({
                 </div>
               </TabsContent>
             </Tabs>
+            </>
           )}
         </div>
       </section>
