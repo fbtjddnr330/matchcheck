@@ -24,6 +24,7 @@ import {
   Tablet,
   Trash2,
   UploadCloud,
+  Users,
   X,
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase-browser";
@@ -152,24 +153,6 @@ function formatMonth(month: string) {
   return `${Number(m)}월`;
 }
 
-const AVATAR_PALETTE = [
-  "bg-blue-500 text-white",
-  "bg-violet-500 text-white",
-  "bg-rose-500 text-white",
-  "bg-amber-500 text-white",
-  "bg-emerald-500 text-white",
-  "bg-sky-500 text-white",
-  "bg-orange-500 text-white",
-  "bg-teal-500 text-white",
-];
-
-function avatarColor(name: string) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = (hash * 31 + name.charCodeAt(i)) % AVATAR_PALETTE.length;
-  }
-  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
-}
 
 type TeamMember = {
   id: string;
@@ -262,6 +245,7 @@ export default function AdminClient({
   const [fieldSaving, setFieldSaving] = useState(false);
 
   const [classManageOpen, setClassManageOpen] = useState(false);
+  const [teamManageOpen, setTeamManageOpen] = useState(false);
   const [newClassName, setNewClassName] = useState("");
   const [newClassTeacherId, setNewClassTeacherId] = useState<string>("");
   const [newTeacherName, setNewTeacherName] = useState("");
@@ -1207,6 +1191,15 @@ export default function AdminClient({
             <Settings2 className="size-4" />
             원생 커스텀 필드 설정
           </button>
+          {academy.role === "owner" && (
+            <button
+              onClick={() => setTeamManageOpen(true)}
+              className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Users className="size-4" />
+              팀원 관리
+            </button>
+          )}
         </nav>
         <div className="px-3 pt-3">
           <div className="flex items-center justify-between rounded-lg bg-muted p-3">
@@ -1513,12 +1506,12 @@ export default function AdminClient({
             ) : (
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-10 text-xs">#</TableHead>
-                    <TableHead className="text-xs">이름</TableHead>
-                    <TableHead className="text-xs">반</TableHead>
-                    <TableHead className="text-xs">상태</TableHead>
-                    <TableHead className="w-8" />
+                  <TableRow className="h-8 hover:bg-transparent">
+                    <TableHead className="w-8 px-2 text-[11px]">#</TableHead>
+                    <TableHead className="px-2 text-[11px]">이름</TableHead>
+                    <TableHead className="px-2 text-[11px]">반</TableHead>
+                    <TableHead className="px-2 text-[11px]">상태</TableHead>
+                    <TableHead className="w-5 px-1" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1529,52 +1522,45 @@ export default function AdminClient({
                         key={s.id}
                         onClick={() => openHistory(s)}
                         data-state={activeStudent?.id === s.id ? "selected" : undefined}
-                        className="cursor-pointer"
+                        className="h-9 cursor-pointer"
                       >
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell className="px-2 py-1 text-[11px] text-muted-foreground">
                           {i + 1}
                         </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${avatarColor(s.name)}`}
-                            >
-                              {s.name.slice(-2)}
+                        <TableCell className="px-2 py-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-medium whitespace-nowrap text-foreground">
+                              {s.name}
                             </span>
-                            <div className="flex flex-col">
-                              <span className="flex items-center gap-1 text-sm font-medium text-foreground">
-                                {s.name}
-                                {feedbackSent.has(s.id) && (
-                                  <Sparkles className="size-3 shrink-0 text-amber-500" />
-                                )}
-                                {s.status === "paused" && (
-                                  <Badge variant="secondary" className="text-[10px]">
-                                    휴원
-                                  </Badge>
-                                )}
-                              </span>
-                              <span className="text-xs text-muted-foreground">
-                                ···{s.phone_last4}
-                              </span>
-                            </div>
+                            {feedbackSent.has(s.id) && (
+                              <Sparkles className="size-3 shrink-0 text-amber-500" />
+                            )}
+                            {s.status === "paused" && (
+                              <Badge variant="secondary" className="h-4 px-1 text-[9px]">
+                                휴원
+                              </Badge>
+                            )}
+                            <span className="text-[11px] whitespace-nowrap text-muted-foreground">
+                              ···{s.phone_last4}
+                            </span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell className="px-2 py-1 text-[11px] text-muted-foreground">
                           {cls?.name ?? "-"}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="px-2 py-1">
                           {checkedToday.has(s.id) ? (
-                            <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                            <Badge className="h-5 bg-emerald-100 px-1.5 text-[10px] text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
                               출석
                             </Badge>
                           ) : (
-                            <span className="text-xs font-medium text-muted-foreground">
+                            <span className="text-[11px] font-medium text-muted-foreground">
                               미출석
                             </span>
                           )}
                         </TableCell>
-                        <TableCell>
-                          <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
+                        <TableCell className="px-1 py-1">
+                          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" />
                         </TableCell>
                       </TableRow>
                     );
@@ -2026,17 +2012,15 @@ export default function AdminClient({
       </section>
       </div>
 
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
-
-      {academy.role === "owner" && (
-        <section className="flex flex-col gap-2.5">
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">팀원 관리</h2>
-            <p className="text-xs text-muted-foreground">
+      <Sheet open={teamManageOpen} onOpenChange={setTeamManageOpen}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>팀원 관리</SheetTitle>
+            <SheetDescription>
               구글 계정을 등록해두면 그 계정으로 로그인했을 때 자동으로 연결돼요
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-3 px-4 pb-4">
             <div className="flex gap-2">
               <Input
                 value={inviteEmail}
@@ -2047,7 +2031,7 @@ export default function AdminClient({
               <Button
                 onClick={inviteMember}
                 disabled={inviting}
-                className="shrink-0 bg-blue-600 text-white hover:bg-blue-600/90"
+                className="shrink-0 bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 초대하기
               </Button>
@@ -2057,9 +2041,9 @@ export default function AdminClient({
                 올바른 이메일을 입력해주세요 (이미 등록된 이메일일 수도 있어요)
               </p>
             )}
-            <div className="flex flex-col divide-y divide-border/60">
+            <div className="flex flex-col divide-y divide-border/60 rounded-2xl bg-muted/30">
               {members.map((m) => (
-                <div key={m.id} className="flex items-center gap-3 px-1 py-2.5">
+                <div key={m.id} className="flex items-center gap-3 px-3 py-2.5">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-foreground">
                       {m.email}
@@ -2101,9 +2085,8 @@ export default function AdminClient({
               ))}
             </div>
           </div>
-        </section>
-      )}
-      </div>
+        </SheetContent>
+      </Sheet>
 
       <Sheet open={fieldManageOpen} onOpenChange={setFieldManageOpen}>
         <SheetContent>
