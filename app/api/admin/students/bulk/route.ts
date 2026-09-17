@@ -3,7 +3,13 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getAcademyForUser } from "@/lib/academy-auth";
 
-type IncomingStudent = { name: string; phone: string };
+type IncomingStudent = {
+  name: string;
+  phone: string;
+  status?: "active" | "paused";
+  classIds?: string[];
+  customFields?: Record<string, string | boolean>;
+};
 
 function last4(phone: string) {
   const digits = phone.replace(/\D/g, "");
@@ -33,23 +39,39 @@ export async function POST(req: NextRequest) {
   }
   const { academy } = result;
 
-  const rows = (students as IncomingStudent[])
-    .filter((s) => s.name?.trim() && last4(s.phone ?? "").length === 4)
-    .map((s) => ({
-      academy_id: academy.id,
-      name: s.name.trim(),
-      phone_last4: last4(s.phone),
-      phone_full: s.phone.replace(/\D/g, ""),
-    }));
+  const incoming = (students as IncomingStudent[]).filter(
+    (s) => s.name?.trim() && last4(s.phone ?? "").length === 4
+  );
+  const rows = incoming.map((s) => ({
+    academy_id: academy.id,
+    name: s.name.trim(),
+    phone_last4: last4(s.phone),
+    phone_full: s.phone.replace(/\D/g, ""),
+    status: s.status === "paused" ? "paused" : "active",
+    custom_fields: s.customFields ?? {},
+  }));
 
   if (rows.length === 0) {
     return NextResponse.json({ status: "invalid" }, { status: 400 });
   }
 
-  const { error } = await supabase.from("students").insert(rows);
+  const { data: inserted, error } = await supabase
+    .from("students")
+    .insert(rows)
+    .select("id");
 
-  if (error) {
+  if (error || !inserted) {
     return NextResponse.json({ status: "error" }, { status: 500 });
+  }
+
+  const studentClassRows = inserted.flatMap((row, i) =>
+    (incoming[i].classIds ?? []).map((classId) => ({
+      student_id: row.id,
+      class_id: classId,
+    }))
+  );
+  if (studentClassRows.length > 0) {
+    await supabase.from("student_classes").insert(studentClassRows);
   }
 
   const { count } = await supabase

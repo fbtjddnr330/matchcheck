@@ -188,6 +188,29 @@ function expandClassRangeToken(token: string): string[] {
   return result;
 }
 
+function parseClassToken(token: string): string {
+  const t = token.trim();
+  const m = t.match(/^([월화수목금토일])\s*(\d+)$/);
+  if (m) return `${DAY_LABELS[m[1]]} ${m[2]}시`;
+  return t;
+}
+
+const TRUTHY_VALUES = new Set(["o", "O", "예", "y", "Y", "true", "TRUE", "1", "v", "V", "있음"]);
+
+function toTruthyBoolean(value: string): boolean {
+  return TRUTHY_VALUES.has(value.trim());
+}
+
+function guessFieldType(values: string[]): "text" | "select" | "checkbox" {
+  const nonEmpty = values.map((v) => v.trim()).filter(Boolean);
+  if (nonEmpty.length === 0) return "text";
+  const distinct = [...new Set(nonEmpty)];
+  const boolLike = distinct.every((v) => /^(o|x|예|아니오|y|n|true|false|1|0)$/i.test(v));
+  if (boolLike && distinct.length <= 2) return "checkbox";
+  if (distinct.length <= 15 && distinct.length < nonEmpty.length) return "select";
+  return "text";
+}
+
 function formatTime(iso: string) {
   return new Date(iso).toLocaleString("ko-KR", {
     month: "numeric",
@@ -261,6 +284,8 @@ export default function AdminClient({
   const [uploadRows, setUploadRows] = useState<string[][]>([]);
   const [uploadNameCol, setUploadNameCol] = useState(0);
   const [uploadPhoneCol, setUploadPhoneCol] = useState(1);
+  const [uploadColumnTargets, setUploadColumnTargets] = useState<Record<number, string>>({});
+  const [uploadResult, setUploadResult] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -471,7 +496,18 @@ export default function AdminClient({
     setUploadRows([]);
     setUploadNameCol(0);
     setUploadPhoneCol(1);
+    setUploadColumnTargets({});
+    setUploadResult(null);
     setUploadError(null);
+  }
+
+  function columnTargetLabel(target: string) {
+    if (target === "status") return "재원 상태 (재원/휴원)";
+    if (target === "class") return "반 배정";
+    if (target === "__new__") return "새 커스텀 필드로 추가";
+    const def = fieldDefs.find((f) => f.key === target);
+    if (def) return `${def.label} (기존 필드)`;
+    return "사용 안 함";
   }
 
   async function handleUploadFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -495,15 +531,81 @@ export default function AdminClient({
   async function confirmBulkUpload() {
     setUploading(true);
     setUploadError(null);
+    setUploadResult(null);
     try {
-      const newStudents = uploadRows.map((r) => ({
-        name: r[uploadNameCol]?.toString().trim() ?? "",
-        phone: r[uploadPhoneCol]?.toString().trim() ?? "",
-      }));
+      const otherCols = uploadHeaders
+        .map((_, i) => i)
+        .filter((i) => i !== uploadNameCol && i !== uploadPhoneCol);
+
+      // 1. "새 필드로 추가"로 지정된 컬럼은 먼저 필드 정의를 만든다
+      const newFieldByCol: Record<number, { key: string; fieldType: string }> = {};
+      for (const i of otherCols) {
+        if (uploadColumnTargets[i] !== "__new__") continue;
+        const label = uploadHeaders[i];
+        const values = uploadRows.map((r) => r[i]?.toString() ?? "");
+        const fieldType = guessFieldType(values);
+        const options =
+          fieldType === "select"
+            ? [...new Set(values.map((v) => v.trim()).filter(Boolean))]
+            : undefined;
+        const res = await fetch("/api/admin/field-defs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ label, fieldType, options }),
+        });
+        const data = await res.json();
+        if (data.status === "ok") {
+          setFieldDefs((prev) => [...prev, data.field]);
+          newFieldByCol[i] = { key: data.field.key, fieldType };
+        }
+      }
+
+      const classCol = otherCols.find((i) => uploadColumnTargets[i] === "class");
+      const statusCol = otherCols.find((i) => uploadColumnTargets[i] === "status");
+      const classByName = new Map(classes.map((c) => [c.name.toLowerCase(), c] as const));
+      const unmatchedClassTokens = new Set<string>();
+
+      const fieldCols = otherCols
+        .map((i) => {
+          if (newFieldByCol[i]) return { colIndex: i, ...newFieldByCol[i] };
+          const target = uploadColumnTargets[i];
+          const def = fieldDefs.find((f) => f.key === target);
+          return def ? { colIndex: i, key: def.key, fieldType: def.field_type } : null;
+        })
+        .filter((v): v is { colIndex: number; key: string; fieldType: string } => v !== null);
+
+      const payload = uploadRows
+        .map((r) => {
+          const name = r[uploadNameCol]?.toString().trim() ?? "";
+          const phone = r[uploadPhoneCol]?.toString().trim() ?? "";
+          let status: "active" | "paused" = "active";
+          if (statusCol !== undefined && (r[statusCol]?.toString() ?? "").includes("휴원")) {
+            status = "paused";
+          }
+          const classIds: string[] = [];
+          if (classCol !== undefined) {
+            const raw = (r[classCol]?.toString() ?? "").trim();
+            for (const token of raw.split(/[\s,/·]+/).filter(Boolean)) {
+              const resolved = parseClassToken(token);
+              const found = classByName.get(resolved.toLowerCase());
+              if (found) classIds.push(found.id);
+              else unmatchedClassTokens.add(token);
+            }
+          }
+          const customFields: Record<string, string | boolean> = {};
+          for (const { colIndex, key, fieldType } of fieldCols) {
+            const raw = (r[colIndex]?.toString() ?? "").trim();
+            if (!raw) continue;
+            customFields[key] = fieldType === "checkbox" ? toTruthyBoolean(raw) : raw;
+          }
+          return { name, phone, status, classIds, customFields };
+        })
+        .filter((s) => s.name && s.phone.replace(/\D/g, "").length >= 4);
+
       const res = await fetch("/api/admin/students/bulk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ students: newStudents }),
+        body: JSON.stringify({ students: payload }),
       });
       const data = await res.json();
       if (data.status !== "ok") {
@@ -513,24 +615,26 @@ export default function AdminClient({
       setList((prev) =>
         [
           ...prev,
-          ...newStudents
-            .filter((s) => s.name && s.phone.replace(/\D/g, "").length >= 4)
-            .map((s) => {
-              const digits = s.phone.replace(/\D/g, "");
-              return {
-                id: crypto.randomUUID(),
-                name: s.name,
-                phone_last4: digits.slice(-4),
-                phone_full: digits,
-                status: "active",
-                classIds: [],
-                custom_fields: {},
-              };
-            }),
+          ...payload.map((s) => {
+            const digits = s.phone.replace(/\D/g, "");
+            return {
+              id: crypto.randomUUID(),
+              name: s.name,
+              phone_last4: digits.slice(-4),
+              phone_full: digits,
+              status: s.status,
+              classIds: s.classIds,
+              custom_fields: s.customFields,
+            };
+          }),
         ].sort((a, b) => a.name.localeCompare(b.name))
       );
-      setUploadOpen(false);
-      resetUploadState();
+      setUploadResult(
+        `${payload.length}명을 추가했어요.` +
+          (unmatchedClassTokens.size > 0
+            ? ` 매칭 안 된 반: ${[...unmatchedClassTokens].join(", ")}`
+            : "")
+      );
       router.refresh();
     } finally {
       setUploading(false);
@@ -3125,7 +3229,22 @@ export default function AdminClient({
               </label>
             )}
 
-            {uploadFileName && (
+            {uploadFileName && uploadResult && (
+              <>
+                <p className="text-sm text-foreground">{uploadResult}</p>
+                <Button
+                  onClick={() => {
+                    setUploadOpen(false);
+                    resetUploadState();
+                  }}
+                  className="h-11 rounded-full"
+                >
+                  닫기
+                </Button>
+              </>
+            )}
+
+            {uploadFileName && !uploadResult && (
               <>
                 <p className="text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">
@@ -3142,7 +3261,7 @@ export default function AdminClient({
                       onValueChange={(v) => setUploadNameCol(Number(v))}
                     >
                       <SelectTrigger className="w-full">
-                        <SelectValue />
+                        <SelectValue>{uploadHeaders[uploadNameCol]}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {uploadHeaders.map((h, i) => (
@@ -3160,7 +3279,7 @@ export default function AdminClient({
                       onValueChange={(v) => setUploadPhoneCol(Number(v))}
                     >
                       <SelectTrigger className="w-full">
-                        <SelectValue />
+                        <SelectValue>{uploadHeaders[uploadPhoneCol]}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {uploadHeaders.map((h, i) => (
@@ -3193,6 +3312,58 @@ export default function AdminClient({
                     </TableBody>
                   </Table>
                 </div>
+
+                {uploadHeaders.length > 2 && (
+                  <div className="flex flex-col gap-2">
+                    <Label className="text-xs text-muted-foreground">
+                      나머지 컬럼도 매칭할 수 있어요 (급수·픽업여부·반 배정 등)
+                    </Label>
+                    <div className="flex flex-col gap-1.5">
+                      {uploadHeaders.map((h, i) => {
+                        if (i === uploadNameCol || i === uploadPhoneCol) return null;
+                        return (
+                          <div key={i} className="flex items-center gap-2">
+                            <span className="w-24 shrink-0 truncate text-xs text-muted-foreground">
+                              {h}
+                            </span>
+                            <Select
+                              value={uploadColumnTargets[i] ?? "skip"}
+                              onValueChange={(v) =>
+                                setUploadColumnTargets((prev) => ({ ...prev, [i]: v ?? "skip" }))
+                              }
+                            >
+                              <SelectTrigger className="h-8 flex-1 text-xs">
+                                <SelectValue>
+                                  {columnTargetLabel(uploadColumnTargets[i] ?? "skip")}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="skip" label="사용 안 함">
+                                  사용 안 함
+                                </SelectItem>
+                                <SelectItem value="status" label="재원 상태 (재원/휴원)">
+                                  재원 상태 (재원/휴원)
+                                </SelectItem>
+                                <SelectItem value="class" label="반 배정">
+                                  반 배정
+                                </SelectItem>
+                                {fieldDefs.map((f) => (
+                                  <SelectItem key={f.id} value={f.key} label={`${f.label} (기존 필드)`}>
+                                    {f.label} (기존 필드)
+                                  </SelectItem>
+                                ))}
+                                <SelectItem value="__new__" label={`새 커스텀 필드로 추가 ("${h}")`}>
+                                  새 커스텀 필드로 추가 (&ldquo;{h}&rdquo;)
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <p className="text-xs text-muted-foreground">
                   총 {uploadRows.length}명이 추가됩니다
                 </p>
@@ -3211,7 +3382,7 @@ export default function AdminClient({
                     disabled={uploading}
                     className="h-11 flex-1 rounded-full bg-blue-600 text-white hover:bg-blue-600/90"
                   >
-                    추가하기
+                    {uploading ? "추가하는 중..." : "추가하기"}
                   </Button>
                 </div>
               </>
