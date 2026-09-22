@@ -93,7 +93,7 @@ type Student = {
   draft_keyword?: string | null;
   draft_message?: string | null;
 };
-type Checkin = { checkedInAt: string; studentName: string };
+type Checkin = { id: string; studentId: string; checkedInAt: string; studentName: string };
 type StudentHistory = {
   total: number;
   monthly: { month: string; count: number }[];
@@ -238,7 +238,7 @@ export default function AdminClient({
   academy,
   students,
   checkedInTodayIds,
-  todayCheckins,
+  todayCheckins: initialTodayCheckins,
   insights,
   teamMembers,
   feedbackSentIds,
@@ -265,7 +265,9 @@ export default function AdminClient({
 }) {
   const router = useRouter();
   const [list, setList] = useState(students);
-  const [checkedToday] = useState(() => new Set(checkedInTodayIds));
+  const [checkedToday, setCheckedToday] = useState(() => new Set(checkedInTodayIds));
+  const [todayCheckins, setTodayCheckins] = useState(initialTodayCheckins);
+  const [cancelingCheckinId, setCancelingCheckinId] = useState<string | null>(null);
   const [feedbackSent, setFeedbackSent] = useState(() => new Set(feedbackSentIds));
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -714,6 +716,42 @@ export default function AdminClient({
   const activeClasses = activeStudent
     ? classes.filter((c) => activeStudent.classIds.includes(c.id))
     : [];
+
+  async function cancelCheckin(checkin: Checkin) {
+    setCancelingCheckinId(checkin.id);
+    try {
+      await fetch(`/api/admin/checkins/${checkin.id}`, { method: "DELETE" });
+      setTodayCheckins((prev) => {
+        const remaining = prev.filter((c) => c.id !== checkin.id);
+        const stillPresent = remaining.some((c) => c.studentId === checkin.studentId);
+        if (!stillPresent) {
+          setCheckedToday((prevSet) => {
+            const next = new Set(prevSet);
+            next.delete(checkin.studentId);
+            return next;
+          });
+        }
+        return remaining;
+      });
+      setHistory((prev) => {
+        const h = prev[checkin.studentId];
+        if (!h) return prev;
+        const month = checkin.checkedInAt.slice(0, 7);
+        return {
+          ...prev,
+          [checkin.studentId]: {
+            total: Math.max(0, h.total - 1),
+            checkedInAt: h.checkedInAt.filter((t) => t !== checkin.checkedInAt),
+            monthly: h.monthly
+              .map((m) => (m.month === month ? { ...m, count: m.count - 1 } : m))
+              .filter((m) => m.count > 0),
+          },
+        };
+      });
+    } finally {
+      setCancelingCheckinId(null);
+    }
+  }
 
   async function changeStatus(status: "active" | "paused" | "withdrawn") {
     if (!activeStudent) return;
@@ -1777,16 +1815,43 @@ export default function AdminClient({
               <span className="shrink-0 pr-1 text-xs font-bold whitespace-nowrap text-foreground">
                 실시간 체크인:
               </span>
-              {todayCheckins.slice(0, 12).map((c, i) => (
-                <div
-                  key={i}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1"
-                >
-                  <span className="text-xs font-bold tabular-nums text-emerald-600">
-                    {formatTime(c.checkedInAt)}
-                  </span>
-                  <span className="text-xs font-bold text-foreground">{c.studentName}</span>
-                </div>
+              {todayCheckins.slice(0, 12).map((c) => (
+                <AlertDialog key={c.id}>
+                  <AlertDialogTrigger
+                    render={
+                      <button
+                        type="button"
+                        disabled={cancelingCheckinId === c.id}
+                        className="group inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1 transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                      >
+                        <span className="text-xs font-bold tabular-nums text-emerald-600">
+                          {formatTime(c.checkedInAt)}
+                        </span>
+                        <span className="text-xs font-bold text-foreground">
+                          {c.studentName}
+                        </span>
+                        <X className="size-3 text-muted-foreground/0 transition-colors group-hover:text-destructive" />
+                      </button>
+                    }
+                  />
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>
+                        {c.studentName} 학생의 체크인을 취소할까요?
+                      </AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {formatTime(c.checkedInAt)}에 기록된 오늘 출석이 삭제돼요.
+                        잘못 눌렸거나 실수로 체크인된 경우에만 취소해주세요.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>닫기</AlertDialogCancel>
+                      <AlertDialogAction onClick={() => cancelCheckin(c)}>
+                        체크인 취소
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               ))}
             </div>
           )}

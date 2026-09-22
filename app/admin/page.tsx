@@ -102,7 +102,7 @@ export default async function AdminPage() {
       .order("name"),
     supabase
       .from("checkins")
-      .select("student_id, checked_in_at, students(name)")
+      .select("id, student_id, checked_in_at, students(name)")
       .eq("academy_id", academy.id)
       .gte("checked_in_at", startOfTodayKstIso())
       .order("checked_in_at", { ascending: false }),
@@ -200,6 +200,8 @@ export default async function AdminPage() {
       checkedInTodayIds={[...new Set((todayCheckins ?? []).map((c) => c.student_id))]}
       todayCheckins={
         (todayCheckins ?? []).map((c) => ({
+          id: c.id,
+          studentId: c.student_id,
           checkedInAt: c.checked_in_at,
           studentName: (c.students as unknown as { name: string } | null)?.name ?? "알 수 없음",
         }))
