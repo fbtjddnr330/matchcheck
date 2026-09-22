@@ -8,7 +8,6 @@ import {
   Building2,
   CalendarCheck,
   Check,
-  CheckCircle2,
   ChevronRight,
   Clock,
   Copy,
@@ -1707,65 +1706,61 @@ export default function AdminClient({
 
       <aside className="fixed inset-y-0 left-0 top-16 z-30 hidden w-60 flex-col border-r border-border bg-card py-4 lg:flex">
         <nav className="flex flex-1 flex-col gap-1 px-3">
-          <span className="flex items-center gap-2.5 rounded-lg bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-white/20">
-              <Clock className="size-3.5" />
-            </span>
+          <span className="flex items-center gap-3 rounded-xl bg-secondary px-3.5 py-2.5 text-sm font-semibold text-secondary-foreground">
+            <Clock className="size-5" />
             홈
           </span>
 
           <button
             onClick={() => setClassManageOpen(true)}
-            className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400">
-              <GraduationCap className="size-3.5" />
-            </span>
+            <GraduationCap className="size-5" />
             시간표 관리
           </button>
           <button
             onClick={() => setFieldManageOpen(true)}
-            className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
-              <Settings2 className="size-3.5" />
-            </span>
+            <Settings2 className="size-5" />
             원생 커스텀 필드
           </button>
 
-          <p className="px-3 pt-4 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
+          <p className="px-3.5 pt-4 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
             설정
           </p>
           <button
             onClick={() => setKioskManageOpen(true)}
-            className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400">
-              <Tablet className="size-3.5" />
-            </span>
+            <Tablet className="size-5" />
             키오스크 제어
           </button>
           {academy.role === "owner" && canManageTeam(academy) && (
             <button
               onClick={() => setTeamManageOpen(true)}
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
-                <Users className="size-3.5" />
-              </span>
+              <Users className="size-5" />
               팀원 관리
             </button>
           )}
         </nav>
         <div className="px-3 pt-3">
-          <div className="flex items-center justify-between rounded-lg bg-muted p-3">
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground">오늘 전체 출석률</p>
-              <p className="text-sm font-bold text-primary">
-                {attendancePct}% ({checkedToday.size}/{list.length}명)
-              </p>
+          <div className="flex flex-col gap-2 rounded-2xl bg-muted/60 p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-muted-foreground">오늘 전체 출석률</span>
+              <span className="text-sm font-bold text-primary">{attendancePct}%</span>
             </div>
-            <CheckCircle2 className="size-6 text-primary" />
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
+              <div
+                className="h-full rounded-full bg-primary transition-all"
+                style={{ width: `${attendancePct}%` }}
+              />
+            </div>
+            <span className="text-[11px] text-muted-foreground">
+              {checkedToday.size}/{list.length}명 등원
+            </span>
           </div>
         </div>
       </aside>
@@ -2617,15 +2612,15 @@ export default function AdminClient({
               </TabsContent>
 
               <TabsContent value="notes" className="gap-3">
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center gap-0.5 self-start rounded-full bg-muted/60 p-1">
+                <div className="flex flex-col gap-2 rounded-2xl bg-muted/40 p-3">
+                  <div className="flex items-center gap-0.5 self-start rounded-full bg-background p-1">
                     {(["internal", "parent"] as const).map((c) => (
                       <button
                         key={c}
                         onClick={() => setNewNoteCategory(c)}
                         className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                           newNoteCategory === c
-                            ? "bg-background text-foreground shadow-sm"
+                            ? "bg-secondary text-secondary-foreground"
                             : "text-muted-foreground hover:text-foreground"
                         }`}
                       >
@@ -2636,52 +2631,76 @@ export default function AdminClient({
                   <textarea
                     value={newNoteContent}
                     onChange={(e) => setNewNoteContent(e.target.value)}
-                    placeholder="상담·인수인계 내용을 남겨보세요"
+                    placeholder="상담·인수인계 내용을 남겨보세요 (같이 관리하는 선생님도 볼 수 있어요)"
                     rows={3}
-                    className="w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                   />
                   <Button
                     size="sm"
-                    variant="secondary"
                     onClick={addNote}
                     disabled={noteSaving || !newNoteContent.trim()}
                     className="self-end"
                   >
-                    남기기
+                    코멘트 남기기
                   </Button>
                 </div>
 
-                <div className="flex flex-col divide-y divide-border/60">
+                <div className="flex flex-col gap-2">
                   {activeNotes.length === 0 && (
                     <p className="py-6 text-center text-sm text-muted-foreground">
                       아직 남긴 이력이 없어요
                     </p>
                   )}
-                  {activeNotes.map((n) => (
-                    <div key={n.id} className="flex flex-col gap-1 py-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <Badge variant="secondary" className="text-[10px]">
-                            {n.category === "internal" ? "대내용" : "학부모"}
-                          </Badge>
-                          <span className="text-xs text-muted-foreground">
-                            {formatTime(n.created_at)}
-                            {n.author_email ? ` · ${n.author_email}` : ""}
-                          </span>
+                  {activeNotes.map((n) => {
+                    const authorLabel = n.author_email
+                      ? n.author_email.split("@")[0]
+                      : "관리자";
+                    return (
+                      <div
+                        key={n.id}
+                        className="group flex flex-col gap-2 rounded-2xl border border-border/60 bg-background p-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${
+                                AVATAR_COLORS[hashToIndex(n.author_email ?? "관리자", AVATAR_COLORS.length)]
+                              }`}
+                            >
+                              {authorLabel.slice(0, 1).toUpperCase()}
+                            </span>
+                            <div className="flex flex-col">
+                              <span className="text-xs font-semibold text-foreground">
+                                {authorLabel}
+                              </span>
+                              <span className="text-[11px] text-muted-foreground">
+                                {formatTime(n.created_at)}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <Badge
+                              variant="secondary"
+                              className="h-5 shrink-0 text-[10px]"
+                            >
+                              {n.category === "internal" ? "대내용" : "학부모"}
+                            </Badge>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              className="opacity-0 transition-opacity group-hover:opacity-100"
+                              onClick={() => deleteNote(n.id)}
+                            >
+                              <X className="size-3 text-muted-foreground" />
+                            </Button>
+                          </div>
                         </div>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => deleteNote(n.id)}
-                        >
-                          <X className="size-3 text-muted-foreground" />
-                        </Button>
+                        <p className="whitespace-pre-wrap text-sm text-foreground">
+                          {n.content}
+                        </p>
                       </div>
-                      <p className="whitespace-pre-wrap text-sm text-foreground">
-                        {n.content}
-                      </p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </TabsContent>
             </Tabs>
