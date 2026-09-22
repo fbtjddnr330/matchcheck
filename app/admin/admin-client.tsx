@@ -158,6 +158,15 @@ const AVATAR_COLORS = [
   "bg-violet-500",
 ];
 
+const CLASS_BADGE_COLORS = [
+  "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-400",
+  "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-400",
+  "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-400",
+  "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
+  "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
+  "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400",
+];
+
 function hashToIndex(id: string, mod: number) {
   let hash = 0;
   for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
@@ -1651,6 +1660,27 @@ export default function AdminClient({
   const WEEKDAY_LABEL = ["일", "월", "화", "수", "목", "금", "토"];
   const todayWeekdayAvg = weekdayStats[todayWeekday]?.avg ?? 0;
   const maxWeekdayAvg = Math.max(1, ...weekdayStats.map((w) => w.avg));
+  const checkinTimeByStudent = new Map(
+    todayCheckins.map((c) => [c.studentId, c.checkedInAt])
+  );
+  const todayClasses = classes
+    .map((c) => {
+      const m = c.name.match(/^(월|화|수|목|금|토|일)요일\s*(\d+)시/);
+      return { ...c, dayLabel: m ? m[1] : null, hour: m ? parseInt(m[2], 10) : null };
+    })
+    .filter((c) => c.dayLabel === WEEKDAY_LABEL[todayWeekday])
+    .sort((a, b) => (a.hour ?? 0) - (b.hour ?? 0))
+    .map((c) => {
+      const enrolled = list.filter((s) => s.classIds.includes(c.id));
+      const checkedIn = enrolled.filter((s) => checkedToday.has(s.id));
+      return {
+        id: c.id,
+        name: c.name,
+        hour: c.hour,
+        enrolledCount: enrolled.length,
+        checkedInCount: checkedIn.length,
+      };
+    });
 
   return (
     <div className="min-h-screen bg-background">
@@ -1924,23 +1954,63 @@ export default function AdminClient({
         </div>
       </section>
 
-      {canUseAiFeedback(academy) && (
+      {todayClasses.length > 0 && (
+        <section className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50">
+          <div>
+            <h2 className="text-sm font-bold text-foreground">오늘 수업 일정</h2>
+            <p className="text-xs text-muted-foreground">
+              {WEEKDAY_LABEL[todayWeekday]}요일 진행되는 반의 출석 진행 상황이에요
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {todayClasses.map((c) => {
+              const done = c.enrolledCount > 0 && c.checkedInCount === c.enrolledCount;
+              return (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/30 px-3.5 py-2.5"
+                >
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="truncate text-sm font-semibold text-foreground">{c.name}</span>
+                    <span className="text-xs text-muted-foreground">{c.enrolledCount}명 등록</span>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap ${
+                      done
+                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
+                        : c.checkedInCount > 0
+                          ? "bg-primary/10 text-primary"
+                          : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {c.checkedInCount}/{c.enrolledCount}명{" "}
+                    {done ? "완료" : c.checkedInCount > 0 ? "진행중" : "대기"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       <section className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-foreground">AI 피드백</h2>
+            <h2 className="text-sm font-bold text-foreground">관심 필요 알림</h2>
             <p className="text-xs text-muted-foreground">
-              키워드 한 줄이면 학부모께 보낼 메시지를 AI가 완성해드려요
+              결석이 잦거나 새로 등원한 원생을 자동으로 모아드려요
             </p>
           </div>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="shrink-0 text-muted-foreground"
-            onClick={openStyleSheet}
-          >
-            <Settings2 className="size-3.5" />
-          </Button>
+          {canUseAiFeedback(academy) && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="shrink-0 text-muted-foreground"
+              onClick={openStyleSheet}
+            >
+              <Settings2 className="size-3.5" />
+            </Button>
+          )}
         </div>
         {insightList.length === 0 ? (
           <div className="flex items-center gap-3 rounded-xl border border-dashed border-border/60 bg-muted/40 px-4 py-5">
@@ -1992,16 +2062,18 @@ export default function AdminClient({
                     <span className="text-xs text-muted-foreground">
                       추천: {isFirstCheckin ? "첫인사 문자" : "결석 안부 문자"}
                     </span>
-                    <Button
-                      size="sm"
-                      className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90"
-                      onClick={() =>
-                        student && openComposer(student, insight.insightType, insight)
-                      }
-                    >
-                      <Sparkles className="size-3.5" />
-                      메시지 작성
-                    </Button>
+                    {canUseAiFeedback(academy) && (
+                      <Button
+                        size="sm"
+                        className="gap-1 bg-primary text-primary-foreground hover:bg-primary/90"
+                        onClick={() =>
+                          student && openComposer(student, insight.insightType, insight)
+                        }
+                      >
+                        <Sparkles className="size-3.5" />
+                        메시지 작성
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
@@ -2009,7 +2081,6 @@ export default function AdminClient({
           </div>
         )}
       </section>
-      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
       <section className="flex flex-col gap-3">
@@ -2164,17 +2235,39 @@ export default function AdminClient({
                           );
                         })}
                         <TableCell
-                          className="truncate px-2 py-1.5 text-xs text-muted-foreground"
+                          className="px-2 py-1.5"
                           title={studentClasses.map((c) => c.name).join(", ")}
                         >
-                          {studentClasses.length > 0
-                            ? studentClasses.map((c) => c.name).join(", ")
-                            : "-"}
+                          {studentClasses.length > 0 ? (
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span
+                                className={`truncate rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${
+                                  CLASS_BADGE_COLORS[
+                                    hashToIndex(studentClasses[0].id, CLASS_BADGE_COLORS.length)
+                                  ]
+                                }`}
+                              >
+                                {studentClasses[0].name}
+                              </span>
+                              {studentClasses.length > 1 && (
+                                <span className="text-[11px] font-medium text-muted-foreground">
+                                  +{studentClasses.length - 1}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">-</span>
+                          )}
                         </TableCell>
                         <TableCell className="px-2 py-1.5">
                           {checkedToday.has(s.id) ? (
-                            <Badge className="h-5.5 bg-emerald-100 px-2 text-xs text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-                              출석
+                            <Badge className="h-5.5 bg-emerald-100 px-2 text-xs whitespace-nowrap text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                              {(() => {
+                                const t = checkinTimeByStudent.get(s.id);
+                                return t
+                                  ? `${new Date(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} 출석`
+                                  : "출석";
+                              })()}
                             </Badge>
                           ) : (
                             <span className="text-xs font-medium text-muted-foreground">
