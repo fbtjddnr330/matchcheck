@@ -34,6 +34,7 @@ import {
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { parseRosterFile } from "@/lib/parse-roster";
 import { formatPhone } from "@/lib/phone";
+import { canManageTeam, canUseAiFeedback } from "@/lib/entitlements";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -254,6 +255,7 @@ export default function AdminClient({
     prompt_template: string | null;
     example_messages: string | null;
     role: "owner" | "staff";
+    plan: string;
   };
   students: Student[];
   checkedInTodayIds: string[];
@@ -1743,7 +1745,7 @@ export default function AdminClient({
             </span>
             키오스크 제어
           </button>
-          {academy.role === "owner" && (
+          {academy.role === "owner" && canManageTeam(academy) && (
             <button
               onClick={() => setTeamManageOpen(true)}
               className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -1927,6 +1929,7 @@ export default function AdminClient({
         </div>
       </section>
 
+      {canUseAiFeedback(academy) && (
       <section className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -2011,6 +2014,7 @@ export default function AdminClient({
           </div>
         )}
       </section>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
       <section className="flex flex-col gap-3">
@@ -2258,15 +2262,17 @@ export default function AdminClient({
                       전화번호 ···{activeStudent.phone_last4}
                     </span>
                     <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openComposer(activeStudent, "regular_feedback")}
-                        className="gap-1.5"
-                      >
-                        <Sparkles className="size-3.5" />
-                        메시지
-                      </Button>
+                      {canUseAiFeedback(academy) && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openComposer(activeStudent, "regular_feedback")}
+                          className="gap-1.5"
+                        >
+                          <Sparkles className="size-3.5" />
+                          메시지
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="sm"

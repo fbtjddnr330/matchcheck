@@ -14,6 +14,7 @@ export type Academy = {
   prompt_template: string | null;
   example_messages: string | null;
   created_at: string;
+  plan: string;
 };
 
 export async function getAcademyForUser(

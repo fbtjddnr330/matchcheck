@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getAcademyForUser } from "@/lib/academy-auth";
+import { canManageTeam } from "@/lib/entitlements";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
   if (!result) {
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
-  if (result.role !== "owner") {
+  if (result.role !== "owner" || !canManageTeam(result.academy)) {
     return NextResponse.json({ status: "forbidden" }, { status: 403 });
   }
 
@@ -87,7 +88,7 @@ export async function DELETE(req: NextRequest) {
   if (!result) {
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
-  if (result.role !== "owner") {
+  if (result.role !== "owner" || !canManageTeam(result.academy)) {
     return NextResponse.json({ status: "forbidden" }, { status: 403 });
   }
 

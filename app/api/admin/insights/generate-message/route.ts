@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getAcademyForUser } from "@/lib/academy-auth";
 import { generateFeedbackMessage } from "@/lib/gemini";
+import { canUseAiFeedback } from "@/lib/entitlements";
 
 const TEMPLATE_TYPES = [
   "first_checkin",
@@ -39,6 +40,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
   const { academy } = result;
+  if (!canUseAiFeedback(academy)) {
+    return NextResponse.json({ status: "forbidden" }, { status: 403 });
+  }
 
   const { data: student } = await supabase
     .from("students")

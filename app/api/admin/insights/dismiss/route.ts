@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getAcademyForUser } from "@/lib/academy-auth";
+import { canUseAiFeedback } from "@/lib/entitlements";
 
 export async function POST(req: NextRequest) {
   const { studentId, insightType, insightKey } = await req.json();
@@ -28,6 +29,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
   const { academy } = result;
+  if (!canUseAiFeedback(academy)) {
+    return NextResponse.json({ status: "forbidden" }, { status: 403 });
+  }
 
   const { data: student } = await supabase
     .from("students")

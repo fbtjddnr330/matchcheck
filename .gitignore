@@ -36,6 +36,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# backups (개인정보 포함, 커밋 금지)
+/backups
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
