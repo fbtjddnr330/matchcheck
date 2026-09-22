@@ -10,9 +10,10 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
-  GripVertical,
   Clock,
   Copy,
+  Download,
+  GripVertical,
   ExternalLink,
   GraduationCap,
   Hash,
@@ -641,6 +642,39 @@ export default function AdminClient({
     } finally {
       setUploading(false);
     }
+  }
+
+  async function exportRoster() {
+    const XLSX = await import("xlsx");
+    const headers = [
+      "이름",
+      "전화번호",
+      "반",
+      "재원 상태",
+      ...fieldDefs.map((f) => f.label),
+      "오늘 출석",
+    ];
+    const rows = list.map((s) => {
+      const studentClasses = classes.filter((c) => s.classIds.includes(c.id));
+      const fieldValues = fieldDefs.map((f) => {
+        const v = s.custom_fields?.[f.key];
+        if (f.field_type === "checkbox") return v ? "O" : "";
+        return (v as string) ?? "";
+      });
+      return [
+        s.name,
+        s.phone_full ? formatPhone(s.phone_full) : `···${s.phone_last4}`,
+        studentClasses.map((c) => c.name).join(", "),
+        s.status === "paused" ? "휴원" : "재원",
+        ...fieldValues,
+        checkedToday.has(s.id) ? "출석" : "미출석",
+      ];
+    });
+    const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, sheet, "원생명단");
+    const today = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(workbook, `${academy.name}_원생명단_${today}.xlsx`);
   }
 
   useEffect(() => {
@@ -2003,6 +2037,15 @@ export default function AdminClient({
             >
               <UploadCloud className="size-3.5" />
               명단 업로드
+            </Button>
+            <Button
+              onClick={exportRoster}
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+            >
+              <Download className="size-3.5" />
+              명단 내보내기
             </Button>
           </div>
         </div>
