@@ -60,6 +60,7 @@ export async function performCheckin(
   return {
     status: "single" as const,
     student: publicStudent,
+    checkinId: checkin?.id,
     checkedInAt: checkin?.checked_in_at,
   };
 }

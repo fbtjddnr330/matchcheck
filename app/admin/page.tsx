@@ -185,6 +185,10 @@ export default async function AdminPage() {
         ).data ?? []
       : [];
 
+  const attendanceCounts = Object.fromEntries(
+    [...perStudent].map(([studentId, stats]) => [studentId, stats.count])
+  );
+
   const studentsWithClasses = (students ?? []).map((s) => {
     const { student_classes, ...rest } = s as typeof s & {
       student_classes: { class_id: string }[] | null;
@@ -210,6 +214,7 @@ export default async function AdminPage() {
       feedbackSentIds={feedbackSentIds}
       weekdayStats={weekdayStats}
       todayWeekday={todayWeekday}
+      attendanceCounts={attendanceCounts}
     />
   );
 }

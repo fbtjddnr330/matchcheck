@@ -3,9 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowDown,
-  ArrowUp,
-  Building2,
+  AlertTriangle,
   CalendarCheck,
   Check,
   ChevronRight,
@@ -19,6 +17,7 @@ import {
   LogOut,
   MessageCircle,
   Pencil,
+  Phone,
   Plus,
   RotateCcw,
   Search,
@@ -159,12 +158,12 @@ const AVATAR_COLORS = [
 ];
 
 const CLASS_BADGE_COLORS = [
-  "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-400",
-  "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-400",
-  "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-400",
-  "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
-  "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
-  "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400",
+  "border border-indigo-100 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-400",
+  "border border-purple-100 bg-purple-50 text-purple-700 dark:border-purple-900 dark:bg-purple-950 dark:text-purple-400",
+  "border border-sky-100 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-400",
+  "border border-teal-100 bg-teal-50 text-teal-700 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-400",
+  "border border-amber-100 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400",
+  "border border-rose-100 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-400",
 ];
 
 function hashToIndex(id: string, mod: number) {
@@ -254,6 +253,7 @@ export default function AdminClient({
   feedbackSentIds,
   weekdayStats,
   todayWeekday,
+  attendanceCounts,
 }: {
   academy: {
     id: string;
@@ -273,12 +273,15 @@ export default function AdminClient({
   feedbackSentIds: string[];
   weekdayStats: { label: string; avg: number }[];
   todayWeekday: number;
+  attendanceCounts: Record<string, number>;
 }) {
   const router = useRouter();
   const [list, setList] = useState(students);
   const [checkedToday, setCheckedToday] = useState(() => new Set(checkedInTodayIds));
   const [todayCheckins, setTodayCheckins] = useState(initialTodayCheckins);
   const [cancelingCheckinId, setCancelingCheckinId] = useState<string | null>(null);
+  const [manualCheckinId, setManualCheckinId] = useState<string | null>(null);
+  const [attendanceCountsState, setAttendanceCountsState] = useState(attendanceCounts);
   const [feedbackSent, setFeedbackSent] = useState(() => new Set(feedbackSentIds));
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -402,6 +405,8 @@ export default function AdminClient({
     return initial;
   });
   const draftSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rosterRef = useRef<HTMLDivElement | null>(null);
+  const insightsRef = useRef<HTMLDivElement | null>(null);
 
   const [academyPromptTemplate, setAcademyPromptTemplate] = useState(
     academy.prompt_template
@@ -792,8 +797,59 @@ export default function AdminClient({
           },
         };
       });
+      setAttendanceCountsState((prev) => ({
+        ...prev,
+        [checkin.studentId]: Math.max(0, (prev[checkin.studentId] ?? 0) - 1),
+      }));
     } finally {
       setCancelingCheckinId(null);
+    }
+  }
+
+  async function manualCheckin(student: Student) {
+    if (checkedToday.has(student.id) || manualCheckinId) return;
+    setManualCheckinId(student.id);
+    try {
+      const res = await fetch(`/api/admin/students/${student.id}/checkins`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (data.status === "single" && data.checkinId && data.checkedInAt) {
+        setCheckedToday((prev) => new Set(prev).add(student.id));
+        setTodayCheckins((prev) => [
+          {
+            id: data.checkinId,
+            studentId: student.id,
+            checkedInAt: data.checkedInAt,
+            studentName: student.name,
+          },
+          ...prev,
+        ]);
+        setHistory((prev) => {
+          const h = prev[student.id];
+          if (!h) return prev;
+          const month = data.checkedInAt.slice(0, 7);
+          const hasMonth = h.monthly.some((m) => m.month === month);
+          return {
+            ...prev,
+            [student.id]: {
+              total: h.total + 1,
+              checkedInAt: [data.checkedInAt, ...h.checkedInAt],
+              monthly: hasMonth
+                ? h.monthly.map((m) =>
+                    m.month === month ? { ...m, count: m.count + 1 } : m
+                  )
+                : [{ month, count: 1 }, ...h.monthly],
+            },
+          };
+        });
+        setAttendanceCountsState((prev) => ({
+          ...prev,
+          [student.id]: (prev[student.id] ?? 0) + 1,
+        }));
+      }
+    } finally {
+      setManualCheckinId(null);
     }
   }
 
@@ -1650,7 +1706,6 @@ export default function AdminClient({
   const attendancePct = list.length
     ? Math.round((checkedToday.size / list.length) * 100)
     : 0;
-  const pausedCount = list.filter((s) => s.status === "paused").length;
   const todayLabel = new Date().toLocaleDateString("ko-KR", {
     year: "numeric",
     month: "long",
@@ -1658,124 +1713,136 @@ export default function AdminClient({
     weekday: "long",
   });
   const WEEKDAY_LABEL = ["일", "월", "화", "수", "목", "금", "토"];
-  const todayWeekdayAvg = weekdayStats[todayWeekday]?.avg ?? 0;
   const maxWeekdayAvg = Math.max(1, ...weekdayStats.map((w) => w.avg));
   const checkinTimeByStudent = new Map(
     todayCheckins.map((c) => [c.studentId, c.checkedInAt])
   );
+  const now = new Date();
+  const nowHour = now.getHours();
+  const nowMinute = now.getMinutes();
+  const nowLabel = `${String(nowHour).padStart(2, "0")}:${String(nowMinute).padStart(2, "0")}`;
+  const classHourTo24 = (hour: number) => (hour <= 8 ? hour + 12 : hour);
+
   const todayClasses = classes
     .map((c) => {
       const m = c.name.match(/^(월|화|수|목|금|토|일)요일\s*(\d+)시/);
-      return { ...c, dayLabel: m ? m[1] : null, hour: m ? parseInt(m[2], 10) : null };
+      const hour = m ? parseInt(m[2], 10) : null;
+      return {
+        ...c,
+        dayLabel: m ? m[1] : null,
+        hour,
+        hour24: hour !== null ? classHourTo24(hour) : null,
+      };
     })
     .filter((c) => c.dayLabel === WEEKDAY_LABEL[todayWeekday])
-    .sort((a, b) => (a.hour ?? 0) - (b.hour ?? 0))
+    .sort((a, b) => (a.hour24 ?? 0) - (b.hour24 ?? 0))
     .map((c) => {
       const enrolled = list.filter((s) => s.classIds.includes(c.id));
       const checkedIn = enrolled.filter((s) => checkedToday.has(s.id));
+      const notCheckedIn = enrolled.filter((s) => !checkedToday.has(s.id));
+      let state: "waiting" | "ongoing" | "done" = "waiting";
+      if (c.hour24 !== null) {
+        if (nowHour >= c.hour24 + 1) state = "done";
+        else if (nowHour >= c.hour24) state = "ongoing";
+      }
       return {
         id: c.id,
         name: c.name,
         hour: c.hour,
+        hour24: c.hour24,
         enrolledCount: enrolled.length,
         checkedInCount: checkedIn.length,
+        notCheckedIn,
+        state,
       };
     });
 
+  const todayScheduledIds = new Set(
+    todayClasses.flatMap((c) => list.filter((s) => s.classIds.includes(c.id)).map((s) => s.id))
+  );
+
+  const overdueCandidates = todayClasses
+    .filter((c) => c.state !== "waiting" && c.hour24 !== null)
+    .flatMap((c) =>
+      c.notCheckedIn.map((s) => ({
+        student: s,
+        className: c.name,
+        classHour: c.hour,
+        overdueMinutes: nowHour * 60 + nowMinute - (c.hour24 as number) * 60,
+      }))
+    )
+    .filter((c) => c.overdueMinutes > 0)
+    .sort((a, b) => b.overdueMinutes - a.overdueMinutes);
+  const mostOverdue = overdueCandidates[0] ?? null;
+
+  const todayScheduledCount = todayScheduledIds.size > 0 ? todayScheduledIds.size : list.length;
+  const todayPresentCount =
+    todayScheduledIds.size > 0
+      ? list.filter((s) => todayScheduledIds.has(s.id) && checkedToday.has(s.id)).length
+      : checkedToday.size;
+  const todayPct = todayScheduledCount
+    ? Math.round((todayPresentCount / todayScheduledCount) * 1000) / 10
+    : 0;
+  const absenceInsights = insightList.filter((i) => i.insightType === "absence_streak");
+  const firstCheckinInsights = insightList.filter((i) => i.insightType === "first_checkin");
+
   return (
     <div className="min-h-screen bg-background">
-      <header className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between gap-4 border-b border-border bg-card px-5 sm:px-6">
-        <div className="flex items-center gap-3 overflow-hidden">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-            매
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col justify-between border-r border-border bg-card py-5 lg:flex">
+        <div className="flex flex-col gap-6 px-3">
+          <div className="px-1.5">
+            <div className="flex items-center gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-primary to-primary/70 text-sm font-bold text-primary-foreground shadow-sm">
+                매
+              </div>
+              <div className="flex min-w-0 flex-col leading-tight">
+                <span className="text-[15px] font-bold tracking-tight text-foreground">매치체크</span>
+                <span className="truncate text-[11px] font-medium text-muted-foreground">{academy.name}</span>
+              </div>
+            </div>
           </div>
-          <div className="hidden items-center gap-1.5 sm:flex">
-            <span className="font-heading text-base font-bold tracking-tight text-primary">
-              매치체크
+          <nav className="flex flex-col gap-1">
+            <span className="flex items-center gap-3 rounded-xl bg-secondary px-3.5 py-2.5 text-sm font-semibold text-secondary-foreground">
+              <Clock className="size-5" />
+              홈
             </span>
-            <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-secondary-foreground">
-              원장님의 AI 비서
-            </span>
-          </div>
-          <div className="hidden h-6 w-px bg-border lg:block" />
-          <div className="flex min-w-0 items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5">
-            <Building2 className="hidden size-4 shrink-0 text-primary sm:block" />
-            <span className="truncate text-sm font-semibold text-foreground">{academy.name}</span>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <a
-            href={kioskUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonVariants({
-              variant: "secondary",
-              size: "sm",
-              className: "gap-1.5",
-            })}
-          >
-            <ExternalLink className="size-3.5" />
-            <span className="hidden sm:inline">키오스크 열기</span>
-          </a>
-          <a
-            href="https://open.kakao.com/o/s3nS4ayg"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonVariants({ variant: "ghost", size: "sm", className: "gap-1.5 text-muted-foreground" })}
-          >
-            <MessageCircle className="size-3.5" />
-            <span className="hidden md:inline">문의하기</span>
-          </a>
-          <div className="mx-1 hidden h-6 w-px bg-border sm:block" />
-          <Button variant="ghost" size="sm" onClick={logout} className="gap-1.5 text-muted-foreground">
-            <LogOut className="size-3.5" />
-            <span className="hidden sm:inline">로그아웃</span>
-          </Button>
-        </div>
-      </header>
 
-      <aside className="fixed inset-y-0 left-0 top-16 z-30 hidden w-60 flex-col border-r border-border bg-card py-4 lg:flex">
-        <nav className="flex flex-1 flex-col gap-1 px-3">
-          <span className="flex items-center gap-3 rounded-xl bg-secondary px-3.5 py-2.5 text-sm font-semibold text-secondary-foreground">
-            <Clock className="size-5" />
-            홈
-          </span>
-
-          <button
-            onClick={() => setClassManageOpen(true)}
-            className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <GraduationCap className="size-5" />
-            시간표 관리
-          </button>
-          <button
-            onClick={() => setFieldManageOpen(true)}
-            className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <Settings2 className="size-5" />
-            원생 커스텀 필드
-          </button>
-
-          <p className="px-3.5 pt-4 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
-            설정
-          </p>
-          <button
-            onClick={() => setKioskManageOpen(true)}
-            className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <Tablet className="size-5" />
-            키오스크 제어
-          </button>
-          {academy.role === "owner" && canManageTeam(academy) && (
             <button
-              onClick={() => setTeamManageOpen(true)}
+              onClick={() => setClassManageOpen(true)}
               className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <Users className="size-5" />
-              팀원 관리
+              <GraduationCap className="size-5" />
+              시간표 관리
             </button>
-          )}
-        </nav>
+            <button
+              onClick={() => setFieldManageOpen(true)}
+              className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Settings2 className="size-5" />
+              원생 커스텀 필드
+            </button>
+
+            <p className="px-3.5 pt-4 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
+              설정
+            </p>
+            <button
+              onClick={() => setKioskManageOpen(true)}
+              className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Tablet className="size-5" />
+              키오스크 제어
+            </button>
+            {academy.role === "owner" && canManageTeam(academy) && (
+              <button
+                onClick={() => setTeamManageOpen(true)}
+                className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Users className="size-5" />
+                팀원 관리
+              </button>
+            )}
+          </nav>
+        </div>
         <div className="px-3 pt-3">
           <div className="flex flex-col gap-2 rounded-2xl bg-muted/60 p-3.5">
             <div className="flex items-center justify-between">
@@ -1795,205 +1862,416 @@ export default function AdminClient({
         </div>
       </aside>
 
-      <div className="pt-16 lg:pl-60">
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-6 sm:px-6 lg:max-w-[1800px] lg:px-8 lg:py-8">
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="flex flex-col justify-between gap-4 rounded-2xl bg-card p-6 shadow-sm ring-1 ring-border/50 lg:col-span-7">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <CalendarCheck className="size-6" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold text-foreground">{todayLabel}</h2>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-                    <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
-                    실시간 자동 갱신
-                  </span>
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {academy.name} · 재적 {list.length}명 기준
-                </p>
-              </div>
+      <div className="lg:pl-60">
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-card/80 px-5 backdrop-blur-md sm:px-6">
+        <div className="flex items-center gap-3 overflow-hidden">
+          <div className="flex items-center gap-2 lg:hidden">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
+              매
             </div>
-            <div className="flex shrink-0 items-baseline gap-1.5 self-start rounded-xl bg-muted px-4 py-2 sm:self-auto">
-              <span className="text-sm font-medium text-muted-foreground">오늘 출석:</span>
-              <span className="text-2xl leading-none font-bold text-primary">{checkedToday.size}</span>
-              <span className="text-sm font-medium text-muted-foreground">명</span>
-              {todayWeekdayAvg > 0 && (
-                <span
-                  className={`ml-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-white ${
-                    checkedToday.size >= todayWeekdayAvg ? "bg-emerald-600" : "bg-amber-600"
-                  }`}
-                >
-                  {checkedToday.size >= todayWeekdayAvg ? (
-                    <ArrowUp className="size-3" />
-                  ) : (
-                    <ArrowDown className="size-3" />
-                  )}
-                  {WEEKDAY_LABEL[todayWeekday]}요일 평균 대비{" "}
-                  {checkedToday.size - todayWeekdayAvg >= 0 ? "+" : ""}
-                  {Math.round((checkedToday.size - todayWeekdayAvg) * 10) / 10}
-                </span>
-              )}
-            </div>
+            <span className="text-sm font-bold text-foreground">매치체크</span>
           </div>
-
-          <div className="flex flex-col gap-2">
-            <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-muted shadow-inner">
-              <div
-                className="h-full bg-emerald-500 transition-all"
-                style={{
-                  width: `${todayWeekdayAvg > 0 ? Math.min(100, Math.round((checkedToday.size / todayWeekdayAvg) * 100)) : attendancePct}%`,
-                }}
-                title={`출석 ${checkedToday.size}명`}
-              />
+          <span className="hidden items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700 sm:inline-flex dark:bg-emerald-950 dark:text-emerald-400">
+            <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
+            실시간 출결 현황 갱신 중
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          <a
+            href={kioskUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({
+              size: "sm",
+              className: "gap-1.5 shadow-sm",
+            })}
+          >
+            <ExternalLink className="size-3.5" />
+            <span className="hidden sm:inline">키오스크 모드</span>
+          </a>
+          <div className="hidden h-4 w-px bg-border sm:block" />
+          <a
+            href="https://open.kakao.com/o/s3nS4ayg"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="문의하기"
+            className="flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <MessageCircle className="size-4" />
+          </a>
+          <div className="flex items-center gap-2 pl-1">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-foreground">
+              {academy.name.slice(0, 1)}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-muted-foreground">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="flex items-center gap-1.5 whitespace-nowrap text-foreground">
-                  <span className="size-2.5 rounded-full bg-emerald-500" />
-                  출석 완료 <strong className="font-bold text-emerald-600">{checkedToday.size}명</strong>
-                </span>
-                <span className="flex items-center gap-1.5 whitespace-nowrap text-foreground">
-                  <span className="size-2.5 rounded-full bg-muted-foreground/30" />
-                  미출석 <strong className="font-bold text-muted-foreground">{list.length - checkedToday.size}명</strong>
-                </span>
-              </div>
-              {pausedCount > 0 && (
-                <span className="hidden font-medium tabular-nums md:inline">휴원 {pausedCount}명 별도</span>
-              )}
-            </div>
-          </div>
-
-          {todayCheckins.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 border-t border-border/60 py-6 text-center">
-              <p className="text-sm text-muted-foreground">아직 오늘 체크인한 원생이 없어요</p>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 overflow-x-auto border-t border-border/60 pt-2.5">
-              <span className="shrink-0 pr-1 text-xs font-bold whitespace-nowrap text-foreground">
-                실시간 체크인:
+            <div className="hidden flex-col leading-tight sm:flex">
+              <span className="max-w-28 truncate text-[13px] font-semibold text-foreground">
+                {academy.name}
               </span>
-              {todayCheckins.slice(0, 12).map((c) => (
-                <AlertDialog key={c.id}>
-                  <AlertDialogTrigger
-                    render={
-                      <button
-                        type="button"
-                        disabled={cancelingCheckinId === c.id}
-                        className="group inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1 transition-colors hover:bg-destructive/10 disabled:opacity-50"
-                      >
-                        <span className="text-xs font-bold tabular-nums text-emerald-600">
-                          {formatTime(c.checkedInAt)}
+              <span className="text-[11px] text-muted-foreground">
+                {academy.role === "owner" ? "원장" : "스태프"}
+              </span>
+            </div>
+            <button
+              onClick={logout}
+              title="로그아웃"
+              className="ml-1 shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:text-destructive"
+            >
+              <LogOut className="size-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-6 sm:px-6 lg:max-w-[1800px] lg:px-8 lg:py-8">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 p-7 text-white shadow-xl shadow-blue-500/10">
+        <div className="pointer-events-none absolute -right-12 -bottom-12 size-64 rounded-full bg-white/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-1.5">
+            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-md">
+              <span className="size-2 animate-pulse rounded-full bg-emerald-400" />
+              {academy.name} 실시간 출결 현황
+            </div>
+            <h1 className="mt-1 text-[22px] font-bold tracking-tight text-white sm:text-[25px]">
+              {academy.name} {academy.role === "owner" ? "원장님" : "선생님"}, 오늘도 힘찬 하루되세요! ⚡
+            </h1>
+            <p className="text-[14px] font-medium text-blue-100">
+              오늘 총{" "}
+              <span className="font-bold text-amber-300 underline decoration-amber-300/60 underline-offset-4">
+                {todayScheduledCount}명
+              </span>
+              의 수업이 예정되어 있습니다.
+            </p>
+          </div>
+          <div className="relative z-10 flex shrink-0 items-center gap-2.5 rounded-2xl border border-white/25 bg-white/15 px-4 py-2.5 shadow-sm backdrop-blur-md">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-white/20 shadow-inner">
+              <CalendarCheck className="size-5" />
+            </div>
+            <div className="flex flex-col">
+              <span className="text-[14px] leading-snug font-bold tracking-tight">{todayLabel}</span>
+              <span className="text-[11px] font-medium text-blue-100">
+                오늘 수업 {todayClasses.length}개 타임 운영
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="flex flex-col justify-between rounded-3xl border border-border/60 bg-card p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg">
+          <div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                  <CalendarCheck className="size-5" />
+                </div>
+                <span className="text-sm font-bold text-foreground">오늘 출석 현황</span>
+              </div>
+              <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-extrabold text-primary">
+                {todayPct}% 달성
+              </span>
+            </div>
+            <div className="mt-4 flex items-baseline gap-2">
+              <span className="text-[38px] font-extrabold tracking-tight text-foreground">
+                {todayPresentCount}
+              </span>
+              <span className="text-lg font-semibold text-muted-foreground">/ {todayScheduledCount}명</span>
+            </div>
+            <div className="mt-4 flex flex-col gap-2.5">
+              <div className="h-3 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all"
+                  style={{ width: `${todayPct}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between px-0.5 text-xs font-medium text-muted-foreground">
+                <span className="flex items-center gap-1.5 font-bold text-primary">
+                  <span className="size-2 rounded-full bg-primary" />
+                  등원 {todayPresentCount}명
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-muted-foreground/30" />
+                  미등원 {todayScheduledCount - todayPresentCount}명
+                </span>
+              </div>
+            </div>
+          </div>
+          <div className="mt-5 border-t border-border/60 pt-5">
+            <button
+              onClick={() => {
+                setAttendanceFilter("absent");
+                rosterRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3 text-[13px] font-bold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:shadow-lg active:scale-[0.98]"
+            >
+              <Search className="size-4" />
+              미출석 {list.length - checkedToday.size}명 명단 보기
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-3xl border border-border/60 bg-card p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg">
+          <div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="flex size-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+                  <Clock className="size-5" />
+                </div>
+                <span className="text-sm font-bold text-foreground">수업 타임별 현황</span>
+              </div>
+              <span className="flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+                현재 {nowLabel}
+              </span>
+            </div>
+            <div className="mt-4 flex flex-col gap-2.5">
+              {todayClasses.length === 0 ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">
+                  오늘 배정된 반 일정이 없어요
+                </p>
+              ) : (
+                todayClasses.map((c) => {
+                  const colors =
+                    c.state === "done"
+                      ? "border-emerald-100 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/40"
+                      : c.state === "ongoing"
+                        ? "border-blue-200 bg-blue-50/80 shadow-xs dark:border-blue-900 dark:bg-blue-950/40"
+                        : "border-border bg-muted/40";
+                  const timeColor =
+                    c.state === "done"
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : c.state === "ongoing"
+                        ? "text-primary"
+                        : "text-muted-foreground";
+                  return (
+                    <div
+                      key={c.id}
+                      className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-[13px] ${colors}`}
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className={`shrink-0 font-extrabold ${timeColor}`}>{c.hour}시</span>
+                        <span
+                          className={`truncate text-xs font-semibold ${
+                            c.state === "waiting" ? "text-muted-foreground" : "text-foreground"
+                          }`}
+                        >
+                          {c.name}
+                          {c.state === "ongoing" && " (진행중)"}
                         </span>
-                        <span className="text-xs font-bold text-foreground">
-                          {c.studentName}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={`rounded-md bg-background px-2 py-0.5 text-xs font-bold shadow-2xs ${
+                            c.state === "done"
+                              ? "text-emerald-600"
+                              : c.state === "ongoing"
+                                ? "text-primary"
+                                : "text-muted-foreground"
+                          }`}
+                        >
+                          {c.checkedInCount}/{c.enrolledCount}명{" "}
+                          {c.state === "done" ? "완료" : c.state === "waiting" ? "대기" : ""}
                         </span>
-                        <X className="size-3 text-muted-foreground/0 transition-colors group-hover:text-destructive" />
-                      </button>
-                    }
-                  />
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>
-                        {c.studentName} 학생의 체크인을 취소할까요?
-                      </AlertDialogTitle>
-                      <AlertDialogDescription>
-                        {formatTime(c.checkedInAt)}에 기록된 오늘 출석이 삭제돼요.
-                        잘못 눌렸거나 실수로 체크인된 경우에만 취소해주세요.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>닫기</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => cancelCheckin(c)}>
-                        체크인 취소
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              ))}
+                        {c.state !== "waiting" && c.notCheckedIn.length > 0 && (
+                          <span className="rounded-md border border-amber-200 bg-amber-100/90 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400">
+                            미등원 {c.notCheckedIn.length}명
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+          <div className="mt-4 flex justify-end pt-1">
+            <button
+              onClick={() => setClassManageOpen(true)}
+              className="group flex items-center gap-1 text-xs font-bold text-muted-foreground transition-colors hover:text-primary"
+            >
+              전체 타임스케줄 상세
+              <ChevronRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-3xl border border-border/60 bg-card p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg">
+          <div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="flex size-10 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
+                  <Sparkles className="size-5" />
+                </div>
+                <span className="text-sm font-bold text-foreground">조치 필요 알림</span>
+              </div>
+            </div>
+            {insightList.length === 0 ? (
+              <p className="mt-6 py-4 text-center text-xs text-muted-foreground">
+                지금은 챙길 학생이 없어요
+              </p>
+            ) : (
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="flex flex-col rounded-2xl border border-rose-100 bg-rose-50/60 p-3.5 dark:border-rose-900 dark:bg-rose-950/40">
+                  <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400">결석 주의</span>
+                  <div className="mt-1.5 flex items-baseline gap-1">
+                    <span className="text-2xl font-black text-rose-600 dark:text-rose-400">
+                      {absenceInsights.length}
+                    </span>
+                    <span className="truncate text-xs font-bold text-rose-700 dark:text-rose-400">
+                      {absenceInsights[0]?.studentName ?? ""}
+                      {absenceInsights.length > 1 ? " 외" : ""}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex flex-col rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3.5 dark:border-indigo-900 dark:bg-indigo-950/40">
+                  <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400">신규 등원</span>
+                  <div className="mt-1.5 flex items-baseline gap-1">
+                    <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">
+                      {firstCheckinInsights.length}
+                    </span>
+                    <span className="truncate text-xs font-bold text-indigo-700 dark:text-indigo-400">
+                      {firstCheckinInsights[0]?.studentName ?? ""}
+                      {firstCheckinInsights.length > 1 ? " 외" : ""}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+          {insightList.length > 0 && (
+            <div className="mt-5 border-t border-border/60 pt-4">
+              <button
+                onClick={() =>
+                  insightsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+                className="text-xs font-bold text-primary hover:underline"
+              >
+                {insightList.length}건 자세히 보기
+              </button>
             </div>
           )}
         </div>
-
-        <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50 lg:col-span-5">
-          <div>
-            <h3 className="text-sm font-bold text-foreground">요일별 평균 등원</h3>
-            <p className="text-xs text-muted-foreground">
-              누적된 체크인 기록 기준 · 쌓일수록 정확해져요
-            </p>
-          </div>
-          <div className="flex flex-1 items-end justify-between gap-2 px-1 pt-2">
-            {weekdayStats.map((w, i) => (
-              <div key={w.label} className="flex flex-1 flex-col items-center gap-1.5">
-                <span className="text-xs font-bold tabular-nums text-foreground">
-                  {w.avg > 0 ? w.avg : "-"}
-                </span>
-                <div className="flex h-24 w-full items-end rounded-md bg-muted">
-                  <div
-                    className={`w-full rounded-md transition-all ${
-                      i === todayWeekday ? "bg-primary" : "bg-primary/30"
-                    }`}
-                    style={{
-                      height: `${w.avg > 0 ? Math.max(6, (w.avg / maxWeekdayAvg) * 100) : 0}%`,
-                    }}
-                  />
-                </div>
-                <span
-                  className={`text-xs font-semibold ${
-                    i === todayWeekday ? "text-primary" : "text-muted-foreground"
-                  }`}
-                >
-                  {w.label}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
       </section>
 
-      {todayClasses.length > 0 && (
-        <section className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50">
-          <div>
-            <h2 className="text-sm font-bold text-foreground">오늘 수업 일정</h2>
-            <p className="text-xs text-muted-foreground">
-              {WEEKDAY_LABEL[todayWeekday]}요일 진행되는 반의 출석 진행 상황이에요
-            </p>
+      {mostOverdue && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200/80 bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 px-6 py-4 shadow-sm dark:border-amber-900 dark:from-amber-950/40 dark:via-orange-950/30 dark:to-amber-950/40">
+          <div className="flex items-center gap-3.5">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-white shadow-md shadow-amber-500/20">
+              <AlertTriangle className="size-4.5" />
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[14px]">
+              <span className="font-extrabold text-amber-950 dark:text-amber-200">
+                {mostOverdue.student.name} 원생
+              </span>
+              <span className="font-medium text-amber-800 dark:text-amber-300">
+                {mostOverdue.overdueMinutes}분 미등원 상태입니다 ({mostOverdue.className})
+              </span>
+              <span className="ml-1 rounded-full border border-amber-300 bg-amber-200/80 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-900 dark:text-amber-300">
+                학부모 확인 권장
+              </span>
+            </div>
           </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {todayClasses.map((c) => {
-              const done = c.enrolledCount > 0 && c.checkedInCount === c.enrolledCount;
-              return (
-                <div
-                  key={c.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/30 px-3.5 py-2.5"
-                >
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate text-sm font-semibold text-foreground">{c.name}</span>
-                    <span className="text-xs text-muted-foreground">{c.enrolledCount}명 등록</span>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap ${
-                      done
-                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
-                        : c.checkedInCount > 0
-                          ? "bg-primary/10 text-primary"
-                          : "bg-muted text-muted-foreground"
-                    }`}
+          <div className="flex shrink-0 items-center gap-2.5">
+            {mostOverdue.student.phone_full && (
+              <a
+                href={`tel:${mostOverdue.student.phone_full}`}
+                className="flex items-center gap-1.5 rounded-xl border border-amber-200 bg-background px-4 py-2 text-xs font-bold text-amber-900 shadow-xs transition-all hover:bg-amber-100/50 dark:text-amber-300"
+              >
+                <Phone className="size-3.5 text-amber-700 dark:text-amber-400" />
+                학부모 전화걸기
+              </a>
+            )}
+            <button
+              onClick={() => openHistory(mostOverdue.student)}
+              className="flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-amber-600/20 transition-all hover:bg-amber-700 active:scale-[0.99]"
+            >
+              <ChevronRight className="size-3.5" />
+              원생 상세 보기
+            </button>
+          </div>
+        </div>
+      )}
+
+      {todayCheckins.length > 0 && (
+        <div className="flex items-center gap-2 overflow-x-auto rounded-2xl border border-border/60 bg-card px-4 py-3">
+          <span className="shrink-0 pr-1 text-xs font-bold whitespace-nowrap text-foreground">
+            실시간 체크인:
+          </span>
+          {todayCheckins.slice(0, 12).map((c) => (
+            <AlertDialog key={c.id}>
+              <AlertDialogTrigger
+                render={
+                  <button
+                    type="button"
+                    disabled={cancelingCheckinId === c.id}
+                    className="group inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1 transition-colors hover:bg-destructive/10 disabled:opacity-50"
                   >
-                    {c.checkedInCount}/{c.enrolledCount}명{" "}
-                    {done ? "완료" : c.checkedInCount > 0 ? "진행중" : "대기"}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+                    <span className="text-xs font-bold tabular-nums text-emerald-600">
+                      {formatTime(c.checkedInAt)}
+                    </span>
+                    <span className="text-xs font-bold text-foreground">
+                      {c.studentName}
+                    </span>
+                    <X className="size-3 text-muted-foreground/0 transition-colors group-hover:text-destructive" />
+                  </button>
+                }
+              />
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    {c.studentName} 학생의 체크인을 취소할까요?
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {formatTime(c.checkedInAt)}에 기록된 오늘 출석이 삭제돼요.
+                    잘못 눌렸거나 실수로 체크인된 경우에만 취소해주세요.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>닫기</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => cancelCheckin(c)}>
+                    체크인 취소
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          ))}
+        </div>
       )}
 
       <section className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50">
+        <div>
+          <h3 className="text-sm font-bold text-foreground">요일별 평균 등원</h3>
+          <p className="text-xs text-muted-foreground">
+            누적된 체크인 기록 기준 · 쌓일수록 정확해져요
+          </p>
+        </div>
+        <div className="flex flex-1 items-end justify-between gap-2 px-1 pt-2">
+          {weekdayStats.map((w, i) => (
+            <div key={w.label} className="flex flex-1 flex-col items-center gap-1.5">
+              <span className="text-xs font-bold tabular-nums text-foreground">
+                {w.avg > 0 ? w.avg : "-"}
+              </span>
+              <div className="flex h-24 w-full items-end rounded-md bg-muted">
+                <div
+                  className={`w-full rounded-md transition-all ${
+                    i === todayWeekday ? "bg-primary" : "bg-primary/30"
+                  }`}
+                  style={{
+                    height: `${w.avg > 0 ? Math.max(6, (w.avg / maxWeekdayAvg) * 100) : 0}%`,
+                  }}
+                />
+              </div>
+              <span
+                className={`text-xs font-semibold ${
+                  i === todayWeekday ? "text-primary" : "text-muted-foreground"
+                }`}
+              >
+                {w.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section ref={insightsRef} className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-foreground">관심 필요 알림</h2>
@@ -2083,7 +2361,7 @@ export default function AdminClient({
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
-      <section className="flex flex-col gap-3">
+      <section ref={rosterRef} className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-foreground">원생 명단</h2>
@@ -2134,9 +2412,9 @@ export default function AdminClient({
             <div className="flex items-center gap-0.5 self-start rounded-full bg-muted/60 p-1">
               {(
                 [
-                  { key: "all" as const, label: "전체" },
-                  { key: "present" as const, label: "출석" },
-                  { key: "absent" as const, label: "미출석" },
+                  { key: "all" as const, label: `전체 ${list.length}` },
+                  { key: "present" as const, label: `출석 ${checkedToday.size}` },
+                  { key: "absent" as const, label: `미출석 ${list.length - checkedToday.size}` },
                 ]
               ).map((f) => (
                 <button
@@ -2177,7 +2455,9 @@ export default function AdminClient({
                       </TableHead>
                     ))}
                     <TableHead className="w-28 px-2 text-xs">반</TableHead>
-                    <TableHead className="w-24 px-2 text-xs">상태</TableHead>
+                    <TableHead className="w-32 px-2 text-xs">등·하원 상태</TableHead>
+                    <TableHead className="w-20 px-2 text-xs">누적 출석</TableHead>
+                    <TableHead className="w-28 px-2 text-right text-xs">빠른 출결 액션</TableHead>
                     <TableHead className="px-1" />
                   </TableRow>
                 </TableHeader>
@@ -2241,7 +2521,7 @@ export default function AdminClient({
                           {studentClasses.length > 0 ? (
                             <div className="flex flex-wrap items-center gap-1">
                               <span
-                                className={`truncate rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${
+                                className={`truncate rounded-lg px-2 py-1 text-[11px] font-bold whitespace-nowrap ${
                                   CLASS_BADGE_COLORS[
                                     hashToIndex(studentClasses[0].id, CLASS_BADGE_COLORS.length)
                                   ]
@@ -2260,19 +2540,64 @@ export default function AdminClient({
                           )}
                         </TableCell>
                         <TableCell className="px-2 py-1.5">
+                          {(() => {
+                            if (checkedToday.has(s.id)) {
+                              const t = checkinTimeByStudent.get(s.id);
+                              return (
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400">
+                                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                                  {t
+                                    ? `${new Date(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} 등원 완료`
+                                    : "등원 완료"}
+                                </span>
+                              );
+                            }
+                            const todayClass = todayClasses.find((c) =>
+                              s.classIds.includes(c.id)
+                            );
+                            if (!todayClass) {
+                              return (
+                                <span className="text-xs font-medium text-muted-foreground">
+                                  미출석
+                                </span>
+                              );
+                            }
+                            if (todayClass.state === "waiting") {
+                              return (
+                                <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-muted-foreground">
+                                  {todayClass.hour}시 등원 예정
+                                </span>
+                              );
+                            }
+                            const overdueMinutes =
+                              nowHour * 60 + nowMinute - (todayClass.hour24 as number) * 60;
+                            return (
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400">
+                                <span className="size-1.5 rounded-full bg-amber-500" />
+                                {todayClass.hour}시 미등원
+                                {overdueMinutes > 0 && (
+                                  <span className="font-medium opacity-80">
+                                    ({overdueMinutes}분 경과)
+                                  </span>
+                                )}
+                              </span>
+                            );
+                          })()}
+                        </TableCell>
+                        <TableCell className="px-2 py-1.5 text-xs font-extrabold text-foreground">
+                          {attendanceCountsState[s.id] ?? 0}회
+                        </TableCell>
+                        <TableCell className="px-2 py-1.5 text-right" onClick={(e) => e.stopPropagation()}>
                           {checkedToday.has(s.id) ? (
-                            <Badge className="h-5.5 bg-emerald-100 px-2 text-xs whitespace-nowrap text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-                              {(() => {
-                                const t = checkinTimeByStudent.get(s.id);
-                                return t
-                                  ? `${new Date(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} 출석`
-                                  : "출석";
-                              })()}
-                            </Badge>
+                            <span className="text-xs text-muted-foreground">-</span>
                           ) : (
-                            <span className="text-xs font-medium text-muted-foreground">
-                              미출석
-                            </span>
+                            <button
+                              onClick={() => manualCheckin(s)}
+                              disabled={manualCheckinId === s.id}
+                              className="rounded-xl bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary transition-all hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
+                            >
+                              {manualCheckinId === s.id ? "처리 중..." : "+ 출석"}
+                            </button>
                           )}
                         </TableCell>
                         <TableCell className="px-1 py-1.5">

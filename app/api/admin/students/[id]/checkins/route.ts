@@ -2,6 +2,50 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getAcademyForUser } from "@/lib/academy-auth";
+import { performCheckin } from "@/lib/checkin";
+
+export async function POST(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+
+  const auth = await supabaseServer();
+  const {
+    data: { user },
+  } = await auth.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ status: "unauthorized" }, { status: 401 });
+  }
+
+  const supabase = supabaseAdmin();
+  const result = await getAcademyForUser(supabase, user.id, user.email ?? null);
+  if (!result) {
+    return NextResponse.json({ status: "invalid" }, { status: 404 });
+  }
+  const { academy } = result;
+
+  const { data: student } = await supabase
+    .from("students")
+    .select("id, name, phone_full")
+    .eq("id", id)
+    .eq("academy_id", academy.id)
+    .maybeSingle();
+
+  if (!student) {
+    return NextResponse.json({ status: "invalid" }, { status: 404 });
+  }
+
+  const checkinResult = await performCheckin(
+    supabase,
+    academy.id,
+    student,
+    true,
+    academy.notifications_enabled === true
+  );
+
+  return NextResponse.json(checkinResult);
+}
 
 export async function GET(
   _req: NextRequest,
