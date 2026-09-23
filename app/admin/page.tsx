@@ -136,23 +136,6 @@ export default async function AdminPage() {
     }
   }
 
-  const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
-  const countsByWeekday = [0, 0, 0, 0, 0, 0, 0];
-  const datesByWeekday: Set<string>[] = WEEKDAY_LABELS.map(() => new Set());
-  for (const c of allCheckins ?? []) {
-    const kst = new Date(new Date(c.checked_in_at).getTime() + 9 * 60 * 60 * 1000);
-    const weekday = kst.getUTCDay();
-    const dateKey = `${kst.getUTCFullYear()}-${kst.getUTCMonth()}-${kst.getUTCDate()}`;
-    countsByWeekday[weekday] += 1;
-    datesByWeekday[weekday].add(dateKey);
-  }
-  const weekdayStats = WEEKDAY_LABELS.map((label, i) => ({
-    label,
-    avg:
-      datesByWeekday[i].size > 0
-        ? Math.round((countsByWeekday[i] / datesByWeekday[i].size) * 10) / 10
-        : 0,
-  }));
   const todayWeekday = new Date(
     new Date().getTime() + 9 * 60 * 60 * 1000
   ).getUTCDay();
@@ -212,7 +195,6 @@ export default async function AdminPage() {
       }
       insights={insights}
       feedbackSentIds={feedbackSentIds}
-      weekdayStats={weekdayStats}
       todayWeekday={todayWeekday}
       attendanceCounts={attendanceCounts}
     />

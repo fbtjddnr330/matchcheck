@@ -252,7 +252,6 @@ export default function AdminClient({
   insights,
   teamMembers,
   feedbackSentIds,
-  weekdayStats,
   todayWeekday,
   attendanceCounts,
 }: {
@@ -272,7 +271,6 @@ export default function AdminClient({
   insights: Insight[];
   teamMembers: TeamMember[];
   feedbackSentIds: string[];
-  weekdayStats: { label: string; avg: number }[];
   todayWeekday: number;
   attendanceCounts: Record<string, number>;
 }) {
@@ -1714,7 +1712,6 @@ export default function AdminClient({
     weekday: "long",
   });
   const WEEKDAY_LABEL = ["일", "월", "화", "수", "목", "금", "토"];
-  const maxWeekdayAvg = Math.max(1, ...weekdayStats.map((w) => w.avg));
   const checkinTimeByStudent = new Map(
     todayCheckins.map((c) => [c.studentId, c.checkedInAt])
   );
@@ -1930,8 +1927,8 @@ export default function AdminClient({
           </div>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-5 py-6 sm:px-6 lg:max-w-[1800px] lg:px-8 lg:py-8">
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 p-7 text-white shadow-xl shadow-blue-500/10">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-5 py-6 sm:px-6 lg:max-w-[1800px] lg:px-8 lg:py-8">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 p-5 text-white shadow-xl shadow-blue-500/10">
         <div className="pointer-events-none absolute -right-12 -bottom-12 size-64 rounded-full bg-white/10 blur-2xl" />
         <div className="relative z-10 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-1.5">
@@ -1964,28 +1961,28 @@ export default function AdminClient({
         </div>
       </div>
 
-      <section className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <div className="flex flex-col justify-between rounded-3xl border border-border/60 bg-card p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="flex flex-col justify-between rounded-3xl border border-border/60 bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg">
           <div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <CalendarCheck className="size-5" />
+                <div className="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <CalendarCheck className="size-4" />
                 </div>
                 <span className="text-sm font-bold text-foreground">오늘 출석 현황</span>
               </div>
-              <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-extrabold text-primary">
+              <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-xs font-extrabold text-primary">
                 {todayPct}% 달성
               </span>
             </div>
-            <div className="mt-4 flex items-baseline gap-2">
-              <span className="text-[38px] font-extrabold tracking-tight text-foreground">
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-[28px] font-extrabold tracking-tight text-foreground">
                 {todayPresentCount}
               </span>
-              <span className="text-lg font-semibold text-muted-foreground">/ {todayScheduledCount}명</span>
+              <span className="text-base font-semibold text-muted-foreground">/ {todayScheduledCount}명</span>
             </div>
-            <div className="mt-4 flex flex-col gap-2.5">
-              <div className="h-3 w-full overflow-hidden rounded-full bg-muted">
+            <div className="mt-2 flex flex-col gap-2">
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all"
                   style={{ width: `${todayPct}%` }}
@@ -2003,13 +2000,13 @@ export default function AdminClient({
               </div>
             </div>
           </div>
-          <div className="mt-5 border-t border-border/60 pt-5">
+          <div className="mt-3 border-t border-border/60 pt-3">
             <button
               onClick={() => {
                 setAttendanceFilter("absent");
                 rosterRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3 text-[13px] font-bold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:shadow-lg active:scale-[0.98]"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-2 text-[13px] font-bold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:shadow-lg active:scale-[0.98]"
             >
               <Search className="size-4" />
               미출석 {list.length - checkedToday.size}명 명단 보기
@@ -2017,12 +2014,12 @@ export default function AdminClient({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-3xl border border-border/60 bg-card p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg">
+        <div className="flex flex-col justify-between rounded-3xl border border-border/60 bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg">
           <div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="flex size-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
-                  <Clock className="size-5" />
+                <div className="flex size-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+                  <Clock className="size-4" />
                 </div>
                 <span className="text-sm font-bold text-foreground">수업 타임별 현황</span>
               </div>
@@ -2031,7 +2028,7 @@ export default function AdminClient({
                 현재 {nowLabel}
               </span>
             </div>
-            <div className="mt-4 flex flex-col gap-2.5">
+            <div className="mt-2 flex max-h-40 flex-col gap-1.5 overflow-y-auto">
               {todayClasses.length === 0 ? (
                 <p className="py-6 text-center text-xs text-muted-foreground">
                   오늘 배정된 반 일정이 없어요
@@ -2053,7 +2050,7 @@ export default function AdminClient({
                   return (
                     <div
                       key={c.id}
-                      className={`flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-[13px] ${colors}`}
+                      className={`flex items-center justify-between rounded-xl border px-3 py-1.5 text-[13px] ${colors}`}
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span className={`shrink-0 font-extrabold ${timeColor}`}>{c.hour}시</span>
@@ -2091,7 +2088,7 @@ export default function AdminClient({
               )}
             </div>
           </div>
-          <div className="mt-4 flex justify-end pt-1">
+          <div className="mt-2 flex justify-end">
             <button
               onClick={() => setClassManageOpen(true)}
               className="group flex items-center gap-1 text-xs font-bold text-muted-foreground transition-colors hover:text-primary"
@@ -2102,26 +2099,26 @@ export default function AdminClient({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-3xl border border-border/60 bg-card p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg">
+        <div className="flex flex-col justify-between rounded-3xl border border-border/60 bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg">
           <div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="flex size-10 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
-                  <Sparkles className="size-5" />
+                <div className="flex size-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
+                  <Sparkles className="size-4" />
                 </div>
                 <span className="text-sm font-bold text-foreground">조치 필요 알림</span>
               </div>
             </div>
             {insightList.length === 0 ? (
-              <p className="mt-6 py-4 text-center text-xs text-muted-foreground">
+              <p className="mt-4 py-2 text-center text-xs text-muted-foreground">
                 지금은 챙길 학생이 없어요
               </p>
             ) : (
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="flex flex-col rounded-2xl border border-rose-100 bg-rose-50/60 p-3.5 dark:border-rose-900 dark:bg-rose-950/40">
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <div className="flex flex-col rounded-xl border border-rose-100 bg-rose-50/60 p-2.5 dark:border-rose-900 dark:bg-rose-950/40">
                   <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400">결석 주의</span>
-                  <div className="mt-1.5 flex items-baseline gap-1">
-                    <span className="text-2xl font-black text-rose-600 dark:text-rose-400">
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="text-xl font-black text-rose-600 dark:text-rose-400">
                       {absenceInsights.length}
                     </span>
                     <span className="truncate text-xs font-bold text-rose-700 dark:text-rose-400">
@@ -2130,10 +2127,10 @@ export default function AdminClient({
                     </span>
                   </div>
                 </div>
-                <div className="flex flex-col rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3.5 dark:border-indigo-900 dark:bg-indigo-950/40">
+                <div className="flex flex-col rounded-xl border border-indigo-100 bg-indigo-50/60 p-2.5 dark:border-indigo-900 dark:bg-indigo-950/40">
                   <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400">신규 등원</span>
-                  <div className="mt-1.5 flex items-baseline gap-1">
-                    <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="text-xl font-black text-indigo-600 dark:text-indigo-400">
                       {firstCheckinInsights.length}
                     </span>
                     <span className="truncate text-xs font-bold text-indigo-700 dark:text-indigo-400">
@@ -2146,7 +2143,7 @@ export default function AdminClient({
             )}
           </div>
           {insightList.length > 0 && (
-            <div className="mt-5 border-t border-border/60 pt-4">
+            <div className="mt-3 border-t border-border/60 pt-2">
               <button
                 onClick={() =>
                   insightsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
@@ -2244,41 +2241,6 @@ export default function AdminClient({
           ))}
         </div>
       )}
-
-      <section className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50">
-        <div>
-          <h3 className="text-sm font-bold text-foreground">요일별 평균 등원</h3>
-          <p className="text-xs text-muted-foreground">
-            누적된 체크인 기록 기준 · 쌓일수록 정확해져요
-          </p>
-        </div>
-        <div className="flex flex-1 items-end justify-between gap-2 px-1 pt-2">
-          {weekdayStats.map((w, i) => (
-            <div key={w.label} className="flex flex-1 flex-col items-center gap-1.5">
-              <span className="text-xs font-bold tabular-nums text-foreground">
-                {w.avg > 0 ? w.avg : "-"}
-              </span>
-              <div className="flex h-24 w-full items-end rounded-md bg-muted">
-                <div
-                  className={`w-full rounded-md transition-all ${
-                    i === todayWeekday ? "bg-primary" : "bg-primary/30"
-                  }`}
-                  style={{
-                    height: `${w.avg > 0 ? Math.max(6, (w.avg / maxWeekdayAvg) * 100) : 0}%`,
-                  }}
-                />
-              </div>
-              <span
-                className={`text-xs font-semibold ${
-                  i === todayWeekday ? "text-primary" : "text-muted-foreground"
-                }`}
-              >
-                {w.label}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
 
       <section ref={insightsRef} className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-border/50">
         <div className="flex items-start justify-between gap-3">
