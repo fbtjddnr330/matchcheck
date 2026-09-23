@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Image from "next/image";
 import { supabaseServer } from "@/lib/supabase-server";
 import { Card, CardContent } from "@/components/ui/card";
 import GoogleLoginButton from "./google-login-button";
@@ -16,9 +17,13 @@ export default async function Home() {
   return (
     <div className="flex flex-1 flex-col items-center justify-center bg-muted/30 p-6">
       <div className="mb-8 flex flex-col items-center text-center">
-        <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground">
-          매
-        </div>
+        <Image
+          src="/logo.jpg"
+          alt="매치체크"
+          width={48}
+          height={48}
+          className="mb-4 size-12 rounded-2xl object-cover"
+        />
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
           매치체크
         </h1>

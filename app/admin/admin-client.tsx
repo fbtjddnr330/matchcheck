@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -1792,9 +1793,13 @@ export default function AdminClient({
         <div className="flex flex-col gap-6 px-3">
           <div className="px-1.5">
             <div className="flex items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-primary to-primary/70 text-sm font-bold text-primary-foreground shadow-sm">
-                매
-              </div>
+              <Image
+                src="/logo.jpg"
+                alt="매치체크"
+                width={36}
+                height={36}
+                className="size-9 shrink-0 rounded-xl object-cover shadow-sm"
+              />
               <div className="flex min-w-0 flex-col leading-tight">
                 <span className="text-[15px] font-bold tracking-tight text-foreground">매치체크</span>
                 <span className="truncate text-[11px] font-medium text-muted-foreground">{academy.name}</span>
@@ -1866,9 +1871,13 @@ export default function AdminClient({
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-card/80 px-5 backdrop-blur-md sm:px-6">
         <div className="flex items-center gap-3 overflow-hidden">
           <div className="flex items-center gap-2 lg:hidden">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
-              매
-            </div>
+            <Image
+              src="/logo.jpg"
+              alt="매치체크"
+              width={32}
+              height={32}
+              className="size-8 shrink-0 rounded-lg object-cover"
+            />
             <span className="text-sm font-bold text-foreground">매치체크</span>
           </div>
           <span className="hidden items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700 sm:inline-flex dark:bg-emerald-950 dark:text-emerald-400">
