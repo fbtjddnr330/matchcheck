@@ -60,6 +60,8 @@ export default function OnboardingClient() {
   const [rows, setRows] = useState<string[][]>([]);
   const [nameCol, setNameCol] = useState(0);
   const [phoneCol, setPhoneCol] = useState(1);
+  const [classCol, setClassCol] = useState<number | null>(null);
+  const [levelCol, setLevelCol] = useState<number | null>(null);
 
   const stepIndex = STEPS.indexOf(step);
 
@@ -96,6 +98,8 @@ export default function OnboardingClient() {
     setRows([]);
     setNameCol(0);
     setPhoneCol(1);
+    setClassCol(null);
+    setLevelCol(null);
     setError(null);
     setStep("upload");
   }
@@ -127,6 +131,8 @@ export default function OnboardingClient() {
       const students = rows.map((r) => ({
         name: r[nameCol]?.toString().trim() ?? "",
         phone: r[phoneCol]?.toString().trim() ?? "",
+        className: classCol !== null ? (r[classCol]?.toString().trim() ?? "") : "",
+        level: levelCol !== null ? (r[levelCol]?.toString().trim() ?? "") : "",
       }));
       const res = await fetch("/api/onboarding/students", {
         method: "POST",
@@ -358,11 +364,11 @@ export default function OnboardingClient() {
                       onValueChange={(v) => setNameCol(Number(v))}
                     >
                       <SelectTrigger className="w-full">
-                        <SelectValue />
+                        <SelectValue>{headers[nameCol]}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {headers.map((h, i) => (
-                          <SelectItem key={i} value={String(i)}>
+                          <SelectItem key={i} value={String(i)} label={h}>
                             {h}
                           </SelectItem>
                         ))}
@@ -376,11 +382,56 @@ export default function OnboardingClient() {
                       onValueChange={(v) => setPhoneCol(Number(v))}
                     >
                       <SelectTrigger className="w-full">
-                        <SelectValue />
+                        <SelectValue>{headers[phoneCol]}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {headers.map((h, i) => (
-                          <SelectItem key={i} value={String(i)}>
+                          <SelectItem key={i} value={String(i)} label={h}>
+                            {h}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <Label>반 컬럼 (선택)</Label>
+                    <Select
+                      value={classCol === null ? "none" : String(classCol)}
+                      onValueChange={(v) => setClassCol(v === "none" ? null : Number(v))}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue>{classCol === null ? "매핑 안 함" : headers[classCol]}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none" label="매핑 안 함">
+                          매핑 안 함
+                        </SelectItem>
+                        {headers.map((h, i) => (
+                          <SelectItem key={i} value={String(i)} label={h}>
+                            {h}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label>급수 컬럼 (선택)</Label>
+                    <Select
+                      value={levelCol === null ? "none" : String(levelCol)}
+                      onValueChange={(v) => setLevelCol(v === "none" ? null : Number(v))}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue>{levelCol === null ? "매핑 안 함" : headers[levelCol]}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none" label="매핑 안 함">
+                          매핑 안 함
+                        </SelectItem>
+                        {headers.map((h, i) => (
+                          <SelectItem key={i} value={String(i)} label={h}>
                             {h}
                           </SelectItem>
                         ))}
@@ -394,16 +445,24 @@ export default function OnboardingClient() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>이름</TableHead>
-                        <TableHead className="text-right">전화번호</TableHead>
+                        <TableHead>전화번호</TableHead>
+                        {classCol !== null && <TableHead>반</TableHead>}
+                        {levelCol !== null && <TableHead>급수</TableHead>}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {rows.slice(0, 3).map((r, i) => (
                         <TableRow key={i}>
                           <TableCell>{r[nameCol]}</TableCell>
-                          <TableCell className="text-right text-muted-foreground">
+                          <TableCell className="text-muted-foreground">
                             {r[phoneCol]}
                           </TableCell>
+                          {classCol !== null && (
+                            <TableCell className="text-muted-foreground">{r[classCol]}</TableCell>
+                          )}
+                          {levelCol !== null && (
+                            <TableCell className="text-muted-foreground">{r[levelCol]}</TableCell>
+                          )}
                         </TableRow>
                       ))}
                     </TableBody>
