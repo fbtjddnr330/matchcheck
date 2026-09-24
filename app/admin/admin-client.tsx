@@ -2415,6 +2415,7 @@ export default function AdminClient({
                       : "등록된 원생이 없어요"}
               </p>
             ) : (
+              <div className="overflow-x-auto">
               <Table className="table-fixed">
                 <TableHeader>
                   <TableRow className="h-9 hover:bg-transparent">
@@ -2426,7 +2427,7 @@ export default function AdminClient({
                       </TableHead>
                     ))}
                     <TableHead className="w-28 px-2 text-xs">반</TableHead>
-                    <TableHead className="w-32 px-2 text-xs">등·하원 상태</TableHead>
+                    <TableHead className="w-44 px-2 text-xs">등·하원 상태</TableHead>
                     <TableHead className="w-20 px-2 text-xs">누적 출석</TableHead>
                     <TableHead className="w-28 px-2 text-right text-xs">빠른 출결 액션</TableHead>
                     <TableHead className="px-1" />
@@ -2579,6 +2580,7 @@ export default function AdminClient({
                   })}
                 </TableBody>
               </Table>
+              </div>
             )}
           </div>
         </div>
