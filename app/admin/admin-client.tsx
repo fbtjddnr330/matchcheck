@@ -2332,7 +2332,7 @@ export default function AdminClient({
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
-      <section ref={rosterRef} className="flex flex-col gap-3">
+      <section ref={rosterRef} className="flex min-w-0 flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-foreground">원생 명단</h2>
@@ -2586,7 +2586,7 @@ export default function AdminClient({
         </div>
       </section>
 
-      <section className="flex flex-col gap-3 lg:sticky lg:top-20 lg:self-start">
+      <section className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-20 lg:self-start">
         <h2 className="text-sm font-semibold text-foreground">학생 상세</h2>
         <div className="flex flex-col gap-4 rounded-3xl bg-card p-4 shadow-sm ring-1 ring-border/50">
           {!activeStudent ? (
