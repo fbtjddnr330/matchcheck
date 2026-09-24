@@ -1785,7 +1785,7 @@ export default function AdminClient({
   const firstCheckinInsights = insightList.filter((i) => i.insightType === "first_checkin");
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen overflow-x-hidden bg-background">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col justify-between border-r border-border bg-card py-5 lg:flex">
         <div className="flex flex-col gap-6 px-3">
           <div className="px-1.5">
