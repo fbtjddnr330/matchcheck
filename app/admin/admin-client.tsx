@@ -63,7 +63,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -1810,41 +1809,9 @@ export default function AdminClient({
             />
             <span className="truncate text-[17px] font-bold tracking-tight text-white">매치체크</span>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <a
-              href={kioskUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden items-center gap-1.5 rounded-full bg-[#0052ff] px-3 py-1.5 text-xs font-bold text-white shadow-sm shadow-[#0052ff]/30 transition-colors hover:bg-blue-600 sm:inline-flex"
-            >
-              <ExternalLink className="size-3.5" />
-              키오스크 모드
-            </a>
-            <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-medium text-emerald-400">
-              <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
-              실시간
-            </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <button className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1e2433] text-xs font-bold text-white transition-colors hover:bg-[#283042]">
-                    {academy.name.slice(0, 1)}
-                  </button>
-                }
-              />
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel>
-                  <span className="block truncate text-sm font-semibold text-foreground">
-                    {academy.name}
-                  </span>
-                  <span className="block text-xs font-normal text-muted-foreground">
-                    {academy.role === "owner" ? "원장" : "스태프"}
-                  </span>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {renderManagementMenuItems()}
-              </DropdownMenuContent>
-            </DropdownMenu>
+          <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-medium text-emerald-400">
+            <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+            실시간
           </div>
         </div>
       </header>
