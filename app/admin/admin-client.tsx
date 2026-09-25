@@ -12,7 +12,9 @@ import {
   Hash,
   LogOut,
   MessageCircle,
+  Moon,
   MoreVertical,
+  Palette,
   Pencil,
   Phone,
   Plus,
@@ -20,6 +22,7 @@ import {
   Search,
   Settings2,
   Sparkles,
+  Sun,
   Tablet,
   Trash2,
   UploadCloud,
@@ -208,6 +211,7 @@ export default function AdminClient({
     example_messages: string | null;
     role: "owner" | "staff";
     plan: string;
+    notifications_enabled?: boolean | null;
   };
   students: Student[];
   checkedInTodayIds: string[];
@@ -231,7 +235,7 @@ export default function AdminClient({
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"home" | "roster">("home");
+  const [activeTab, setActiveTab] = useState<"home" | "roster" | "settings">("home");
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [rosterFilter, setRosterFilter] = useState<"all" | "active" | "paused">("all");
   const [editClassId, setEditClassId] = useState("");
@@ -1393,51 +1397,15 @@ export default function AdminClient({
     .filter((s) => matchesHomeSearch(s))
     .sort((a, b) => a.name.localeCompare(b.name, "ko"));
 
-  function renderManagementMenuItems() {
-    return (
-      <>
-        <DropdownMenuItem onClick={() => setClassManageOpen(true)}>
-          <GraduationCap className="size-4" />
-          시간표 관리
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setFieldManageOpen(true)}>
-          <Settings2 className="size-4" />
-          원생 커스텀 필드
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setActiveTab("roster")}>
-          <ClipboardList className="size-4" />
-          명단 관리
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setKioskManageOpen(true)}>
-          <Tablet className="size-4" />
-          키오스크 제어
-        </DropdownMenuItem>
-        {academy.role === "owner" && canManageTeam(academy) && (
-          <DropdownMenuItem onClick={() => setTeamManageOpen(true)}>
-            <Users className="size-4" />
-            팀원 관리
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          render={
-            <a href="https://open.kakao.com/o/s3nS4ayg" target="_blank" rel="noopener noreferrer">
-              <MessageCircle className="size-4" />
-              문의하기
-            </a>
-          }
-        />
-        <DropdownMenuItem onClick={logout} variant="destructive">
-          <LogOut className="size-4" />
-          로그아웃
-        </DropdownMenuItem>
-      </>
-    );
-  }
-
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#0f131c]">
-      <header className="fixed inset-x-0 top-0 z-30 border-b border-white/[0.06] bg-[#0b0f17]/90 pt-safe backdrop-blur-md">
+    <div className={`min-h-screen overflow-x-hidden ${isDark ? "dark bg-[#0f131c]" : "bg-slate-50"}`}>
+      <header
+        className={`fixed inset-x-0 top-0 z-30 pt-safe backdrop-blur-md ${
+          isDark
+            ? "border-b border-white/[0.06] bg-[#0b0f17]/90"
+            : "border-b border-slate-200/80 bg-white/90"
+        }`}
+      >
         <div className="flex h-14 items-center justify-between px-5">
           <div className="flex min-w-0 items-center gap-2.5">
             <Image
@@ -1447,17 +1415,29 @@ export default function AdminClient({
               height={28}
               className="size-7 shrink-0 rounded-lg object-cover"
             />
-            <span className="truncate text-[17px] font-bold tracking-tight text-white">매치체크</span>
+            <span
+              className={`truncate text-[17px] font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}
+            >
+              매치체크
+            </span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-medium text-emerald-400">
+            <div
+              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium ${
+                isDark ? "bg-emerald-500/10 text-emerald-400" : "border border-emerald-200/80 bg-emerald-50 text-emerald-700"
+              }`}
+            >
               <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
               실시간
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <button className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1e2433] text-xs font-bold text-white transition-colors hover:bg-[#283042]">
+                  <button
+                    className={`flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors ${
+                      isDark ? "bg-[#1e2433] text-white hover:bg-[#283042]" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    }`}
+                  >
                     {academy.name.slice(0, 1)}
                   </button>
                 }
@@ -1900,6 +1880,186 @@ export default function AdminClient({
             );
           })
         )}
+      </div>
+      </>
+      )}
+
+      {activeTab === "settings" && (
+      <>
+      <div className="flex flex-col gap-4 pt-4 pb-8">
+        <div
+          className={`flex flex-col gap-3 rounded-xl p-4 shadow-sm ${
+            isDark ? "border border-white/[0.06] bg-[#1c1f29]" : "border border-slate-200 bg-white"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Palette className={`size-5 ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`} />
+              <h3 className={`text-[16px] font-bold ${isDark ? "text-white" : "text-slate-900"}`}>화면 모드</h3>
+            </div>
+            <span className={`text-xs ${isDark ? "text-gray-500" : "text-slate-400"}`}>
+              현재 {isDark ? "다크" : "라이트"} 모드
+            </span>
+          </div>
+          <div
+            className={`grid grid-cols-2 gap-1 rounded-xl border p-1 ${
+              isDark ? "border-white/[0.06] bg-[#0a0e17]" : "border-slate-200 bg-slate-50"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => changeTheme("light")}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition-all ${
+                !isDark
+                  ? "bg-blue-600 font-bold text-white shadow-sm"
+                  : isDark
+                    ? "text-gray-400 hover:text-white"
+                    : "text-slate-500"
+              }`}
+            >
+              <Sun className="size-[18px]" />
+              라이트 모드
+            </button>
+            <button
+              type="button"
+              onClick={() => changeTheme("dark")}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition-all ${
+                isDark ? "bg-[#0052ff] font-bold text-white shadow-sm" : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <Moon className="size-[18px]" />
+              다크 모드
+            </button>
+          </div>
+        </div>
+
+        <div
+          className={`flex flex-col gap-3 rounded-xl p-4 shadow-sm ${
+            isDark ? "border border-white/[0.06] bg-[#1c1f29]" : "border border-slate-200 bg-white"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Tablet className={`size-5 ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`} />
+              <h3 className={`text-[16px] font-bold ${isDark ? "text-white" : "text-slate-900"}`}>키오스크 출결</h3>
+            </div>
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                isDark ? "border border-white/[0.06] bg-[#262a34] text-[#b7c4ff]" : "border border-slate-200 bg-slate-100 text-blue-600"
+              }`}
+            >
+              {checkinMode === "phone_last4" ? "4자리 번호 고정" : "이름 초성 검색"}
+            </span>
+          </div>
+          <p className={`text-sm leading-relaxed ${isDark ? "text-gray-400" : "text-slate-500"}`}>
+            태블릿 브라우저에 띄워둘 전용 출결 화면 링크입니다. 뒷자리 4자리로 즉시 체크됩니다.
+          </p>
+          <button
+            type="button"
+            onClick={copyLink}
+            className={`flex h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-bold shadow-sm transition-all active:scale-[0.98] ${
+              isDark ? "bg-[#0052ff] text-white" : "bg-blue-600 text-white hover:bg-blue-700"
+            }`}
+          >
+            <Copy className="size-[18px]" />
+            {copied ? "복사 완료!" : "키오스크 링크 복사"}
+          </button>
+        </div>
+
+        <div
+          className={`flex flex-col gap-2.5 rounded-xl p-4 shadow-sm ${
+            isDark ? "border border-white/[0.06] bg-[#1c1f29]" : "border border-slate-200 bg-white"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <MessageCircle className={`size-5 ${isDark ? "text-amber-300" : "text-amber-500"}`} />
+              <h3 className={`text-[16px] font-bold ${isDark ? "text-white" : "text-slate-900"}`}>학부모 알림톡</h3>
+            </div>
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                isDark
+                  ? "border border-emerald-500/30 bg-emerald-950/70 text-emerald-300"
+                  : "border border-emerald-200/80 bg-emerald-50 text-emerald-700"
+              }`}
+            >
+              {academy.notifications_enabled ? "연동 중" : "오픈 준비 중"}
+            </span>
+          </div>
+          <div
+            className={`flex items-center gap-2.5 rounded-lg p-3 ${
+              isDark ? "border border-white/[0.04] bg-[#131926]" : "border border-slate-100 bg-slate-50"
+            }`}
+          >
+            <Zap className={`size-[18px] shrink-0 ${isDark ? "text-amber-300" : "text-amber-500"}`} />
+            <span className={`text-sm leading-snug ${isDark ? "text-white" : "text-slate-800"}`}>
+              {academy.notifications_enabled
+                ? "아이 등·하원 터치 시 1초 만에 학부모 카카오톡 알림이 자동으로 전송돼요"
+                : "아이 등·하원 터치 시 1초 만에 학부모 카카오톡 알림 전송 (오픈 준비 중)"}
+            </span>
+          </div>
+        </div>
+
+        <div
+          className={`flex flex-col gap-1 rounded-xl p-2 shadow-sm ${
+            isDark ? "border border-white/[0.06] bg-[#1c1f29]" : "border border-slate-200 bg-white"
+          }`}
+        >
+          <h3 className={`px-2 pt-1.5 pb-1 text-[13px] font-bold tracking-wide uppercase ${isDark ? "text-gray-500" : "text-slate-400"}`}>
+            학원 관리
+          </h3>
+          {(
+            [
+              { label: "시간표 관리", icon: GraduationCap, onClick: () => setClassManageOpen(true) },
+              { label: "원생 커스텀 필드", icon: Settings2, onClick: () => setFieldManageOpen(true) },
+              { label: "키오스크 제어", icon: Tablet, onClick: () => setKioskManageOpen(true) },
+              ...(academy.role === "owner" && canManageTeam(academy)
+                ? [{ label: "팀원 관리", icon: Users, onClick: () => setTeamManageOpen(true) }]
+                : []),
+            ]
+          ).map((row) => {
+            const Icon = row.icon;
+            return (
+              <button
+                key={row.label}
+                type="button"
+                onClick={row.onClick}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                  isDark ? "text-gray-300 hover:bg-[#262a34] hover:text-white" : "text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <Icon className={`size-[18px] ${isDark ? "text-gray-500" : "text-slate-400"}`} />
+                {row.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-2 flex flex-col items-center gap-2.5 pt-1 text-center">
+          <div className={`flex items-center gap-2 text-sm font-medium ${isDark ? "text-gray-300" : "text-slate-600"}`}>
+            <span className={`font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>{academy.name}</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={logout}
+              className={`text-xs transition-colors ${isDark ? "text-gray-500 hover:text-rose-400" : "text-slate-400 hover:text-rose-500"}`}
+            >
+              로그아웃
+            </button>
+            <span className={isDark ? "text-gray-700" : "text-slate-300"}>|</span>
+            <a
+              href="https://open.kakao.com/o/s3nS4ayg"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`text-xs underline underline-offset-4 transition-colors ${
+                isDark ? "text-gray-500 hover:text-white" : "text-slate-400 hover:text-slate-800"
+              }`}
+            >
+              문의하기
+            </a>
+          </div>
+        </div>
       </div>
       </>
       )}
@@ -3165,44 +3325,41 @@ export default function AdminClient({
       </Sheet>
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.06] bg-[#0b0f17]/95 pb-safe backdrop-blur-md">
+      <nav
+        className={`fixed inset-x-0 bottom-0 z-30 pb-safe backdrop-blur-md ${
+          isDark ? "border-t border-white/[0.06] bg-[#0b0f17]/95" : "border-t border-slate-200/90 bg-white/95"
+        }`}
+      >
         <div className="flex h-16 items-center justify-around px-4">
-          <button
-            type="button"
-            onClick={() => setActiveTab("home")}
-            className={`flex min-w-[56px] flex-col items-center justify-center gap-1 transition-colors ${
-              activeTab === "home" ? "text-blue-400" : "text-gray-500 hover:text-gray-300"
-            }`}
-          >
-            <Zap className="size-[22px]" />
-            <span className="text-[11px] font-medium">실시간 출결</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("roster")}
-            className={`flex min-w-[56px] flex-col items-center justify-center gap-1 transition-colors ${
-              activeTab === "roster" ? "text-blue-400" : "text-gray-500 hover:text-gray-300"
-            }`}
-          >
-            <Users className="size-[22px]" />
-            <span className="text-[11px]">원생 관리</span>
-          </button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  className="flex min-w-[56px] flex-col items-center justify-center gap-1 text-gray-500 transition-colors hover:text-gray-300"
-                >
-                  <Settings2 className="size-[22px]" />
-                  <span className="text-[11px]">설정</span>
-                </button>
-              }
-            />
-            <DropdownMenuContent align="end" side="top" className="w-56">
-              {renderManagementMenuItems()}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {(
+            [
+              { key: "home" as const, label: "실시간 출결", icon: Zap },
+              { key: "roster" as const, label: "원생 관리", icon: Users },
+              { key: "settings" as const, label: "설정", icon: Settings2 },
+            ]
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`flex min-w-[56px] flex-col items-center justify-center gap-1 transition-colors ${
+                  active
+                    ? isDark
+                      ? "text-blue-400"
+                      : "text-blue-600"
+                    : isDark
+                      ? "text-gray-500 hover:text-gray-300"
+                      : "text-slate-400 hover:text-slate-700"
+                }`}
+              >
+                <Icon className="size-[22px]" />
+                <span className={`text-[11px] ${active ? "font-bold" : "font-medium"}`}>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
       </nav>
     </div>
