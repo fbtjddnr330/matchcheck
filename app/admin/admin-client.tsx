@@ -10,7 +10,6 @@ import {
   Copy,
   Download,
   GripVertical,
-  ExternalLink,
   GraduationCap,
   Hash,
   LogOut,
@@ -1748,14 +1747,6 @@ export default function AdminClient({
   function renderManagementMenuItems() {
     return (
       <>
-        <DropdownMenuItem
-          render={
-            <a href={kioskUrl} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="size-4" />
-              키오스크 모드
-            </a>
-          }
-        />
         <DropdownMenuItem onClick={() => setClassManageOpen(true)}>
           <GraduationCap className="size-4" />
           시간표 관리
@@ -1809,9 +1800,35 @@ export default function AdminClient({
             />
             <span className="truncate text-[17px] font-bold tracking-tight text-white">매치체크</span>
           </div>
-          <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-medium text-emerald-400">
-            <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
-            실시간
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-medium text-emerald-400">
+              <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+              실시간
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <button className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1e2433] text-xs font-bold text-white transition-colors hover:bg-[#283042]">
+                    {academy.name.slice(0, 1)}
+                  </button>
+                }
+              />
+              <DropdownMenuContent align="end" className="w-52">
+                <div className="px-1.5 py-1">
+                  <span className="block truncate text-sm font-semibold text-foreground">
+                    {academy.name}
+                  </span>
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {academy.role === "owner" ? "원장" : "스태프"}
+                  </span>
+                </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={logout} variant="destructive">
+                  <LogOut className="size-4" />
+                  로그아웃
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </header>
