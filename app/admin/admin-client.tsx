@@ -1868,13 +1868,6 @@ export default function AdminClient({
         </div>
       </div>
 
-      <div className="mt-1 flex items-center gap-2 rounded-lg border border-blue-500/20 bg-blue-500/5 px-3 py-2.5">
-        <Zap className="size-4 shrink-0 text-blue-400" />
-        <p className="text-[12px] text-blue-200/80">
-          키오스크에서 번호 4자리만 누르면 이 화면에 실시간으로 등록돼요
-        </p>
-      </div>
-
       <div className="mt-4 flex flex-col gap-4">
         {filteredPresent.length > 0 && (
           <div className="flex flex-col">
