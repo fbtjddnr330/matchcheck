@@ -7,15 +7,11 @@ import {
   Check,
   ClipboardList,
   Copy,
-  GripVertical,
-  GraduationCap,
-  Hash,
   LogOut,
   MessageCircle,
   Moon,
   MoreVertical,
   Palette,
-  Pencil,
   Phone,
   Plus,
   RotateCcw,
@@ -38,7 +34,6 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import {
   Table,
   TableBody,
@@ -79,8 +74,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Checkbox } from "@/components/ui/checkbox";
 
 type Student = {
   id: string;
@@ -100,7 +93,6 @@ type StudentHistory = {
   monthly: { month: string; count: number }[];
   checkedInAt: string[];
 };
-type Teacher = { id: string; name: string };
 type ClassItem = {
   id: string;
   name: string;
@@ -144,21 +136,6 @@ const DAY_LABELS: Record<string, string> = {
   토: "토요일",
   일: "일요일",
 };
-
-function expandClassRangeToken(token: string): string[] {
-  const m = token.match(/^([월화수목금토일])\s*(\d+)\s*~\s*(?:[월화수목금토일])?\s*(\d+)$/);
-  if (!m) return [token];
-  const [, day, startStr, endStr] = m;
-  const start = parseInt(startStr, 10);
-  const end = parseInt(endStr, 10);
-  if (Number.isNaN(start) || Number.isNaN(end) || start > end || end - start > 30) {
-    return [token];
-  }
-  const label = DAY_LABELS[day];
-  const result: string[] = [];
-  for (let n = start; n <= end; n++) result.push(`${label} ${n}시`);
-  return result;
-}
 
 function parseClassToken(token: string): string {
   const t = token.trim();
@@ -239,8 +216,7 @@ export default function AdminClient({
   const [rosterFilter, setRosterFilter] = useState<"all" | "active" | "paused">("all");
   const [editClassId, setEditClassId] = useState("");
   const [editLevel, setEditLevel] = useState("");
-  const [checkinMode, setCheckinMode] = useState(academy.checkin_mode);
-  const [modeSaving, setModeSaving] = useState(false);
+  const [checkinMode] = useState(academy.checkin_mode);
 
   const [addStudentOpen, setAddStudentOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -260,42 +236,12 @@ export default function AdminClient({
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState(false);
 
-  const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [fieldDefs, setFieldDefs] = useState<FieldDef[]>([]);
 
   const [statusSaving, setStatusSaving] = useState(false);
 
-  const [fieldManageOpen, setFieldManageOpen] = useState(false);
-  const [newFieldLabel, setNewFieldLabel] = useState("");
-  const [newFieldType, setNewFieldType] = useState<"text" | "select" | "checkbox">("text");
-  const [newFieldOptions, setNewFieldOptions] = useState("");
-  const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
-  const [editingFieldOptions, setEditingFieldOptions] = useState("");
-  const [fieldOptionsSaving, setFieldOptionsSaving] = useState(false);
-  const [fieldSaving, setFieldSaving] = useState(false);
-  const [fieldAssignOpenId, setFieldAssignOpenId] = useState<string | null>(null);
-  const [assigningFieldKey, setAssigningFieldKey] = useState<string | null>(null);
-  const [assigningValue, setAssigningValue] = useState<string | null>(null);
-  const [assigningStudentIds, setAssigningStudentIds] = useState<string[]>([]);
-  const [assignFieldSaving, setAssignFieldSaving] = useState(false);
-  const [assignFieldQuery, setAssignFieldQuery] = useState("");
-  const [draggingClassIndex, setDraggingClassIndex] = useState<number | null>(null);
-
-  const [classManageOpen, setClassManageOpen] = useState(false);
   const [teamManageOpen, setTeamManageOpen] = useState(false);
-  const [kioskManageOpen, setKioskManageOpen] = useState(false);
-  const [newClassName, setNewClassName] = useState("");
-  const [newClassTeacherIds, setNewClassTeacherIds] = useState<string[]>([]);
-  const [newTeacherName, setNewTeacherName] = useState("");
-  const [classFormSaving, setClassFormSaving] = useState(false);
-  const [bulkClassOpen, setBulkClassOpen] = useState(false);
-  const [bulkClassText, setBulkClassText] = useState("");
-  const [bulkClassSaving, setBulkClassSaving] = useState(false);
-  const [bulkClassResult, setBulkClassResult] = useState<string | null>(null);
-  const [assigningTeacherId, setAssigningTeacherId] = useState<string | null>(null);
-  const [assigningClassIds, setAssigningClassIds] = useState<string[]>([]);
-  const [assignSaving, setAssignSaving] = useState(false);
 
   const [insightList, setInsightList] = useState(insights);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -358,28 +304,6 @@ export default function AdminClient({
     typeof window !== "undefined"
       ? `${location.origin}/kiosk/${academy.slug}`
       : `/kiosk/${academy.slug}`;
-
-  async function changeCheckinMode(mode: "phone_last4" | "chosung") {
-    if (mode === checkinMode || modeSaving) return;
-    setModeSaving(true);
-    const prev = checkinMode;
-    setCheckinMode(mode);
-    try {
-      const res = await fetch("/api/admin/academy", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ checkinMode: mode }),
-      });
-      const data = await res.json();
-      if (data.status !== "ok") {
-        setCheckinMode(prev);
-      }
-    } catch {
-      setCheckinMode(prev);
-    } finally {
-      setModeSaving(false);
-    }
-  }
 
   async function logout() {
     const supabase = supabaseBrowser();
@@ -577,9 +501,6 @@ export default function AdminClient({
   }
 
   useEffect(() => {
-    fetch("/api/admin/teachers")
-      .then((r) => r.json())
-      .then((d) => d.status === "ok" && setTeachers(d.teachers));
     fetch("/api/admin/classes")
       .then((r) => r.json())
       .then((d) => d.status === "ok" && setClasses(d.classes));
@@ -718,375 +639,6 @@ export default function AdminClient({
       setStatusSaving(false);
     }
   }
-
-  async function addFieldDef() {
-    if (!newFieldLabel.trim()) return;
-    setFieldSaving(true);
-    try {
-      const options =
-        newFieldType === "select"
-          ? newFieldOptions
-              .split(",")
-              .map((o) => o.trim())
-              .filter(Boolean)
-          : undefined;
-      if (newFieldType === "select" && (!options || options.length === 0)) return;
-      const res = await fetch("/api/admin/field-defs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ label: newFieldLabel, fieldType: newFieldType, options }),
-      });
-      const data = await res.json();
-      if (data.status === "ok") {
-        setFieldDefs((prev) => [...prev, data.field]);
-        setNewFieldLabel("");
-        setNewFieldOptions("");
-        setNewFieldType("text");
-      }
-    } finally {
-      setFieldSaving(false);
-    }
-  }
-
-  async function deleteFieldDef(id: string) {
-    setFieldDefs((prev) => prev.filter((f) => f.id !== id));
-    await fetch(`/api/admin/field-defs/${id}`, { method: "DELETE" });
-  }
-
-  function startEditFieldOptions(f: FieldDef) {
-    setEditingFieldId(f.id);
-    setEditingFieldOptions((f.options ?? []).join(", "));
-  }
-
-  async function saveFieldOptions(id: string) {
-    const options = editingFieldOptions
-      .split(",")
-      .map((o) => o.trim())
-      .filter(Boolean);
-    if (options.length === 0) return;
-    setFieldOptionsSaving(true);
-    try {
-      const res = await fetch(`/api/admin/field-defs/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ options }),
-      });
-      const data = await res.json();
-      if (data.status === "ok") {
-        setFieldDefs((prev) => prev.map((f) => (f.id === id ? data.field : f)));
-        setEditingFieldId(null);
-      }
-    } finally {
-      setFieldOptionsSaving(false);
-    }
-  }
-
-  function openValueAssign(fieldKey: string, value: string) {
-    if (assigningFieldKey === fieldKey && assigningValue === value) {
-      setAssigningFieldKey(null);
-      setAssigningValue(null);
-      return;
-    }
-    setAssigningFieldKey(fieldKey);
-    setAssigningValue(value);
-    setAssignFieldQuery("");
-    setAssigningStudentIds(
-      list.filter((s) => s.custom_fields?.[fieldKey] === value).map((s) => s.id)
-    );
-  }
-
-  function toggleAssigningStudent(studentId: string) {
-    setAssigningStudentIds((prev) =>
-      prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId]
-    );
-  }
-
-  async function saveValueAssign() {
-    const fieldKey = assigningFieldKey;
-    const value = assigningValue;
-    if (!fieldKey || value === null) return;
-    const toUpdate = list.filter(
-      (s) => (s.custom_fields?.[fieldKey] === value) !== assigningStudentIds.includes(s.id)
-    );
-    setAssignFieldSaving(true);
-    try {
-      for (const s of toUpdate) {
-        const shouldHave = assigningStudentIds.includes(s.id);
-        const newCustomFields = { ...s.custom_fields };
-        if (shouldHave) {
-          newCustomFields[fieldKey] = value;
-        } else if (newCustomFields[fieldKey] === value) {
-          delete newCustomFields[fieldKey];
-        }
-        await fetch(`/api/admin/students/${s.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: s.name,
-            phone: s.phone_full ?? "",
-            customFields: newCustomFields,
-          }),
-        });
-      }
-      setList((prev) =>
-        prev.map((s) => {
-          const shouldHave = assigningStudentIds.includes(s.id);
-          const has = s.custom_fields?.[fieldKey] === value;
-          if (has === shouldHave) return s;
-          const newCustomFields = { ...s.custom_fields };
-          if (shouldHave) {
-            newCustomFields[fieldKey] = value;
-          } else if (newCustomFields[fieldKey] === value) {
-            delete newCustomFields[fieldKey];
-          }
-          return { ...s, custom_fields: newCustomFields };
-        })
-      );
-      if (activeStudent && toUpdate.some((s) => s.id === activeStudent.id)) {
-        const shouldHave = assigningStudentIds.includes(activeStudent.id);
-        const newCustomFields = { ...activeStudent.custom_fields };
-        if (shouldHave) {
-          newCustomFields[fieldKey] = value;
-        } else if (newCustomFields[fieldKey] === value) {
-          delete newCustomFields[fieldKey];
-        }
-        setActiveStudent({ ...activeStudent, custom_fields: newCustomFields });
-      }
-      setAssigningFieldKey(null);
-      setAssigningValue(null);
-    } finally {
-      setAssignFieldSaving(false);
-    }
-  }
-
-  function toggleNewClassTeacher(id: string) {
-    setNewClassTeacherIds((prev) =>
-      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
-    );
-  }
-
-  async function addClass() {
-    if (!newClassName.trim()) return;
-    setClassFormSaving(true);
-    try {
-      const res = await fetch("/api/admin/classes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: newClassName,
-          teacherIds: newClassTeacherIds,
-        }),
-      });
-      const data = await res.json();
-      if (data.status === "ok") {
-        const names = newClassTeacherIds
-          .map((id) => teachers.find((t) => t.id === id)?.name)
-          .filter((n): n is string => Boolean(n));
-        setClasses((prev) => [
-          ...prev,
-          {
-            id: data.class.id,
-            name: data.class.name,
-            sortOrder: data.class.sortOrder,
-            teacherIds: newClassTeacherIds,
-            teacherNames: names,
-          },
-        ]);
-        setNewClassName("");
-        setNewClassTeacherIds([]);
-      }
-    } finally {
-      setClassFormSaving(false);
-    }
-  }
-
-  async function addClassesBulk() {
-    const lines = bulkClassText
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length === 0) return;
-
-    const teacherByName = new Map(
-      teachers.map((t) => [t.name.trim().toLowerCase(), t] as const)
-    );
-
-    setBulkClassSaving(true);
-    setBulkClassResult(null);
-    try {
-      let created = 0;
-      const unmatched = new Set<string>();
-      for (const line of lines) {
-        const parts = line
-          .split(/\t|,/)
-          .map((p) => p.trim())
-          .filter(Boolean);
-        if (parts.length === 0) continue;
-        const [nameToken, ...teacherNames] = parts;
-        const matchedTeachers = teacherNames
-          .map((n) => {
-            const t = teacherByName.get(n.toLowerCase());
-            if (!t) unmatched.add(n);
-            return t;
-          })
-          .filter((t): t is Teacher => Boolean(t));
-        const names = expandClassRangeToken(nameToken);
-
-        for (const name of names) {
-          const res = await fetch("/api/admin/classes", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              name,
-              teacherIds: matchedTeachers.map((t) => t.id),
-            }),
-          });
-          const data = await res.json();
-          if (data.status === "ok") {
-            created += 1;
-            setClasses((prev) => [
-              ...prev,
-              {
-                id: data.class.id,
-                name: data.class.name,
-                sortOrder: data.class.sortOrder,
-                teacherIds: matchedTeachers.map((t) => t.id),
-                teacherNames: matchedTeachers.map((t) => t.name),
-              },
-            ]);
-          }
-        }
-      }
-      setBulkClassResult(
-        `${created}개 반을 추가했어요.` +
-          (unmatched.size > 0
-            ? ` 강사 이름을 찾지 못해 건너뛴 항목: ${[...unmatched].join(", ")}`
-            : "")
-      );
-      setBulkClassText("");
-    } finally {
-      setBulkClassSaving(false);
-    }
-  }
-
-  async function deleteClass(id: string) {
-    setClasses((prev) => prev.filter((c) => c.id !== id));
-    await fetch(`/api/admin/classes/${id}`, { method: "DELETE" });
-  }
-
-  async function reorderClasses(fromIndex: number, toIndex: number) {
-    if (fromIndex === toIndex) return;
-    const reordered = [...classes];
-    const [moved] = reordered.splice(fromIndex, 1);
-    reordered.splice(toIndex, 0, moved);
-    const updated = reordered.map((c, i) => ({ ...c, sortOrder: i }));
-    setClasses(updated);
-    await Promise.all(
-      updated.map((c) =>
-        fetch(`/api/admin/classes/${c.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: c.name, sortOrder: c.sortOrder }),
-        })
-      )
-    );
-  }
-
-  function openTeacherAssign(teacherId: string) {
-    if (assigningTeacherId === teacherId) {
-      setAssigningTeacherId(null);
-      return;
-    }
-    setAssigningTeacherId(teacherId);
-    setAssigningClassIds(
-      classes.filter((c) => c.teacherIds.includes(teacherId)).map((c) => c.id)
-    );
-  }
-
-  function toggleAssigningClass(classId: string) {
-    setAssigningClassIds((prev) =>
-      prev.includes(classId) ? prev.filter((id) => id !== classId) : [...prev, classId]
-    );
-  }
-
-  async function saveTeacherAssign() {
-    const teacherId = assigningTeacherId;
-    if (!teacherId) return;
-    const teacherName = teachers.find((t) => t.id === teacherId)?.name ?? "";
-    const toUpdate = classes.filter(
-      (c) => c.teacherIds.includes(teacherId) !== assigningClassIds.includes(c.id)
-    );
-    setAssignSaving(true);
-    try {
-      for (const c of toUpdate) {
-        const shouldHave = assigningClassIds.includes(c.id);
-        const newTeacherIds = shouldHave
-          ? [...c.teacherIds, teacherId]
-          : c.teacherIds.filter((id) => id !== teacherId);
-        await fetch(`/api/admin/classes/${c.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: c.name, teacherIds: newTeacherIds }),
-        });
-      }
-      setClasses((prev) =>
-        prev.map((c) => {
-          const shouldHave = assigningClassIds.includes(c.id);
-          const has = c.teacherIds.includes(teacherId);
-          if (has === shouldHave) return c;
-          return {
-            ...c,
-            teacherIds: shouldHave
-              ? [...c.teacherIds, teacherId]
-              : c.teacherIds.filter((id) => id !== teacherId),
-            teacherNames: shouldHave
-              ? [...c.teacherNames, teacherName]
-              : c.teacherNames.filter((n) => n !== teacherName),
-          };
-        })
-      );
-      setAssigningTeacherId(null);
-    } finally {
-      setAssignSaving(false);
-    }
-  }
-
-  async function addTeacher() {
-    if (!newTeacherName.trim()) return;
-    setClassFormSaving(true);
-    try {
-      const res = await fetch("/api/admin/teachers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newTeacherName }),
-      });
-      const data = await res.json();
-      if (data.status === "ok") {
-        setTeachers((prev) => [...prev, data.teacher]);
-        setNewTeacherName("");
-      }
-    } finally {
-      setClassFormSaving(false);
-    }
-  }
-
-  async function deleteTeacher(id: string) {
-    setTeachers((prev) => prev.filter((t) => t.id !== id));
-    setClasses((prev) =>
-      prev.map((c) =>
-        c.teacherIds.includes(id)
-          ? {
-              ...c,
-              teacherIds: c.teacherIds.filter((t) => t !== id),
-              teacherNames: c.teacherNames.filter((_, idx) => c.teacherIds[idx] !== id),
-            }
-          : c
-      )
-    );
-    setNewClassTeacherIds((prev) => prev.filter((t) => t !== id));
-    await fetch(`/api/admin/teachers/${id}`, { method: "DELETE" });
-  }
-
 
   async function saveStudentEdit() {
     if (!activeStudent) return;
@@ -2035,40 +1587,29 @@ export default function AdminClient({
           </div>
         </div>
 
-        <div
-          className={`flex flex-col gap-1 rounded-xl p-2 shadow-sm ${
-            isDark ? "border border-white/[0.06] bg-[#1c1f29]" : "border border-slate-200 bg-white"
-          }`}
-        >
-          <h3 className={`px-2 pt-1.5 pb-1 text-[13px] font-bold tracking-wide uppercase ${isDark ? "text-gray-500" : "text-slate-400"}`}>
-            학원 관리
-          </h3>
-          {(
-            [
-              { label: "시간표 관리", icon: GraduationCap, onClick: () => setClassManageOpen(true) },
-              { label: "원생 커스텀 필드", icon: Settings2, onClick: () => setFieldManageOpen(true) },
-              { label: "키오스크 제어", icon: Tablet, onClick: () => setKioskManageOpen(true) },
-              ...(academy.role === "owner" && canManageTeam(academy)
-                ? [{ label: "팀원 관리", icon: Users, onClick: () => setTeamManageOpen(true) }]
-                : []),
-            ]
-          ).map((row) => {
-            const Icon = row.icon;
-            return (
-              <button
-                key={row.label}
-                type="button"
-                onClick={row.onClick}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
-                  isDark ? "text-gray-300 hover:bg-[#262a34] hover:text-white" : "text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                <Icon className={`size-[18px] ${isDark ? "text-gray-500" : "text-slate-400"}`} />
-                {row.label}
-              </button>
-            );
-          })}
-        </div>
+        {academy.role === "owner" && canManageTeam(academy) && (
+          <div
+            className={`flex flex-col gap-1 rounded-xl p-2 shadow-sm ${
+              isDark ? "border border-white/[0.06] bg-[#1c1f29]" : "border border-slate-200 bg-white"
+            }`}
+          >
+            <h3
+              className={`px-2 pt-1.5 pb-1 text-[13px] font-bold tracking-wide uppercase ${isDark ? "text-gray-500" : "text-slate-400"}`}
+            >
+              학원 관리
+            </h3>
+            <button
+              type="button"
+              onClick={() => setTeamManageOpen(true)}
+              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                isDark ? "text-gray-300 hover:bg-[#262a34] hover:text-white" : "text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <Users className={`size-[18px] ${isDark ? "text-gray-500" : "text-slate-400"}`} />
+              팀원 관리
+            </button>
+          </div>
+        )}
 
         <div className="mt-2 flex flex-col items-center gap-2.5 pt-1 text-center">
           <div className={`flex items-center gap-2 text-sm font-medium ${isDark ? "text-gray-300" : "text-slate-600"}`}>
@@ -2346,500 +1887,8 @@ export default function AdminClient({
         </SheetContent>
       </Sheet>
 
-      <Sheet open={kioskManageOpen} onOpenChange={setKioskManageOpen}>
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>키오스크 제어</SheetTitle>
-            <SheetDescription>태블릿 브라우저에 이 주소를 띄워두세요</SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-col gap-3 px-4 pb-4">
-            <div className="flex items-center gap-2 rounded-xl bg-muted p-2 pl-3">
-              <a
-                href={kioskUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 truncate font-mono text-xs text-foreground hover:underline"
-              >
-                {kioskUrl}
-              </a>
-              <Button onClick={copyLink} size="icon-sm" variant="secondary" className="shrink-0">
-                {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-              </Button>
-            </div>
-            <div className="flex flex-col gap-2 rounded-xl bg-muted p-2">
-              <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-                <Hash className="size-3.5 text-primary" />
-                체크인 인증 방식
-              </div>
-              <div className="flex gap-1.5">
-                {(
-                  [
-                    { mode: "phone_last4" as const, title: "전화번호 뒷 4자리" },
-                    { mode: "chosung" as const, title: "이름 초성" },
-                  ]
-                ).map((opt) => {
-                  const selected = checkinMode === opt.mode;
-                  return (
-                    <button
-                      key={opt.mode}
-                      onClick={() => changeCheckinMode(opt.mode)}
-                      disabled={modeSaving}
-                      className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
-                        selected
-                          ? "bg-card text-primary shadow-sm ring-1 ring-border/50"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {opt.title}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
 
-      <Sheet open={fieldManageOpen} onOpenChange={setFieldManageOpen}>
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>추가 정보 필드 관리</SheetTitle>
-            <SheetDescription>
-              학원에 필요한 항목(급수, 픽업여부 등)을 직접 만들어 쓰세요.
-            </SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-col gap-4 px-4 pb-4">
-            <div className="flex flex-col divide-y divide-border/60 rounded-2xl bg-muted/30">
-              {fieldDefs.length === 0 && (
-                <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                  아직 만든 필드가 없어요
-                </p>
-              )}
-              {fieldDefs.map((f) => (
-                <div key={f.id} className="flex flex-col gap-2 px-3 py-2.5">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">{f.label}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {f.field_type === "text"
-                          ? "텍스트"
-                          : f.field_type === "select"
-                            ? `선택목록 (${(f.options ?? []).join(", ")})`
-                            : "체크박스"}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      {f.field_type === "select" && editingFieldId !== f.id && (
-                        <>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => {
-                              setFieldAssignOpenId((prev) => (prev === f.id ? null : f.id));
-                              setAssigningFieldKey(null);
-                              setAssigningValue(null);
-                            }}
-                          >
-                            <Users className="size-3.5 text-muted-foreground" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => startEditFieldOptions(f)}
-                          >
-                            <Pencil className="size-3.5 text-muted-foreground" />
-                          </Button>
-                        </>
-                      )}
-                      <Button variant="ghost" size="icon-sm" onClick={() => deleteFieldDef(f.id)}>
-                        <Trash2 className="size-3.5 text-muted-foreground" />
-                      </Button>
-                    </div>
-                  </div>
-                  {editingFieldId === f.id && (
-                    <div className="flex flex-col gap-1.5">
-                      <Input
-                        value={editingFieldOptions}
-                        onChange={(e) => setEditingFieldOptions(e.target.value)}
-                        placeholder="선택지를 쉼표로 구분 (예: 초급,중급,고급)"
-                      />
-                      <div className="flex justify-end gap-1.5">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setEditingFieldId(null)}
-                        >
-                          취소
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={fieldOptionsSaving || !editingFieldOptions.trim()}
-                          onClick={() => saveFieldOptions(f.id)}
-                        >
-                          저장
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                  {fieldAssignOpenId === f.id && (
-                    <div className="flex flex-col gap-2 rounded-xl bg-background p-2.5">
-                      <p className="text-xs text-muted-foreground">
-                        값을 고르면 그 값을 가질 학생을 다중 선택할 수 있어요
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {(f.options ?? []).map((opt) => {
-                          const active = assigningFieldKey === f.key && assigningValue === opt;
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => openValueAssign(f.key, opt)}
-                              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                active
-                                  ? "bg-primary text-primary-foreground"
-                                  : "bg-muted text-muted-foreground hover:text-foreground"
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {assigningFieldKey === f.key && assigningValue && (
-                        <div className="flex flex-col gap-2 rounded-xl border border-border/60 p-2">
-                          <p className="text-xs font-semibold text-foreground">
-                            &ldquo;{assigningValue}&rdquo; 학생 선택 ({assigningStudentIds.length}명)
-                          </p>
-                          <Input
-                            value={assignFieldQuery}
-                            onChange={(e) => setAssignFieldQuery(e.target.value)}
-                            placeholder="이름으로 검색"
-                            className="h-8 text-xs"
-                          />
-                          <ScrollArea className="h-48 pr-2">
-                            <div className="flex flex-col gap-0.5">
-                              {list
-                                .filter((s) => s.name.includes(assignFieldQuery))
-                                .map((s) => {
-                                  const currentValue = s.custom_fields?.[f.key];
-                                  return (
-                                    <label
-                                      key={s.id}
-                                      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/60"
-                                    >
-                                      <Checkbox
-                                        checked={assigningStudentIds.includes(s.id)}
-                                        onCheckedChange={() => toggleAssigningStudent(s.id)}
-                                      />
-                                      <span className="flex-1 truncate text-foreground">
-                                        {s.name}
-                                      </span>
-                                      {currentValue !== undefined &&
-                                        currentValue !== assigningValue &&
-                                        currentValue !== "" && (
-                                          <span className="shrink-0 text-[10px] text-muted-foreground">
-                                            현재: {String(currentValue)}
-                                          </span>
-                                        )}
-                                    </label>
-                                  );
-                                })}
-                            </div>
-                          </ScrollArea>
-                          <Button
-                            size="sm"
-                            onClick={saveValueAssign}
-                            disabled={assignFieldSaving}
-                            className="self-end"
-                          >
-                            저장
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
 
-            <Separator />
-
-            <div className="flex flex-col gap-2">
-              <Label>새 필드 추가</Label>
-              <Input
-                value={newFieldLabel}
-                onChange={(e) => setNewFieldLabel(e.target.value)}
-                placeholder="필드명 (예: 급수)"
-              />
-              <div className="flex items-center gap-0.5 self-start rounded-full bg-muted/60 p-1">
-                {(
-                  [
-                    { key: "text" as const, label: "텍스트" },
-                    { key: "select" as const, label: "선택목록" },
-                    { key: "checkbox" as const, label: "체크박스" },
-                  ]
-                ).map((t) => (
-                  <button
-                    key={t.key}
-                    onClick={() => setNewFieldType(t.key)}
-                    className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                      newFieldType === t.key
-                        ? "bg-background text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-              {newFieldType === "select" && (
-                <Input
-                  value={newFieldOptions}
-                  onChange={(e) => setNewFieldOptions(e.target.value)}
-                  placeholder="선택지를 쉼표로 구분 (예: 초급,중급,고급)"
-                />
-              )}
-              <Button
-                onClick={addFieldDef}
-                disabled={fieldSaving || !newFieldLabel.trim()}
-                className="self-end"
-              >
-                추가
-              </Button>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
-
-      <Sheet open={classManageOpen} onOpenChange={setClassManageOpen}>
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>반 · 강사 관리</SheetTitle>
-            <SheetDescription>반을 만들고 담당 강사를 배정하세요.</SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-col gap-4 px-4 pb-4">
-            <div className="flex flex-col gap-2">
-              <Label>강사</Label>
-              <div className="flex flex-col divide-y divide-border/60 rounded-2xl bg-muted/30">
-                {teachers.length === 0 && (
-                  <p className="px-3 py-4 text-center text-sm text-muted-foreground">
-                    등록된 강사가 없어요
-                  </p>
-                )}
-                {teachers.map((t) => {
-                  const count = classes.filter((c) => c.teacherIds.includes(t.id)).length;
-                  return (
-                    <div key={t.id} className="flex flex-col">
-                      <div className="flex items-center justify-between px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() => openTeacherAssign(t.id)}
-                          className="flex flex-1 items-center gap-2 text-left"
-                        >
-                          <span className="text-sm text-foreground">{t.name}</span>
-                          <span className="text-xs text-muted-foreground">
-                            담당 {count}개 반
-                          </span>
-                        </button>
-                        <Button variant="ghost" size="icon-sm" onClick={() => deleteTeacher(t.id)}>
-                          <X className="size-3.5 text-muted-foreground" />
-                        </Button>
-                      </div>
-                      {assigningTeacherId === t.id && (
-                        <div className="flex flex-col gap-2 bg-muted/50 px-3 py-3">
-                          <p className="text-xs text-muted-foreground">
-                            {t.name} 강사가 담당할 반을 선택하세요
-                          </p>
-                          {classes.length === 0 ? (
-                            <p className="text-xs text-muted-foreground">
-                              먼저 아래에서 반을 추가해주세요
-                            </p>
-                          ) : (
-                            <div className="flex flex-wrap gap-1.5">
-                              {classes.map((c) => {
-                                const selected = assigningClassIds.includes(c.id);
-                                return (
-                                  <button
-                                    key={c.id}
-                                    type="button"
-                                    onClick={() => toggleAssigningClass(c.id)}
-                                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                      selected
-                                        ? "bg-primary text-primary-foreground"
-                                        : "bg-background text-muted-foreground hover:text-foreground"
-                                    }`}
-                                  >
-                                    {c.name}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-                          <Button
-                            size="sm"
-                            onClick={saveTeacherAssign}
-                            disabled={assignSaving}
-                            className="self-end"
-                          >
-                            저장
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="flex gap-2">
-                <Input
-                  value={newTeacherName}
-                  onChange={(e) => setNewTeacherName(e.target.value)}
-                  placeholder="강사 이름"
-                  className="flex-1"
-                />
-                <Button
-                  onClick={addTeacher}
-                  disabled={classFormSaving || !newTeacherName.trim()}
-                >
-                  추가
-                </Button>
-              </div>
-            </div>
-
-            <Separator />
-
-            <div className="flex flex-col gap-2">
-              <Label>반</Label>
-              {classes.length > 1 && (
-                <p className="text-xs text-muted-foreground">
-                  왼쪽의 ⠿ 아이콘을 드래그하면 순서를 바꿀 수 있어요
-                </p>
-              )}
-              <div className="flex flex-col divide-y divide-border/60 rounded-2xl bg-muted/30">
-                {classes.length === 0 && (
-                  <p className="px-3 py-4 text-center text-sm text-muted-foreground">
-                    등록된 반이 없어요
-                  </p>
-                )}
-                {classes.map((c, i) => (
-                  <div
-                    key={c.id}
-                    draggable
-                    onDragStart={() => setDraggingClassIndex(i)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => {
-                      if (draggingClassIndex !== null) reorderClasses(draggingClassIndex, i);
-                      setDraggingClassIndex(null);
-                    }}
-                    onDragEnd={() => setDraggingClassIndex(null)}
-                    className={`flex items-center justify-between px-3 py-2 transition-opacity ${
-                      draggingClassIndex === i ? "opacity-40" : ""
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground/50 active:cursor-grabbing" />
-                      <div>
-                        <p className="text-sm text-foreground">{c.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {c.teacherNames.length > 0
-                            ? c.teacherNames.join(", ")
-                            : "담당 강사 미배정"}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-0.5">
-                      <Button variant="ghost" size="icon-sm" onClick={() => deleteClass(c.id)}>
-                        <X className="size-3.5 text-muted-foreground" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <Input
-                value={newClassName}
-                onChange={(e) => setNewClassName(e.target.value)}
-                placeholder="반 이름 (예: 중등부 A반)"
-              />
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  담당 강사 (여러 명 선택 가능)
-                </Label>
-                {teachers.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">
-                    먼저 위에서 강사를 등록해주세요
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {teachers.map((t) => {
-                      const selected = newClassTeacherIds.includes(t.id);
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => toggleNewClassTeacher(t.id)}
-                          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                            selected
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-muted text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          {t.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-              <Button
-                onClick={addClass}
-                disabled={classFormSaving || !newClassName.trim()}
-                className="self-end"
-              >
-                추가
-              </Button>
-
-              <button
-                type="button"
-                onClick={() => setBulkClassOpen((v) => !v)}
-                className="self-start text-xs font-semibold text-primary hover:underline"
-              >
-                {bulkClassOpen ? "여러 개 한번에 추가 닫기" : "반이 많나요? 여러 개 한번에 추가하기"}
-              </button>
-
-              {bulkClassOpen && (
-                <div className="flex flex-col gap-2 rounded-2xl bg-muted/30 p-3">
-                  <p className="text-xs text-muted-foreground">
-                    한 줄에 반 하나씩, 반이름과 담당 강사를 쉼표로 구분해서
-                    적어주세요 (엑셀에서 복사해온 경우 탭으로 구분돼 있어도 돼요).
-                    쉼표 앞뒤에 띄어쓰기가 있어도 없어도 상관없어요. 강사 이름은
-                    위에 등록된 이름과 똑같아야 매칭돼요.
-                    <br />
-                    같은 요일에 시간대별로 반이 이어질 땐 <b>월2~월6</b> 처럼 쓰면
-                    월요일 2시~6시 반이 한 번에 만들어져요.
-                  </p>
-                  <textarea
-                    value={bulkClassText}
-                    onChange={(e) => setBulkClassText(e.target.value)}
-                    placeholder={"월2~월6, 홍길동, 김민수\n중등부 A반, 이영희"}
-                    rows={5}
-                    className="rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring"
-                  />
-                  {bulkClassResult && (
-                    <p className="text-xs text-muted-foreground">{bulkClassResult}</p>
-                  )}
-                  <Button
-                    size="sm"
-                    onClick={addClassesBulk}
-                    disabled={bulkClassSaving || !bulkClassText.trim()}
-                    className="self-end"
-                  >
-                    {bulkClassSaving ? "추가 중..." : "일괄 추가"}
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
 
       <Sheet
         open={addStudentOpen}
