@@ -1767,15 +1767,21 @@ export default function AdminClient({
       <>
       <div className="flex items-center justify-between gap-2 pt-4 pb-2">
         <div className="flex items-baseline gap-1.5">
-          <span className="text-2xl font-extrabold tracking-tight text-white">전체</span>
-          <span className="text-2xl font-extrabold text-blue-400">{list.length}</span>
-          <span className="text-xs font-medium text-gray-400">명</span>
+          <span className={`text-2xl font-extrabold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
+            전체
+          </span>
+          <span className={`text-2xl font-extrabold ${isDark ? "text-blue-400" : "text-blue-600"}`}>
+            {list.length}
+          </span>
+          <span className={`text-xs font-medium ${isDark ? "text-gray-400" : "text-slate-500"}`}>명</span>
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setUploadOpen(true)}
-            className="flex h-9 items-center gap-1 rounded-lg bg-[#181b25] px-3 text-xs font-bold text-[#c3c5d9] transition-colors hover:text-white"
+            className={`flex h-9 items-center gap-1 rounded-lg px-3 text-xs font-bold transition-colors ${
+              isDark ? "bg-[#181b25] text-[#c3c5d9] hover:text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
           >
             <UploadCloud className="size-4" />
             엑셀 등록
@@ -1783,7 +1789,9 @@ export default function AdminClient({
           <button
             type="button"
             onClick={() => setAddStudentOpen(true)}
-            className="flex h-9 items-center gap-1 rounded-lg bg-[#0052ff] px-3.5 text-xs font-bold text-white shadow-md transition-transform active:scale-95"
+            className={`flex h-9 items-center gap-1 rounded-lg px-3.5 text-xs font-bold text-white shadow-md transition-transform active:scale-95 ${
+              isDark ? "bg-[#0052ff]" : "bg-blue-600 hover:bg-blue-700"
+            }`}
           >
             <Plus className="size-[18px]" />
             원생 등록
@@ -1792,13 +1800,19 @@ export default function AdminClient({
       </div>
 
       <div className="flex flex-col gap-2">
-        <div className="relative flex h-10 w-full items-center rounded-lg bg-[#181b25] px-3 shadow-inner">
-          <Search className="mr-2 size-[18px] shrink-0 text-gray-400" />
+        <div
+          className={`relative flex h-10 w-full items-center rounded-lg px-3 shadow-inner ${
+            isDark ? "bg-[#181b25]" : "border border-slate-200 bg-white shadow-none"
+          }`}
+        >
+          <Search className={`mr-2 size-[18px] shrink-0 ${isDark ? "text-gray-400" : "text-slate-400"}`} />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="이름 또는 학부모 번호 4자리 검색"
-            className="w-full bg-transparent text-sm text-white placeholder:text-gray-500 outline-none"
+            className={`w-full bg-transparent text-sm outline-none ${
+              isDark ? "text-white placeholder:text-gray-500" : "text-slate-900 placeholder:text-slate-400"
+            }`}
           />
         </div>
         <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
@@ -1814,7 +1828,13 @@ export default function AdminClient({
               type="button"
               onClick={() => setRosterFilter(f.key)}
               className={`h-7 shrink-0 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors ${
-                rosterFilter === f.key ? "bg-[#0052ff] text-white shadow-sm" : "bg-[#1c1f29] text-[#c3c5d9]"
+                rosterFilter === f.key
+                  ? isDark
+                    ? "bg-[#0052ff] text-white shadow-sm"
+                    : "bg-blue-600 text-white shadow-sm"
+                  : isDark
+                    ? "bg-[#1c1f29] text-[#c3c5d9]"
+                    : "border border-slate-200 bg-white text-slate-600"
               }`}
             >
               {f.label} {f.count}
@@ -1823,7 +1843,11 @@ export default function AdminClient({
         </div>
       </div>
 
-      <div className="mt-2 flex items-center justify-between px-3 py-1 text-[10px] font-bold tracking-wide text-[#8d90a2] uppercase">
+      <div
+        className={`mt-2 flex items-center justify-between px-3 py-1 text-[10px] font-bold tracking-wide uppercase ${
+          isDark ? "text-[#8d90a2]" : "text-slate-400"
+        }`}
+      >
         <span className="w-16">원생명</span>
         <div className="flex flex-1 items-center justify-between px-2">
           <span>급수 / 분반</span>
@@ -1834,7 +1858,7 @@ export default function AdminClient({
 
       <div className="flex flex-col gap-1 pb-6">
         {rosterRows.length === 0 ? (
-          <p className="py-10 text-center text-sm text-gray-500">
+          <p className={`py-10 text-center text-sm ${isDark ? "text-gray-500" : "text-slate-400"}`}>
             {query.trim() ? "일치하는 원생이 없어요" : "등록된 원생이 없어요"}
           </p>
         ) : (
@@ -1845,34 +1869,48 @@ export default function AdminClient({
             return (
               <div
                 key={s.id}
-                className="flex h-11 items-center justify-between rounded-lg bg-[#181b25] px-3 transition-colors active:bg-[#262a34]"
+                className={`flex h-11 items-center justify-between rounded-lg px-3 transition-colors ${
+                  isDark ? "bg-[#181b25] active:bg-[#262a34]" : "border border-slate-200/80 bg-white active:bg-slate-50"
+                }`}
               >
                 <div className="w-16 shrink-0">
-                  <span className="truncate text-sm font-bold text-white">{s.name}</span>
+                  <span className={`truncate text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                    {s.name}
+                  </span>
                 </div>
                 <div className="flex min-w-0 flex-1 items-center justify-between px-2">
                   <div className="flex items-center gap-1.5 truncate">
                     {level && (
-                      <span className="rounded bg-[#31353f] px-1.5 py-0.5 text-[11px] font-bold text-[#b7c4ff]">
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${
+                          isDark ? "bg-[#31353f] text-[#b7c4ff]" : "bg-blue-50 text-blue-600"
+                        }`}
+                      >
                         {level}
                       </span>
                     )}
-                    <span className="truncate text-xs text-[#c3c5d9]">{studentClassName ?? "반 미배정"}</span>
+                    <span className={`truncate text-xs ${isDark ? "text-[#c3c5d9]" : "text-slate-500"}`}>
+                      {studentClassName ?? "반 미배정"}
+                    </span>
                     {s.status === "paused" && (
                       <Badge variant="secondary" className="h-4.5 shrink-0 px-1.5 text-[10px]">
                         휴원
                       </Badge>
                     )}
                   </div>
-                  <div className="flex items-center gap-1 font-mono text-xs text-[#c3c5d9]">
-                    <Phone className="size-3 text-[#8d90a2]" />
+                  <div
+                    className={`flex items-center gap-1 font-mono text-xs ${isDark ? "text-[#c3c5d9]" : "text-slate-500"}`}
+                  >
+                    <Phone className={`size-3 ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`} />
                     {s.phone_last4}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => startEditStudent(s)}
-                  className="flex size-8 shrink-0 items-center justify-end text-[#8d90a2] hover:text-[#b7c4ff]"
+                  className={`flex size-8 shrink-0 items-center justify-end transition-colors ${
+                    isDark ? "text-[#8d90a2] hover:text-[#b7c4ff]" : "text-slate-400 hover:text-blue-600"
+                  }`}
                 >
                   <MoreVertical className="size-[18px]" />
                 </button>
@@ -2067,12 +2105,20 @@ export default function AdminClient({
       <Sheet open={!!activeStudent} onOpenChange={(open) => !open && setActiveStudent(null)}>
         <SheetContent
           side="bottom"
-          className="mx-auto max-w-lg rounded-t-2xl border-[#293244] bg-[#131823] text-white"
+          className={`mx-auto max-w-lg rounded-t-2xl ${
+            isDark ? "border-[#293244] bg-[#131823] text-white" : "border-slate-200 bg-white text-slate-900"
+          }`}
         >
           <SheetHeader className="text-left">
-            <SheetTitle className="text-xl font-bold text-white">원생 정보 수정</SheetTitle>
+            <SheetTitle className={`text-xl font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+              원생 정보 수정
+            </SheetTitle>
             {activeStudent && (
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-blue-500/20 bg-blue-500/10 px-2.5 py-0.5 text-sm font-semibold text-blue-400">
+              <span
+                className={`inline-flex w-fit items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-sm font-semibold ${
+                  isDark ? "border-blue-500/20 bg-blue-500/10 text-blue-400" : "border-blue-100 bg-blue-50 text-blue-700"
+                }`}
+              >
                 {activeStudent.name}
                 {(editClassId || editLevel) &&
                   ` (${[classes.find((c) => c.id === editClassId)?.name, editLevel].filter(Boolean).join(" · ")})`}
@@ -2083,30 +2129,44 @@ export default function AdminClient({
             <div className="flex flex-col gap-4 px-4 pb-4">
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-sm font-medium text-[#c3c5d9]">학부모 전화번호</Label>
-                  <span className="text-xs font-medium text-blue-400">키오스크 번호 자동 연동</span>
+                  <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
+                    학부모 전화번호
+                  </Label>
+                  <span className={`text-xs font-medium ${isDark ? "text-blue-400" : "text-blue-600"}`}>
+                    키오스크 번호 자동 연동
+                  </span>
                 </div>
                 <Input
                   value={editPhone}
                   onChange={(e) => setEditPhone(formatPhone(e.target.value))}
                   placeholder="010-0000-0000"
-                  className="border-[#333b4e] bg-[#0d111a] text-white placeholder:text-[#8d90a2]"
+                  className={
+                    isDark
+                      ? "border-[#333b4e] bg-[#0d111a] text-white placeholder:text-[#8d90a2]"
+                      : "border-slate-200 bg-slate-100 text-slate-900 placeholder:text-slate-400"
+                  }
                 />
                 {editError && (
-                  <p className="text-xs text-rose-400">전화번호(4자리 이상)를 확인해주세요</p>
+                  <p className="text-xs text-rose-500">전화번호(4자리 이상)를 확인해주세요</p>
                 )}
-                <p className="pl-0.5 text-xs text-[#8d90a2]">
+                <p className={`pl-0.5 text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
                   뒷 4자리가 키오스크 출석 번호로 자동 연동됩니다.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-sm font-medium text-[#c3c5d9]">반 / 클래스</Label>
+                  <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
+                    반 / 클래스
+                  </Label>
                   <Select
                     value={editClassId || "none"}
                     onValueChange={(v) => setEditClassId(v === "none" ? "" : (v as string))}
                   >
-                    <SelectTrigger className="w-full border-[#333b4e] bg-[#0d111a] text-white">
+                    <SelectTrigger
+                      className={`w-full ${
+                        isDark ? "border-[#333b4e] bg-[#0d111a] text-white" : "border-slate-200 bg-slate-100 text-slate-900"
+                      }`}
+                    >
                       <SelectValue placeholder="미배정">
                         {editClassId ? classes.find((c) => c.id === editClassId)?.name : "미배정"}
                       </SelectValue>
@@ -2122,12 +2182,18 @@ export default function AdminClient({
                   </Select>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-sm font-medium text-[#c3c5d9]">레벨 / 급수</Label>
+                  <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
+                    레벨 / 급수
+                  </Label>
                   <Select
                     value={editLevel || "none"}
                     onValueChange={(v) => setEditLevel(v === "none" ? "" : (v as string))}
                   >
-                    <SelectTrigger className="w-full border-[#333b4e] bg-[#0d111a] text-white">
+                    <SelectTrigger
+                      className={`w-full ${
+                        isDark ? "border-[#333b4e] bg-[#0d111a] text-white" : "border-slate-200 bg-slate-100 text-slate-900"
+                      }`}
+                    >
                       <SelectValue placeholder="미지정">{editLevel || "미지정"}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -2147,7 +2213,11 @@ export default function AdminClient({
                   type="button"
                   variant="ghost"
                   onClick={() => activeStudent && openComposer(activeStudent, "regular_feedback")}
-                  className="justify-start gap-1.5 text-[#b7c4ff] hover:bg-[#1c2333] hover:text-white"
+                  className={
+                    isDark
+                      ? "justify-start gap-1.5 text-[#b7c4ff] hover:bg-[#1c2333] hover:text-white"
+                      : "justify-start gap-1.5 text-blue-600 hover:bg-blue-50"
+                  }
                 >
                   <Sparkles className="size-4" />
                   메시지 작성
@@ -2157,7 +2227,9 @@ export default function AdminClient({
               <Button
                 onClick={saveStudentEdit}
                 disabled={editSaving}
-                className="h-12 rounded-xl bg-[#0052ff] text-base font-bold text-white shadow-lg shadow-blue-600/30 hover:bg-blue-600"
+                className={`h-12 rounded-xl text-base font-bold text-white shadow-lg ${
+                  isDark ? "bg-[#0052ff] shadow-blue-600/30 hover:bg-blue-600" : "bg-blue-600 shadow-blue-600/20 hover:bg-blue-700"
+                }`}
               >
                 <Check className="size-5" />
                 수정 완료
@@ -2170,11 +2242,11 @@ export default function AdminClient({
                       type="button"
                       className="flex flex-col items-center justify-center gap-1 py-1 text-center"
                     >
-                      <span className="flex items-center gap-1.5 text-sm font-medium text-rose-400 hover:text-rose-300">
+                      <span className="flex items-center gap-1.5 text-sm font-medium text-rose-500 hover:text-rose-400">
                         <Trash2 className="size-4" />
                         원생 퇴원 처리
                       </span>
-                      <span className="text-xs text-[#8d90a2]">
+                      <span className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
                         퇴원 시 출석 명단 및 키오스크에서 제외됩니다.
                       </span>
                     </button>
