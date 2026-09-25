@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CHOSUNG_LIST, getChosung } from "@/lib/chosung";
 
 type Student = { id: string; name: string };
@@ -19,6 +19,12 @@ type TodayCheckin = {
   notificationStatus: "sent" | "failed" | null;
   notificationError: string | null;
 };
+type Toast =
+  | { variant: "success"; name: string; time: string }
+  | { variant: "error"; message: string };
+type Modal =
+  | { type: "multiple"; students: Student[] }
+  | { type: "duplicate"; student: Student; count: number };
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("ko-KR", {
@@ -45,7 +51,7 @@ function TodayLog({
 
   return (
     <div
-      className="fixed inset-0 z-20 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-30 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center"
       onClick={onClose}
     >
       <div
@@ -88,18 +94,12 @@ function TodayLog({
                       {formatTime(c.checkedInAt)}
                     </span>
                     {c.notificationStatus === "sent" && (
-                      <span
-                        className="text-[#7bd0ff]"
-                        title="알림톡 발송됨"
-                      >
+                      <span className="text-[#7bd0ff]" title="알림톡 발송됨">
                         ✓
                       </span>
                     )}
                     {c.notificationStatus === "failed" && (
-                      <span
-                        className="text-rose-400"
-                        title="알림톡 발송 실패"
-                      >
+                      <span className="text-rose-400" title="알림톡 발송 실패">
                         ⚠
                       </span>
                     )}
@@ -116,41 +116,6 @@ function TodayLog({
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-function Keypad({
-  onDigit,
-  onBackspace,
-  disabled,
-}: {
-  onDigit: (d: string) => void;
-  onBackspace: () => void;
-  disabled: boolean;
-}) {
-  const keyClass =
-    "key-btn h-20 sm:h-24 md:h-28 rounded-2xl bg-[#262a34] shadow-md flex items-center justify-center font-bold text-[#dfe2ef] text-3xl sm:text-4xl md:text-5xl transition-all duration-100 active:scale-95 active:bg-[#0052ff] active:text-white disabled:opacity-40";
-
-  return (
-    <div className="grid w-full grid-cols-3 gap-3 sm:gap-4 md:gap-5">
-      {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
-        <button key={d} onClick={() => onDigit(d)} disabled={disabled} className={keyClass}>
-          <span className="leading-none tabular-nums">{d}</span>
-        </button>
-      ))}
-      <button
-        onClick={onBackspace}
-        disabled={disabled}
-        className="h-20 rounded-2xl bg-[#1c1f29] text-[#c3c5d9] shadow-md flex flex-col items-center justify-center gap-1 transition-all duration-100 active:scale-95 active:bg-[#31353f] active:text-white disabled:opacity-40 sm:h-24 md:h-28"
-      >
-        <span className="text-2xl leading-none sm:text-3xl">⌫</span>
-        <span className="text-xs font-bold leading-none sm:text-sm">지우기</span>
-      </button>
-      <button onClick={() => onDigit("0")} disabled={disabled} className={keyClass}>
-        <span className="leading-none tabular-nums">0</span>
-      </button>
-      <div />
     </div>
   );
 }
@@ -184,9 +149,7 @@ function ChosungPicker({
           <span className="text-4xl font-extrabold text-[#b7c4ff]">
             {pending.name}
           </span>
-          <span className="text-lg font-bold text-[#8d90a2]">
-            님 맞나요?
-          </span>
+          <span className="text-lg font-bold text-[#8d90a2]">님 맞나요?</span>
         </p>
         <div className="flex w-full flex-col items-center gap-2">
           <button
@@ -266,10 +229,13 @@ export default function KioskPage() {
   const [roster, setRoster] = useState<Student[] | null>(null);
   const [digits, setDigits] = useState("");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
-  const [showLog, setShowLog] = useState(false);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [modal, setModal] = useState<Modal | null>(null);
   const [resetKey, setResetKey] = useState(0);
+  const [showLog, setShowLog] = useState(false);
   const [clock, setClock] = useState<string | null>(null);
+  const autoSubmitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     function tick() {
@@ -303,10 +269,31 @@ export default function KioskPage() {
       .catch(() => setRoster([]));
   }, [checkinMode, slug]);
 
-  function reset() {
-    setDigits("");
-    setResult(null);
-    setResetKey((k) => k + 1);
+  function flashToast(next: Toast) {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast(next);
+    toastTimer.current = setTimeout(() => setToast(null), 4000);
+  }
+
+  function applyResult(data: Result) {
+    if (data.status === "single") {
+      flashToast({
+        variant: "success",
+        name: data.student.name,
+        time: formatTime(data.checkedInAt),
+      });
+      setModal(null);
+    } else if (data.status === "multiple") {
+      setModal({ type: "multiple", students: data.students });
+    } else if (data.status === "duplicate_confirm") {
+      setModal({ type: "duplicate", student: data.student, count: data.count });
+    } else if (data.status === "not_found") {
+      flashToast({ variant: "error", message: "등록된 번호를 찾을 수 없어요" });
+      setModal(null);
+    } else {
+      flashToast({ variant: "error", message: "잠시 후 다시 시도해주세요" });
+      setModal(null);
+    }
   }
 
   async function submitLast4(last4: string) {
@@ -318,15 +305,12 @@ export default function KioskPage() {
         body: JSON.stringify({ slug, last4 }),
       });
       const data: Result = await res.json();
-      setResult(data);
-      if (data.status !== "multiple" && data.status !== "duplicate_confirm") {
-        setTimeout(reset, 2500);
-      }
+      applyResult(data);
     } catch {
-      setResult({ status: "invalid" });
-      setTimeout(reset, 2500);
+      flashToast({ variant: "error", message: "잠시 후 다시 시도해주세요" });
     } finally {
       setLoading(false);
+      setDigits("");
     }
   }
 
@@ -339,37 +323,43 @@ export default function KioskPage() {
         body: JSON.stringify({ slug, studentId, force }),
       });
       const data: Result = await res.json();
-      setResult(data);
-      if (data.status !== "duplicate_confirm") {
-        setTimeout(reset, 2500);
-      }
+      applyResult(data);
     } catch {
-      setResult({ status: "invalid" });
-      setTimeout(reset, 2500);
+      flashToast({ variant: "error", message: "잠시 후 다시 시도해주세요" });
+      setModal(null);
     } finally {
       setLoading(false);
+      setResetKey((k) => k + 1);
     }
   }
 
-  function pressDigit(d: string) {
-    if (loading || result) return;
-    const next = digits + d;
-    setDigits(next);
-    if (next.length === 4) {
-      submitLast4(next);
-    }
+  function pushDigit(d: string) {
+    if (loading || modal) return;
+    setDigits((prev) => {
+      if (prev.length >= 4) return prev;
+      const next = prev + d;
+      if (next.length === 4) {
+        if (autoSubmitTimer.current) clearTimeout(autoSubmitTimer.current);
+        autoSubmitTimer.current = setTimeout(() => submitLast4(next), 250);
+      }
+      return next;
+    });
   }
 
   function backspace() {
-    if (loading || result) return;
-    setDigits(digits.slice(0, -1));
+    if (loading || modal) return;
+    if (autoSubmitTimer.current) clearTimeout(autoSubmitTimer.current);
+    setDigits((prev) => prev.slice(0, -1));
   }
 
-  useEffect(() => {
-    if (result?.status !== "duplicate_confirm") return;
-    const t = setTimeout(reset, 8000);
-    return () => clearTimeout(t);
-  }, [result]);
+  function submitNow() {
+    if (loading || modal || digits.length !== 4) return;
+    if (autoSubmitTimer.current) clearTimeout(autoSubmitTimer.current);
+    submitLast4(digits);
+  }
+
+  const keyClass =
+    "h-20 sm:h-24 md:h-28 rounded-2xl bg-[#262a34] shadow-md flex items-center justify-center font-bold text-[#dfe2ef] text-3xl sm:text-4xl md:text-5xl transition-all duration-100 active:scale-95 active:bg-[#0052ff] active:text-white disabled:opacity-40";
 
   return (
     <div
@@ -383,7 +373,7 @@ export default function KioskPage() {
     >
       <div className="pointer-events-none absolute -top-40 left-1/2 h-96 w-[36rem] -translate-x-1/2 rounded-full bg-[#0052ff]/10 blur-[120px]" />
 
-      <div className="relative z-10 flex w-full max-w-2xl items-center justify-between pb-6">
+      <div className="relative z-10 flex w-full max-w-2xl items-center justify-between pb-2">
         <div className="flex items-center gap-3">
           <Image
             src="/logo.jpg"
@@ -401,60 +391,54 @@ export default function KioskPage() {
                 키오스크
               </span>
             </div>
-            {academyName && (
-              <span className="text-[11px] font-medium text-[#8d90a2]">{academyName}</span>
-            )}
+            <span className="text-[11px] font-medium text-[#8d90a2]">
+              {academyName ?? "실시간 출결 시스템"}
+            </span>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
-            onClick={() => setShowLog(true)}
-            className="rounded-full bg-[#262a34] px-3 py-2 text-xs font-semibold text-[#c3c5d9] shadow-sm active:bg-[#31353f]"
+            onClick={() => setShowLog((v) => !v)}
+            className="rounded-full bg-[#262a34] px-3 py-1.5 text-xs font-semibold text-[#c3c5d9] shadow-sm active:bg-[#31353f]"
           >
             오늘 출석
           </button>
-          <button
-            onClick={() => window.location.reload()}
-            aria-label="새로고침"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#262a34] text-sm text-[#8d90a2] shadow-sm active:bg-[#31353f]"
-          >
-            ↻
-          </button>
-          {clock && (
-            <span className="flex items-center gap-1.5 rounded-full bg-[#262a34] px-3 py-1.5 text-xs font-bold tabular-nums text-[#dfe2ef] shadow-sm">
-              <span className="size-1.5 animate-pulse rounded-full bg-rose-400" />
-              {clock}
+          <div className="flex items-center gap-1.5 rounded-full border border-[#434656]/30 bg-[#262a34] px-3 py-1.5">
+            <span className="size-2 animate-pulse rounded-full bg-rose-400" />
+            <span className="text-[10px] font-bold tracking-wider text-rose-400 uppercase">
+              LIVE
             </span>
+          </div>
+          {clock && (
+            <div className="flex items-center gap-1.5 rounded-full border border-[#434656]/30 bg-[#262a34] px-3.5 py-1.5">
+              <span className="text-sm font-bold tracking-tight text-[#dfe2ef] tabular-nums">
+                {clock}
+              </span>
+            </div>
           )}
         </div>
       </div>
 
-      {showLog && (
-        <TodayLog slug={slug} onClose={() => setShowLog(false)} />
-      )}
+      {showLog && <TodayLog slug={slug} onClose={() => setShowLog(false)} />}
 
-      <div
-        className={`relative z-10 flex w-full flex-1 flex-col items-center justify-center ${
-          !result && checkinMode === "chosung" ? "max-w-2xl" : "max-w-lg"
-        }`}
-      >
-        {!result && checkinMode === "phone_last4" && (
-          <div className="animate-fade-in-up flex w-full flex-col items-center">
-            <h1 className="mb-1 text-center text-2xl font-extrabold text-[#dfe2ef] sm:text-3xl">
-              전화번호 뒷 4자리를 눌러주세요
-            </h1>
-            <p className="mb-8 text-sm font-medium text-[#8d90a2]">
-              부모님 전화번호 뒷 4자리를 입력해주세요.
-            </p>
+      <div className="relative z-10 flex w-full max-w-lg flex-1 flex-col items-center justify-center">
+        {checkinMode === "phone_last4" && (
+          <div className="flex w-full flex-col items-center space-y-4 py-3 text-center">
+            <div className="space-y-1.5">
+              <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-[#dfe2ef] sm:text-4xl">
+                전화번호 뒷 4자리를 눌러주세요
+              </h1>
+              <p className="text-base font-medium text-[#c3c5d9] sm:text-lg">
+                학부모 또는 관원 등록 전화번호 뒷자리 입력
+              </p>
+            </div>
 
-            <div className="mb-8 grid w-full max-w-md grid-cols-4 gap-3 sm:gap-5">
+            <div className="mx-auto grid w-full max-w-md grid-cols-4 gap-3 pt-2 sm:gap-5">
               {[0, 1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className={`flex h-20 items-center justify-center rounded-2xl text-4xl font-black transition-all duration-150 sm:h-24 ${
-                    digits[i]
-                      ? "bg-[#31353f] text-[#b7c4ff] shadow-[0_0_24px_rgba(0,82,255,0.25)]"
-                      : "bg-[#1c1f29] text-transparent"
+                  className={`flex h-24 items-center justify-center rounded-2xl border-2 border-[#0052ff] text-4xl font-black text-[#b7c4ff] shadow-[0_0_24px_rgba(0,82,255,0.25)] transition-all duration-150 sm:h-28 sm:text-5xl ${
+                    digits[i] ? "bg-[#31353f]" : "bg-[#262a34]"
                   }`}
                 >
                   {digits[i] ?? ""}
@@ -462,11 +446,45 @@ export default function KioskPage() {
               ))}
             </div>
 
-            <Keypad onDigit={pressDigit} onBackspace={backspace} disabled={loading} />
+            <div className="mx-auto grid w-full max-w-lg grid-cols-3 gap-3 pt-2 sm:gap-4">
+              {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
+                <button
+                  key={d}
+                  onClick={() => pushDigit(d)}
+                  disabled={loading || !!modal}
+                  className={keyClass}
+                >
+                  <span className="leading-none tabular-nums">{d}</span>
+                </button>
+              ))}
+              <button
+                onClick={backspace}
+                disabled={loading || !!modal}
+                className="flex h-20 flex-col items-center justify-center gap-1 rounded-2xl bg-[#1c1f29] text-[#c3c5d9] shadow-md transition-all duration-100 active:scale-95 active:bg-[#31353f] active:text-white disabled:opacity-40 sm:h-24 md:h-28"
+              >
+                <span className="text-2xl leading-none sm:text-3xl">⌫</span>
+                <span className="text-xs font-bold leading-none sm:text-sm">지움</span>
+              </button>
+              <button
+                onClick={() => pushDigit("0")}
+                disabled={loading || !!modal}
+                className={keyClass}
+              >
+                <span className="leading-none tabular-nums">0</span>
+              </button>
+              <button
+                onClick={submitNow}
+                disabled={loading || !!modal || digits.length !== 4}
+                className="flex h-20 items-center justify-center gap-1.5 rounded-2xl bg-[#0052ff] font-black text-white shadow-xl shadow-[#0052ff]/30 transition-all duration-100 active:scale-95 active:bg-blue-600 disabled:opacity-40 sm:h-24 md:h-28"
+              >
+                <span className="text-xl sm:text-2xl">출석</span>
+                <span className="text-2xl sm:text-3xl">→</span>
+              </button>
+            </div>
           </div>
         )}
 
-        {!result && checkinMode === "chosung" && (
+        {checkinMode === "chosung" && (
           <div className="animate-fade-in-up flex w-full flex-col items-center">
             {roster === null && (
               <p className="text-sm text-[#8d90a2]">불러오는 중...</p>
@@ -481,112 +499,143 @@ export default function KioskPage() {
             )}
           </div>
         )}
+      </div>
 
-        {result?.status === "multiple" && (
-          <div className="animate-fade-in-up flex flex-col items-center gap-6">
-            <h2 className="text-center text-xl font-bold text-[#dfe2ef]">
-              같은 번호를 쓰는 학생이 있어요
-              <br />
-              <span className="text-[#8d90a2]">본인을 선택하세요</span>
-            </h2>
-            <div className="flex flex-wrap justify-center gap-3">
-              {result.students.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => confirmStudent(s.id, false)}
-                  disabled={loading}
-                  className="flex items-center gap-3 rounded-2xl bg-[#262a34] px-6 py-4 text-lg font-semibold text-[#dfe2ef] shadow-md transition-all active:scale-95 active:bg-[#0052ff]/20"
-                >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0052ff]/20 text-sm font-bold text-[#b7c4ff]">
-                    {s.name[0]}
+      <div className="relative z-10 w-full max-w-lg pt-2 pb-safe">
+        <div
+          className={`flex items-center justify-between rounded-xl border px-4 py-3 shadow-lg backdrop-blur-md transition-colors ${
+            toast?.variant === "error"
+              ? "border-rose-500/30 bg-rose-950/60"
+              : "border-[#434656]/30 bg-[#262a34]/90"
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <div
+              className={`flex size-7 shrink-0 items-center justify-center rounded-full ${
+                toast?.variant === "error"
+                  ? "bg-rose-500/20 text-rose-400"
+                  : "bg-[#0052ff]/20 text-[#7bd0ff]"
+              }`}
+            >
+              {toast?.variant === "error" ? "!" : "✓"}
+            </div>
+            <div className="flex min-w-0 items-center gap-2 truncate">
+              {toast ? (
+                toast.variant === "success" ? (
+                  <>
+                    <span className="truncate text-sm font-bold text-[#dfe2ef] sm:text-base">
+                      방금 출석: {toast.name}
+                    </span>
+                    <span className="hidden truncate text-xs text-[#8d90a2] sm:inline-block">
+                      • {toast.time} · 학부모 카카오 알림톡 전송완료
+                    </span>
+                  </>
+                ) : (
+                  <span className="truncate text-sm font-bold text-rose-300 sm:text-base">
+                    {toast.message}
                   </span>
-                  {s.name}
+                )
+              ) : (
+                <span className="truncate text-sm font-medium text-[#8d90a2]">
+                  아직 오늘 체크인한 친구가 없어요
+                </span>
+              )}
+            </div>
+          </div>
+          {toast?.variant === "success" && (
+            <div className="flex shrink-0 items-center pl-2 text-[#7bd0ff]">🔔</div>
+          )}
+        </div>
+        <div className="flex items-center justify-between pt-3 text-[11px] text-[#8d90a2]">
+          <span className="font-semibold">매치체크(MatchCheck) 키오스크 모드</span>
+          <span className="hidden sm:inline">인식이 잘 안 되나요? 안내 데스크 선생님께 말씀해 주세요.</span>
+        </div>
+      </div>
+
+      {modal && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0a0e17]/90 p-6 backdrop-blur-xl">
+          <div className="flex w-full max-w-lg flex-col items-center gap-5 rounded-2xl border border-[#434656]/40 bg-[#1c1f29] p-6 text-center shadow-2xl sm:p-8">
+            {modal.type === "multiple" ? (
+              <>
+                <div className="w-full space-y-1.5">
+                  <div className="mx-auto mb-1 inline-flex items-center gap-1.5 rounded-full bg-[#0052ff]/20 px-3 py-1 text-xs font-bold text-[#b7c4ff]">
+                    함께 등록된 학생
+                  </div>
+                  <h2 className="text-2xl font-extrabold tracking-tight text-[#dfe2ef] sm:text-3xl">
+                    원생을 선택해주세요
+                  </h2>
+                  <p className="text-sm font-medium text-[#8d90a2] sm:text-base">
+                    같은 번호로 등록된 학생 {modal.students.length}명
+                  </p>
+                </div>
+                <div className="flex w-full flex-col gap-3 pt-1 text-left">
+                  {modal.students.map((s) => (
+                    <button
+                      key={s.id}
+                      onClick={() => confirmStudent(s.id, false)}
+                      disabled={loading}
+                      className="flex w-full items-center justify-between gap-3.5 rounded-2xl border border-[#434656]/30 bg-[#262a34] p-4 transition-all active:scale-[0.98] disabled:opacity-40 sm:p-5"
+                    >
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#0052ff]/20 text-xl font-extrabold text-[#b7c4ff]">
+                          {s.name[0]}
+                        </div>
+                        <span className="text-xl font-black tracking-tight text-[#dfe2ef] sm:text-2xl">
+                          {s.name}
+                        </span>
+                      </div>
+                      <span className="flex shrink-0 items-center gap-2 rounded-xl bg-[#0052ff] px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-[#0052ff]/30">
+                        <span>✓</span>
+                        이 학생 출석하기
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => setModal(null)}
+                  className="pt-1 text-sm font-semibold text-[#8d90a2] transition-colors hover:text-[#dfe2ef]"
+                >
+                  찾는 학생이 아닌가요? 다시 입력하기
                 </button>
-              ))}
-            </div>
+              </>
+            ) : (
+              <>
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-500/15 text-3xl">
+                  🤔
+                </div>
+                <h2 className="text-xl font-bold text-[#dfe2ef]">
+                  {modal.student.name}
+                  <span className="text-[#8d90a2]">님, </span>
+                  오늘 이미
+                  <br />
+                  <span className="text-amber-400">{modal.count}번</span> 출석했어요
+                  <br />
+                  <span className="text-[#8d90a2]">또 출석하시겠어요?</span>
+                </h2>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => {
+                      setModal(null);
+                      setResetKey((k) => k + 1);
+                    }}
+                    disabled={loading}
+                    className="rounded-2xl bg-[#262a34] px-6 py-3.5 text-base font-semibold text-[#c3c5d9] shadow-sm transition-all active:scale-95 active:bg-[#31353f]"
+                  >
+                    아니요
+                  </button>
+                  <button
+                    onClick={() => confirmStudent(modal.student.id, true)}
+                    disabled={loading}
+                    className="rounded-2xl bg-emerald-500 px-6 py-3.5 text-base font-semibold text-white shadow-[0_4px_16px_-4px_rgba(16,185,129,0.4)] transition-all active:scale-95 active:bg-emerald-600"
+                  >
+                    네, 출석할게요
+                  </button>
+                </div>
+              </>
+            )}
           </div>
-        )}
-
-        {result?.status === "duplicate_confirm" && (
-          <div className="animate-fade-in-up flex flex-col items-center gap-6 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-500/15 text-4xl">
-              🤔
-            </div>
-            <h2 className="text-xl font-bold text-[#dfe2ef]">
-              {result.student.name}
-              <span className="text-[#8d90a2]">님, </span>
-              오늘 이미
-              <br />
-              <span className="text-amber-400">{result.count}번</span> 출석했어요
-              <br />
-              <span className="text-[#8d90a2]">또 출석하시겠어요?</span>
-            </h2>
-            <div className="flex gap-3">
-              <button
-                onClick={reset}
-                disabled={loading}
-                className="rounded-2xl bg-[#262a34] px-6 py-3.5 text-base font-semibold text-[#c3c5d9] shadow-sm transition-all active:scale-95 active:bg-[#31353f]"
-              >
-                아니요
-              </button>
-              <button
-                onClick={() => confirmStudent(result.student.id, true)}
-                disabled={loading}
-                className="rounded-2xl bg-emerald-500 px-6 py-3.5 text-base font-semibold text-white shadow-[0_4px_16px_-4px_rgba(16,185,129,0.4)] transition-all active:scale-95 active:bg-emerald-600"
-              >
-                네, 출석할게요
-              </button>
-            </div>
-          </div>
-        )}
-
-        {result?.status === "single" && (
-          <div className="animate-pop-in flex flex-col items-center gap-3 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/15 text-4xl">
-              ✓
-            </div>
-            <h2 className="text-3xl font-extrabold text-[#dfe2ef]">
-              {result.student.name}
-              <span className="text-[#8d90a2]">님</span>
-            </h2>
-            <p className="text-base font-semibold text-emerald-400">출석 완료</p>
-            <p className="text-sm text-[#8d90a2]">
-              {formatTime(result.checkedInAt)}
-            </p>
-          </div>
-        )}
-
-        {result?.status === "not_found" && (
-          <div className="animate-pop-in flex flex-col items-center gap-3 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-rose-500/15 text-4xl">
-              ✕
-            </div>
-            <h2 className="text-2xl font-bold text-[#dfe2ef]">
-              등록된 번호를 찾을 수 없어요
-            </h2>
-            <p className="text-sm text-[#8d90a2]">선생님께 문의해주세요</p>
-          </div>
-        )}
-
-        {result?.status === "invalid" && (
-          <div className="animate-pop-in flex flex-col items-center gap-3 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-500/15 text-4xl">
-              !
-            </div>
-            <h2 className="text-2xl font-bold text-[#dfe2ef]">
-              잠시 후 다시 시도해주세요
-            </h2>
-          </div>
-        )}
-      </div>
-
-      <div
-        className="relative z-10 flex w-full max-w-2xl items-center justify-between pt-4 text-[11px] text-[#8d90a2]"
-        style={{ paddingBottom: "max(0.25rem, env(safe-area-inset-bottom))" }}
-      >
-        <span className="font-semibold">매치체크(MatchCheck) 키오스크 모드</span>
-        <span className="hidden sm:inline">인식이 잘 안 되나요? 안내 데스크 선생님께 말씀해 주세요.</span>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
