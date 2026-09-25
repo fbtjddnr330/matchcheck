@@ -1784,7 +1784,9 @@ export default function AdminClient({
                     onValueChange={(v) => setEditClassId(v === "none" ? "" : (v as string))}
                   >
                     <SelectTrigger className="w-full border-[#333b4e] bg-[#0d111a] text-white">
-                      <SelectValue placeholder="미배정" />
+                      <SelectValue placeholder="미배정">
+                        {editClassId ? classes.find((c) => c.id === editClassId)?.name : "미배정"}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">미배정</SelectItem>
@@ -1803,7 +1805,7 @@ export default function AdminClient({
                     onValueChange={(v) => setEditLevel(v === "none" ? "" : (v as string))}
                   >
                     <SelectTrigger className="w-full border-[#333b4e] bg-[#0d111a] text-white">
-                      <SelectValue placeholder="미지정" />
+                      <SelectValue placeholder="미지정">{editLevel || "미지정"}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">미지정</SelectItem>
