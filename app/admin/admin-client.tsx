@@ -232,6 +232,7 @@ export default function AdminClient({
   const [query, setQuery] = useState("");
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"home" | "roster">("home");
+  const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [rosterFilter, setRosterFilter] = useState<"all" | "active" | "paused">("all");
   const [editClassId, setEditClassId] = useState("");
   const [editLevel, setEditLevel] = useState("");
@@ -326,6 +327,7 @@ export default function AdminClient({
     return initial;
   });
   const draftSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [academyPromptTemplate, setAcademyPromptTemplate] = useState(
     academy.prompt_template
@@ -582,6 +584,25 @@ export default function AdminClient({
       .then((r) => r.json())
       .then((d) => d.status === "ok" && setFieldDefs(d.fields));
   }, []);
+
+  useEffect(() => {
+    const stored = window.localStorage.getItem("matchcheck-theme");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (stored === "light" || stored === "dark") setTheme(stored);
+  }, []);
+
+  const [nowTick, setNowTick] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(new Date()), 30000);
+    return () => clearInterval(id);
+  }, []);
+
+  function changeTheme(next: "light" | "dark") {
+    setTheme(next);
+    window.localStorage.setItem("matchcheck-theme", next);
+  }
+
+  const isDark = theme === "dark";
 
   function startEditStudent(student: Student) {
     setActiveStudent(student);
@@ -1362,8 +1383,10 @@ export default function AdminClient({
   const homeSearch = query.trim().toLowerCase();
   const matchesHomeSearch = (s: Student) =>
     !homeSearch || s.name.toLowerCase().includes(homeSearch) || s.phone_last4.includes(homeSearch);
-  const filteredPresent = homePresent.filter((p) => matchesHomeSearch(p.student));
-  const filteredWaiting = homeWaiting.filter((s) => matchesHomeSearch(s));
+  const searchMatches = homeSearch ? homeWaiting.filter((s) => matchesHomeSearch(s)) : [];
+
+  const WEEKDAY_SHORT = ["일", "월", "화", "수", "목", "금", "토"];
+  const dateTimeLabel = `${nowTick.getMonth() + 1}월 ${nowTick.getDate()}일 (${WEEKDAY_SHORT[nowTick.getDay()]}) ${String(nowTick.getHours()).padStart(2, "0")}:${String(nowTick.getMinutes()).padStart(2, "0")}`;
 
   const rosterRows = [...list]
     .filter((s) => rosterFilter === "all" || s.status === rosterFilter)
@@ -1461,159 +1484,299 @@ export default function AdminClient({
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 pt-14 pb-24">
       {activeTab === "home" && (
       <>
-      <div className="flex flex-col gap-2.5 pt-4 pb-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-[15px]">
-            <span className="font-semibold text-white">
-              오늘 출석 <span className="font-bold text-blue-400">{checkedToday.size}</span>명
+      <div className="flex flex-col gap-3 pt-2 pb-1">
+        <div className="flex items-end justify-between">
+          <div className="flex flex-col">
+            <span
+              className={`text-[11px] font-semibold tracking-wider uppercase ${isDark ? "text-gray-500" : "text-slate-500"}`}
+            >
+              {dateTimeLabel}
             </span>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className={`text-2xl font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
+                오늘 출석
+              </span>
+              <div className="flex items-baseline gap-1">
+                <span
+                  className={`font-mono text-4xl font-black tracking-tight ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`}
+                >
+                  {checkedToday.size}
+                </span>
+                <span className={`text-sm font-medium ${isDark ? "text-gray-400" : "text-slate-500"}`}>명</span>
+              </div>
+            </div>
           </div>
         </div>
+
         <div className="relative w-full">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-500" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="원생 이름 또는 뒷번호 4자리 초고속 검색"
-            className="h-8 rounded-lg border border-white/[0.04] bg-[#131926] pl-8 text-[13px] text-white placeholder:text-gray-500 focus-visible:border-blue-500/40 focus-visible:ring-0"
+          <div
+            className={`flex h-12 w-full items-center rounded-xl px-3.5 shadow-sm transition-all ${
+              isDark
+                ? "bg-[#181b25] focus-within:bg-[#1c1f29] focus-within:shadow-[0_0_0_2px_#0052ff]"
+                : "border border-slate-200 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100"
+            }`}
+          >
+            <Search className={`mr-2.5 size-5 shrink-0 ${isDark ? "text-gray-500" : "text-slate-400"}`} />
+            <input
+              ref={searchInputRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="원생 이름 또는 뒷번호 4자리 초고속 검색"
+              className={`w-full bg-transparent text-sm outline-none ${
+                isDark ? "text-white placeholder:text-gray-500" : "text-slate-900 placeholder:text-slate-400"
+              }`}
+            />
+            {query.trim() && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                className={`ml-1 flex size-6 shrink-0 items-center justify-center rounded-full ${
+                  isDark ? "bg-[#31353f] text-gray-300" : "bg-slate-100 text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+          {homeSearch && (
+            <div
+              className={`absolute top-14 left-0 z-40 flex max-h-56 w-full flex-col gap-1 overflow-y-auto rounded-xl p-2 shadow-2xl ${
+                isDark ? "bg-[#262a34]" : "border border-slate-200 bg-white"
+              }`}
+            >
+              <div
+                className={`px-2 py-1 text-xs font-semibold uppercase ${isDark ? "text-gray-400" : "text-slate-400"}`}
+              >
+                빠른 출결 가능 원생
+              </div>
+              {searchMatches.length === 0 ? (
+                <p className={`px-2 py-3 text-sm ${isDark ? "text-gray-500" : "text-slate-400"}`}>
+                  일치하는 미출석 원생이 없어요
+                </p>
+              ) : (
+                searchMatches.map((s) => (
+                  <div
+                    key={s.id}
+                    className={`flex items-center justify-between rounded-lg p-2 transition-colors ${
+                      isDark ? "hover:bg-[#31353f]" : "border border-transparent hover:border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className={`text-sm font-semibold ${isDark ? "text-white" : "text-slate-800"}`}>
+                        {s.name}
+                      </span>
+                      <span className={`font-mono text-xs ${isDark ? "text-gray-400" : "text-slate-400"}`}>
+                        {s.phone_last4}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={manualCheckinId === s.id}
+                      onClick={() => {
+                        manualCheckin(s);
+                        setQuery("");
+                      }}
+                      className={`rounded-md px-2.5 py-1 text-xs font-semibold shadow-sm transition-all active:scale-95 disabled:opacity-50 ${
+                        isDark ? "bg-[#0052ff] text-white" : "bg-blue-600 text-white hover:bg-blue-700"
+                      }`}
+                    >
+                      즉시 출석
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="relative flex size-2">
+            <span
+              className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
+                isDark ? "bg-[#b7c4ff]" : "bg-blue-400"
+              }`}
+            />
+            <span className={`relative inline-flex size-2 rounded-full ${isDark ? "bg-[#0052ff]" : "bg-blue-600"}`} />
+          </span>
+          <h2 className={`text-base font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
+            실시간 출결 피드
+          </h2>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className={`font-mono text-xs ${isDark ? "text-gray-500" : "text-slate-400"}`}>방금 갱신됨</span>
+          <RotateCcw
+            className={`size-4 animate-spin ${isDark ? "text-gray-500" : "text-slate-400"}`}
+            style={{ animationDuration: "6s" }}
           />
         </div>
       </div>
 
-      <div className="mt-4 flex flex-col gap-4">
-        {filteredPresent.length > 0 && (
-          <div className="flex flex-col">
-            <div className="flex items-center justify-between border-b border-white/[0.06] px-1 pb-2">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[14px] font-semibold tracking-tight text-white">실시간 출석 완료</span>
-                <span className="text-[14px] font-bold text-blue-400">{filteredPresent.length}</span>
-              </div>
-              <span className="text-[12px] text-gray-500">최신순</span>
+      <div className="mt-1 flex flex-col gap-1 pb-6">
+        {homePresent.length === 0 ? (
+          <div
+            className={`my-2 flex flex-col items-center justify-center rounded-2xl p-8 text-center ${
+              isDark ? "bg-[#0a0e17]" : "border border-slate-200 bg-white"
+            }`}
+          >
+            <div
+              className={`relative mb-3 flex size-16 items-center justify-center rounded-full ${
+                isDark ? "bg-[#1c1f29]" : "bg-slate-100"
+              }`}
+            >
+              <div
+                className={`absolute inset-0 animate-ping rounded-full ${isDark ? "bg-[#0052ff]/20" : "bg-blue-400/20"}`}
+              />
+              <Zap className={`size-7 ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`} />
             </div>
-            <div className="flex flex-col divide-y divide-white/[0.04]">
-              {filteredPresent.map(({ student: s, checkedInAt }, i) => {
-                const isExpanded = expandedStudentId === s.id;
-                const checkin = todayCheckins.find((c) => c.studentId === s.id);
-                const isFirst = i === 0;
-                return (
-                  <div key={s.id} className="flex flex-col">
+            <h3 className={`text-base font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+              아직 출석한 원생이 없습니다
+            </h3>
+            <p className={`mt-1 max-w-xs text-sm ${isDark ? "text-gray-400" : "text-slate-500"}`}>
+              입구 키오스크에서 원생이 뒷번호를 누르면 실시간 출결 피드가 이곳에 순서대로 나타납니다.
+            </p>
+            <div
+              className={`mb-5 mt-3 flex items-center gap-2 rounded-full px-3 py-1.5 ${
+                isDark ? "bg-[#1c1f29]" : "bg-blue-50"
+              }`}
+            >
+              <span className={`size-2 animate-pulse rounded-full ${isDark ? "bg-[#b7c4ff]" : "bg-blue-600"}`} />
+              <span className={`text-xs font-medium ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`}>
+                실시간 키오스크 대기 중
+              </span>
+            </div>
+            <div className="flex w-full max-w-xs flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => searchInputRef.current?.focus()}
+                className={`flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold shadow-md transition-transform active:scale-[0.98] ${
+                  isDark ? "bg-[#0052ff] text-white" : "bg-blue-600 text-white hover:bg-blue-700"
+                }`}
+              >
+                <Search className="size-[18px]" />
+                원생 직접 출석 체크
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("roster")}
+                className={`flex h-11 w-full items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition-colors active:scale-[0.98] ${
+                  isDark ? "bg-[#1c1f29] text-white hover:bg-[#262a34]" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                <ClipboardList className="size-[18px]" />
+                전체 원생 명단 보기
+              </button>
+            </div>
+          </div>
+        ) : (
+          homePresent.map(({ student: s, checkedInAt }, i) => {
+            const isExpanded = expandedStudentId === s.id;
+            const checkin = todayCheckins.find((c) => c.studentId === s.id);
+            const isFirst = i === 0;
+            return (
+              <div key={s.id} className="flex flex-col">
+                <div
+                  className={`group relative flex items-center justify-between rounded-xl px-3.5 py-2.5 transition-all ${
+                    isFirst
+                      ? isDark
+                        ? "bg-[#181b25] shadow-sm"
+                        : "border border-blue-200/90 bg-white shadow-[0_1px_3px_rgba(37,99,235,0.06)]"
+                      : isDark
+                        ? "bg-[#181b25] hover:bg-[#1c1f29]"
+                        : "border border-slate-200/80 bg-white hover:border-slate-300"
+                  }`}
+                >
+                  {isFirst && (
                     <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setExpandedStudentId(isExpanded ? null : s.id)}
-                      className={
-                        isFirst
-                          ? "my-1 flex cursor-pointer items-center justify-between rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-3 transition-colors"
-                          : "flex cursor-pointer items-center justify-between px-1 py-3.5 transition-colors hover:bg-white/[0.02]"
-                      }
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-[18px] font-bold tracking-tight text-white">
-                            {s.name}
-                          </span>
-                          <span
-                            className={`text-[14px] font-medium ${isFirst ? "text-blue-300/80" : "text-gray-400"}`}
-                          >
-                            {s.phone_last4}
-                          </span>
-                        </div>
-                        {isFirst && (
-                          <span className="flex items-center gap-1 rounded bg-blue-500 px-1.5 py-0.5 text-[11px] font-bold text-white">
-                            <span className="size-1.5 animate-pulse rounded-full bg-white" />
-                            방금
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <span
-                          className={
-                            isFirst ? "text-[14px] font-bold text-blue-400" : "text-[13px] font-medium text-gray-400"
-                          }
-                        >
-                          {checkedInAt
-                            ? new Date(checkedInAt).toLocaleTimeString("ko-KR", {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })
-                            : ""}
-                        </span>
-                      </div>
-                    </div>
-                    {isExpanded && (
-                      <div className="mb-1 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#131926] px-3 py-2.5 text-xs">
-                        <span className="text-gray-400">
-                          전화번호 {s.phone_full ? formatPhone(s.phone_full) : `···${s.phone_last4}`} · 재원상태{" "}
-                          <span className="font-semibold text-white">{s.status === "paused" ? "휴원" : "재원"}</span>
-                        </span>
-                        <AlertDialog>
-                          <AlertDialogTrigger
-                            render={
-                              <button
-                                disabled={!checkin || cancelingCheckinId === checkin.id}
-                                className="font-semibold text-rose-400 hover:underline disabled:opacity-50"
-                              >
-                                체크인 취소
-                              </button>
-                            }
-                          />
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>{s.name} 학생의 체크인을 취소할까요?</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                오늘 기록된 출석이 삭제돼요. 잘못 눌렸거나 실수로 체크인된 경우에만 취소해주세요.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>닫기</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => checkin && cancelCheckin(checkin)}>
-                                체크인 취소
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {filteredWaiting.length > 0 && (
-          <div className="flex flex-col">
-            <div className="flex items-center justify-between border-b border-white/[0.06] px-1 pb-2">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[14px] font-semibold tracking-tight text-white">출석 대기 원생</span>
-                <span className="text-[14px] font-bold text-gray-400">{filteredWaiting.length}</span>
-              </div>
-            </div>
-            <div className="flex flex-col divide-y divide-white/[0.04]">
-              {filteredWaiting.map((s) => (
-                <div key={s.id} className="flex items-center justify-between px-1 py-3.5">
+                      className={`absolute top-2 bottom-2 left-0 w-1 rounded-r-full ${
+                        isDark ? "bg-[#0052ff]" : "bg-blue-600"
+                      }`}
+                    />
+                  )}
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="truncate text-[18px] font-bold tracking-tight text-white">{s.name}</span>
-                    <span className="text-[14px] font-medium text-gray-400">{s.phone_last4}</span>
+                    <span
+                      className={`font-mono text-xs font-bold ${
+                        isFirst ? (isDark ? "text-[#b7c4ff]" : "text-blue-600") : isDark ? "text-gray-500" : "text-slate-400"
+                      }`}
+                    >
+                      {checkedInAt
+                        ? new Date(checkedInAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
+                        : ""}
+                    </span>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className={`truncate text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                        {s.name}
+                      </span>
+                      <span className={`font-mono text-xs ${isDark ? "text-gray-500" : "text-slate-400"}`}>
+                        {s.phone_last4}
+                      </span>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    disabled={manualCheckinId === s.id}
-                    onClick={() => manualCheckin(s)}
-                    className="rounded bg-[#0052ff] px-2.5 py-1 text-[12px] font-bold text-white transition-transform active:scale-95 disabled:opacity-50"
-                  >
-                    출석
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span
+                      className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        isDark ? "bg-emerald-950/80 text-emerald-400" : "border border-emerald-200/80 bg-emerald-50 text-emerald-700"
+                      }`}
+                    >
+                      <span className="size-1.5 rounded-full bg-emerald-500" />
+                      출석 완료
+                    </span>
+                    <button
+                      type="button"
+                      title="출결 취소"
+                      onClick={() => setExpandedStudentId(isExpanded ? null : s.id)}
+                      className={`flex items-center justify-center p-1 transition-colors ${
+                        isDark ? "text-[#434656] hover:text-rose-400" : "text-slate-300 hover:text-rose-500"
+                      }`}
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {filteredPresent.length === 0 && filteredWaiting.length === 0 && (
-          <p className="py-10 text-center text-sm text-gray-500">
-            {homeSearch ? "일치하는 원생이 없어요" : "등록된 원생이 없어요"}
-          </p>
+                {isExpanded && (
+                  <div
+                    className={`mb-1 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-xs ${
+                      isDark ? "bg-[#131926]" : "border border-slate-200 bg-slate-50"
+                    }`}
+                  >
+                    <span className={isDark ? "text-gray-400" : "text-slate-500"}>
+                      전화번호 {s.phone_full ? formatPhone(s.phone_full) : `···${s.phone_last4}`} · 재원상태{" "}
+                      <span className={`font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>
+                        {s.status === "paused" ? "휴원" : "재원"}
+                      </span>
+                    </span>
+                    <AlertDialog>
+                      <AlertDialogTrigger
+                        render={
+                          <button
+                            disabled={!checkin || cancelingCheckinId === checkin.id}
+                            className="font-semibold text-rose-500 hover:underline disabled:opacity-50"
+                          >
+                            체크인 취소
+                          </button>
+                        }
+                      />
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>{s.name} 학생의 체크인을 취소할까요?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            오늘 기록된 출석이 삭제돼요. 잘못 눌렸거나 실수로 체크인된 경우에만 취소해주세요.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>닫기</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => checkin && cancelCheckin(checkin)}>
+                            체크인 취소
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
+                )}
+              </div>
+            );
+          })
         )}
       </div>
 
