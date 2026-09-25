@@ -5,16 +5,16 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
-  ChevronRight,
   ClipboardList,
   Copy,
-  Download,
   GripVertical,
   GraduationCap,
   Hash,
   LogOut,
   MessageCircle,
+  MoreVertical,
   Pencil,
+  Phone,
   Plus,
   RotateCcw,
   Search,
@@ -78,13 +78,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Tabs,
-  TabsContent,
-  TabsIndicator,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
 
 type Student = {
   id: string;
@@ -119,20 +112,6 @@ type FieldDef = {
   field_type: "text" | "select" | "checkbox";
   options: string[] | null;
 };
-type StudentNote = {
-  id: string;
-  category: "internal" | "parent";
-  author_email: string | null;
-  content: string;
-  created_at: string;
-};
-type Absence = {
-  id: string;
-  date: string;
-  reason: string | null;
-  makeup_date: string | null;
-  makeup_completed: boolean;
-};
 type Insight = {
   studentId: string;
   studentName: string;
@@ -152,30 +131,6 @@ const TEMPLATES: { key: TemplateType; label: string }[] = [
   { key: "special_day", label: "특별한 날" },
   { key: "regular_feedback", label: "정기 피드백" },
 ];
-
-const AVATAR_COLORS = [
-  "bg-indigo-500",
-  "bg-rose-500",
-  "bg-amber-500",
-  "bg-emerald-500",
-  "bg-sky-500",
-  "bg-violet-500",
-];
-
-const CLASS_BADGE_COLORS = [
-  "border border-indigo-100 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-400",
-  "border border-purple-100 bg-purple-50 text-purple-700 dark:border-purple-900 dark:bg-purple-950 dark:text-purple-400",
-  "border border-sky-100 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-400",
-  "border border-teal-100 bg-teal-50 text-teal-700 dark:border-teal-900 dark:bg-teal-950 dark:text-teal-400",
-  "border border-amber-100 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400",
-  "border border-rose-100 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-400",
-];
-
-function hashToIndex(id: string, mod: number) {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-  return hash % mod;
-}
 
 const DAY_LABELS: Record<string, string> = {
   월: "월요일",
@@ -224,21 +179,6 @@ function guessFieldType(values: string[]): "text" | "select" | "checkbox" {
   if (distinct.length <= 15 && distinct.length < nonEmpty.length) return "select";
   return "text";
 }
-
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleString("ko-KR", {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function formatMonth(month: string) {
-  const [, m] = month.split("-");
-  return `${Number(m)}월`;
-}
-
 
 type TeamMember = {
   id: string;
@@ -291,9 +231,10 @@ export default function AdminClient({
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
-  const [attendanceFilter, setAttendanceFilter] = useState<
-    "all" | "present" | "absent"
-  >("all");
+  const [activeTab, setActiveTab] = useState<"home" | "roster">("home");
+  const [rosterFilter, setRosterFilter] = useState<"all" | "active" | "paused">("all");
+  const [editClassId, setEditClassId] = useState("");
+  const [editLevel, setEditLevel] = useState("");
   const [checkinMode, setCheckinMode] = useState(academy.checkin_mode);
   const [modeSaving, setModeSaving] = useState(false);
 
@@ -311,30 +252,15 @@ export default function AdminClient({
 
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [history, setHistory] = useState<Record<string, StudentHistory>>({});
-  const [historyLoading, setHistoryLoading] = useState<string | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState(false);
-  const [detailTab, setDetailTab] = useState("info");
 
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [fieldDefs, setFieldDefs] = useState<FieldDef[]>([]);
-  const [notesByStudentId, setNotesByStudentId] = useState<
-    Record<string, StudentNote[]>
-  >({});
-  const [absencesByStudentId, setAbsencesByStudentId] = useState<
-    Record<string, Absence[]>
-  >({});
 
-  const [classSaving, setClassSaving] = useState(false);
   const [statusSaving, setStatusSaving] = useState(false);
-  const [customFieldsDraft, setCustomFieldsDraft] = useState<
-    Record<string, string | boolean>
-  >({});
-  const [customFieldsSaving, setCustomFieldsSaving] = useState(false);
 
   const [fieldManageOpen, setFieldManageOpen] = useState(false);
   const [newFieldLabel, setNewFieldLabel] = useState("");
@@ -355,7 +281,6 @@ export default function AdminClient({
   const [classManageOpen, setClassManageOpen] = useState(false);
   const [teamManageOpen, setTeamManageOpen] = useState(false);
   const [kioskManageOpen, setKioskManageOpen] = useState(false);
-  const [rosterManageOpen, setRosterManageOpen] = useState(false);
   const [newClassName, setNewClassName] = useState("");
   const [newClassTeacherIds, setNewClassTeacherIds] = useState<string[]>([]);
   const [newTeacherName, setNewTeacherName] = useState("");
@@ -367,15 +292,6 @@ export default function AdminClient({
   const [assigningTeacherId, setAssigningTeacherId] = useState<string | null>(null);
   const [assigningClassIds, setAssigningClassIds] = useState<string[]>([]);
   const [assignSaving, setAssignSaving] = useState(false);
-
-  const [newNoteCategory, setNewNoteCategory] = useState<"internal" | "parent">("internal");
-  const [newNoteContent, setNewNoteContent] = useState("");
-  const [noteSaving, setNoteSaving] = useState(false);
-
-  const [absenceDate, setAbsenceDate] = useState("");
-  const [absenceReason, setAbsenceReason] = useState("");
-  const [absenceMakeupDate, setAbsenceMakeupDate] = useState("");
-  const [absenceSaving, setAbsenceSaving] = useState(false);
 
   const [insightList, setInsightList] = useState(insights);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -410,7 +326,6 @@ export default function AdminClient({
     return initial;
   });
   const draftSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rosterRef = useRef<HTMLDivElement | null>(null);
 
   const [academyPromptTemplate, setAcademyPromptTemplate] = useState(
     academy.prompt_template
@@ -433,13 +348,6 @@ export default function AdminClient({
   const [inviteError, setInviteError] = useState(false);
   const [styleResetting, setStyleResetting] = useState(false);
 
-  const filteredList = list
-    .filter((s) => !query.trim() || s.name.includes(query.trim()))
-    .filter((s) => {
-      if (attendanceFilter === "present") return checkedToday.has(s.id);
-      if (attendanceFilter === "absent") return !checkedToday.has(s.id);
-      return true;
-    });
 
   const kioskUrl =
     typeof window !== "undefined"
@@ -663,39 +571,6 @@ export default function AdminClient({
     }
   }
 
-  async function exportRoster() {
-    const XLSX = await import("xlsx");
-    const headers = [
-      "이름",
-      "전화번호",
-      "반",
-      "재원 상태",
-      ...fieldDefs.map((f) => f.label),
-      "오늘 출석",
-    ];
-    const rows = list.map((s) => {
-      const studentClasses = classes.filter((c) => s.classIds.includes(c.id));
-      const fieldValues = fieldDefs.map((f) => {
-        const v = s.custom_fields?.[f.key];
-        if (f.field_type === "checkbox") return v ? "O" : "";
-        return (v as string) ?? "";
-      });
-      return [
-        s.name,
-        s.phone_full ? formatPhone(s.phone_full) : `···${s.phone_last4}`,
-        studentClasses.map((c) => c.name).join(", "),
-        s.status === "paused" ? "휴원" : "재원",
-        ...fieldValues,
-        checkedToday.has(s.id) ? "출석" : "미출석",
-      ];
-    });
-    const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, sheet, "원생명단");
-    const today = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(workbook, `${academy.name}_원생명단_${today}.xlsx`);
-  }
-
   useEffect(() => {
     fetch("/api/admin/teachers")
       .then((r) => r.json())
@@ -708,67 +583,14 @@ export default function AdminClient({
       .then((d) => d.status === "ok" && setFieldDefs(d.fields));
   }, []);
 
-  async function loadNotes(studentId: string) {
-    const res = await fetch(`/api/admin/students/${studentId}/notes`);
-    const data = await res.json();
-    if (data.status === "ok") {
-      setNotesByStudentId((prev) => ({ ...prev, [studentId]: data.notes }));
-    }
-  }
-
-  async function loadAbsences(studentId: string) {
-    const res = await fetch(`/api/admin/absences?studentId=${studentId}`);
-    const data = await res.json();
-    if (data.status === "ok") {
-      setAbsencesByStudentId((prev) => ({ ...prev, [studentId]: data.absences }));
-    }
-  }
-
-  async function openHistory(student: Student) {
+  function startEditStudent(student: Student) {
     setActiveStudent(student);
-    setIsEditing(false);
+    setEditPhone(formatPhone(student.phone_full ?? ""));
+    setEditClassId(student.classIds[0] ?? "");
+    const level = student.custom_fields?.["급수"];
+    setEditLevel(typeof level === "string" ? level : "");
     setEditError(false);
-    setDetailTab("info");
-    setCustomFieldsDraft(student.custom_fields ?? {});
-    setAbsenceDate("");
-    setAbsenceReason("");
-    setAbsenceMakeupDate("");
-    if (!notesByStudentId[student.id]) loadNotes(student.id);
-    if (!absencesByStudentId[student.id]) loadAbsences(student.id);
-    if (history[student.id]) return;
-    setHistoryLoading(student.id);
-    try {
-      const res = await fetch(`/api/admin/students/${student.id}/checkins`);
-      const data = await res.json();
-      if (data.status === "ok") {
-        setHistory((prev) => ({
-          ...prev,
-          [student.id]: {
-            total: data.total,
-            monthly: data.monthly,
-            checkedInAt: data.checkedInAt,
-          },
-        }));
-      }
-    } finally {
-      setHistoryLoading(null);
-    }
   }
-
-  useEffect(() => {
-    if (!activeStudent && list.length > 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      openHistory(list[0]);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list]);
-
-  const activeHistory = activeStudent ? history[activeStudent.id] : null;
-  const activeNotes = activeStudent ? notesByStudentId[activeStudent.id] ?? [] : [];
-  const activeAbsences = activeStudent ? absencesByStudentId[activeStudent.id] ?? [] : [];
-  const activeClasses = activeStudent
-    ? classes.filter((c) => activeStudent.classIds.includes(c.id))
-    : [];
 
   async function cancelCheckin(checkin: Checkin) {
     setCancelingCheckinId(checkin.id);
@@ -857,80 +679,19 @@ export default function AdminClient({
     }
   }
 
-  async function changeStatus(status: "active" | "paused" | "withdrawn") {
+  async function withdrawStudent() {
     if (!activeStudent) return;
     setStatusSaving(true);
     try {
       const res = await fetch(`/api/admin/students/${activeStudent.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: activeStudent.name,
-          phone: activeStudent.phone_full ?? "",
-          status,
-        }),
+        method: "DELETE",
       });
       const data = await res.json();
       if (data.status !== "ok") return;
-      if (status === "withdrawn") {
-        setList((prev) => prev.filter((s) => s.id !== activeStudent.id));
-        setActiveStudent(null);
-        return;
-      }
-      const updated = { ...activeStudent, status };
-      setList((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
-      setActiveStudent(updated);
+      setList((prev) => prev.filter((s) => s.id !== activeStudent.id));
+      setActiveStudent(null);
     } finally {
       setStatusSaving(false);
-    }
-  }
-
-  async function toggleStudentClass(classId: string) {
-    if (!activeStudent) return;
-    const newClassIds = activeStudent.classIds.includes(classId)
-      ? activeStudent.classIds.filter((id) => id !== classId)
-      : [...activeStudent.classIds, classId];
-    setClassSaving(true);
-    try {
-      const res = await fetch(`/api/admin/students/${activeStudent.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: activeStudent.name,
-          phone: activeStudent.phone_full ?? "",
-          classIds: newClassIds,
-        }),
-      });
-      const data = await res.json();
-      if (data.status !== "ok") return;
-      const updated = { ...activeStudent, classIds: newClassIds };
-      setList((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
-      setActiveStudent(updated);
-    } finally {
-      setClassSaving(false);
-    }
-  }
-
-  async function saveCustomFields() {
-    if (!activeStudent) return;
-    setCustomFieldsSaving(true);
-    try {
-      const res = await fetch(`/api/admin/students/${activeStudent.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: activeStudent.name,
-          phone: activeStudent.phone_full ?? "",
-          customFields: customFieldsDraft,
-        }),
-      });
-      const data = await res.json();
-      if (data.status !== "ok") return;
-      const updated = { ...activeStudent, custom_fields: customFieldsDraft };
-      setList((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
-      setActiveStudent(updated);
-    } finally {
-      setCustomFieldsSaving(false);
     }
   }
 
@@ -1066,7 +827,6 @@ export default function AdminClient({
           delete newCustomFields[fieldKey];
         }
         setActiveStudent({ ...activeStudent, custom_fields: newCustomFields });
-        setCustomFieldsDraft(newCustomFields);
       }
       setAssigningFieldKey(null);
       setAssigningValue(null);
@@ -1303,123 +1063,28 @@ export default function AdminClient({
     await fetch(`/api/admin/teachers/${id}`, { method: "DELETE" });
   }
 
-  async function addNote() {
-    if (!activeStudent || !newNoteContent.trim()) return;
-    setNoteSaving(true);
-    try {
-      const res = await fetch(`/api/admin/students/${activeStudent.id}/notes`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: newNoteCategory, content: newNoteContent }),
-      });
-      const data = await res.json();
-      if (data.status === "ok") {
-        setNotesByStudentId((prev) => ({
-          ...prev,
-          [activeStudent.id]: [data.note, ...(prev[activeStudent.id] ?? [])],
-        }));
-        setNewNoteContent("");
-      }
-    } finally {
-      setNoteSaving(false);
-    }
-  }
 
-  async function deleteNote(noteId: string) {
+  async function saveStudentEdit() {
     if (!activeStudent) return;
-    setNotesByStudentId((prev) => ({
-      ...prev,
-      [activeStudent.id]: (prev[activeStudent.id] ?? []).filter((n) => n.id !== noteId),
-    }));
-    await fetch(`/api/admin/students/${activeStudent.id}/notes/${noteId}`, {
-      method: "DELETE",
-    });
-  }
-
-  async function saveAbsence() {
-    if (!activeStudent || !absenceDate) return;
-    setAbsenceSaving(true);
-    try {
-      const res = await fetch("/api/admin/absences", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          studentId: activeStudent.id,
-          date: absenceDate,
-          reason: absenceReason,
-          makeupDate: absenceMakeupDate,
-        }),
-      });
-      const data = await res.json();
-      if (data.status === "ok") {
-        setAbsencesByStudentId((prev) => {
-          const existing = (prev[activeStudent.id] ?? []).filter(
-            (a) => a.date !== absenceDate
-          );
-          return {
-            ...prev,
-            [activeStudent.id]: [
-              {
-                id: data.absence.id,
-                date: data.absence.date,
-                reason: data.absence.reason,
-                makeup_date: data.absence.makeup_date,
-                makeup_completed: data.absence.makeup_completed,
-              },
-              ...existing,
-            ].sort((a, b) => b.date.localeCompare(a.date)),
-          };
-        });
-        setAbsenceDate("");
-        setAbsenceReason("");
-        setAbsenceMakeupDate("");
-      }
-    } finally {
-      setAbsenceSaving(false);
-    }
-  }
-
-  async function toggleMakeupCompleted(absence: Absence) {
-    if (!activeStudent) return;
-    setAbsencesByStudentId((prev) => ({
-      ...prev,
-      [activeStudent.id]: (prev[activeStudent.id] ?? []).map((a) =>
-        a.id === absence.id ? { ...a, makeup_completed: !a.makeup_completed } : a
-      ),
-    }));
-    await fetch("/api/admin/absences", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        studentId: activeStudent.id,
-        date: absence.date,
-        reason: absence.reason,
-        makeupDate: absence.makeup_date,
-        makeupCompleted: !absence.makeup_completed,
-      }),
-    });
-  }
-
-  function startEdit() {
-    if (!activeStudent) return;
-    setEditName(activeStudent.name);
-    setEditPhone(formatPhone(activeStudent.phone_full ?? ""));
-    setEditError(false);
-    setIsEditing(true);
-  }
-
-  async function saveEdit() {
-    if (!activeStudent) return;
-    if (!editName.trim() || editPhone.replace(/\D/g, "").length < 4) {
+    if (editPhone.replace(/\D/g, "").length < 4) {
       setEditError(true);
       return;
     }
     setEditSaving(true);
     try {
+      const oldPrimaryClassId = activeStudent.classIds[0];
+      const otherClassIds = activeStudent.classIds.filter((id) => id !== oldPrimaryClassId);
+      const newClassIds = editClassId ? [editClassId, ...otherClassIds] : otherClassIds;
+      const newCustomFields = { ...activeStudent.custom_fields, 급수: editLevel };
       const res = await fetch(`/api/admin/students/${activeStudent.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editName, phone: editPhone }),
+        body: JSON.stringify({
+          name: activeStudent.name,
+          phone: editPhone,
+          classIds: newClassIds,
+          customFields: newCustomFields,
+        }),
       });
       const data = await res.json();
       if (data.status !== "ok") {
@@ -1429,17 +1094,13 @@ export default function AdminClient({
       const digits = editPhone.replace(/\D/g, "");
       const updated: Student = {
         ...activeStudent,
-        name: editName.trim(),
         phone_last4: digits.slice(-4),
         phone_full: digits,
+        classIds: newClassIds,
+        custom_fields: newCustomFields,
       };
-      setList((prev) =>
-        prev
-          .map((s) => (s.id === updated.id ? updated : s))
-          .sort((a, b) => a.name.localeCompare(b.name))
-      );
-      setActiveStudent(updated);
-      setIsEditing(false);
+      setList((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      setActiveStudent(null);
     } finally {
       setEditSaving(false);
     }
@@ -1682,49 +1343,9 @@ export default function AdminClient({
     });
   }
 
-  const WEEKDAY_LABEL = ["일", "월", "화", "수", "목", "금", "토"];
   const checkinTimeByStudent = new Map(
     todayCheckins.map((c) => [c.studentId, c.checkedInAt])
   );
-  const now = new Date();
-  const nowHour = now.getHours();
-  const nowMinute = now.getMinutes();
-  const classHourTo24 = (hour: number) => (hour <= 8 ? hour + 12 : hour);
-
-  const todayClasses = classes
-    .map((c) => {
-      const m = c.name.match(/^(월|화|수|목|금|토|일)요일\s*(\d+)시/);
-      const hour = m ? parseInt(m[2], 10) : null;
-      return {
-        ...c,
-        dayLabel: m ? m[1] : null,
-        hour,
-        hour24: hour !== null ? classHourTo24(hour) : null,
-      };
-    })
-    .filter((c) => c.dayLabel === WEEKDAY_LABEL[todayWeekday])
-    .sort((a, b) => (a.hour24 ?? 0) - (b.hour24 ?? 0))
-    .map((c) => {
-      const enrolled = list.filter((s) => s.classIds.includes(c.id));
-      const checkedIn = enrolled.filter((s) => checkedToday.has(s.id));
-      const notCheckedIn = enrolled.filter((s) => !checkedToday.has(s.id));
-      let state: "waiting" | "ongoing" | "done" = "waiting";
-      if (c.hour24 !== null) {
-        if (nowHour >= c.hour24 + 1) state = "done";
-        else if (nowHour >= c.hour24) state = "ongoing";
-      }
-      return {
-        id: c.id,
-        name: c.name,
-        hour: c.hour,
-        hour24: c.hour24,
-        enrolled,
-        enrolledCount: enrolled.length,
-        checkedInCount: checkedIn.length,
-        notCheckedIn,
-        state,
-      };
-    });
 
   const homePresent = list
     .filter((s) => checkedToday.has(s.id))
@@ -1744,6 +1365,11 @@ export default function AdminClient({
   const filteredPresent = homePresent.filter((p) => matchesHomeSearch(p.student));
   const filteredWaiting = homeWaiting.filter((s) => matchesHomeSearch(s));
 
+  const rosterRows = [...list]
+    .filter((s) => rosterFilter === "all" || s.status === rosterFilter)
+    .filter((s) => matchesHomeSearch(s))
+    .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+
   function renderManagementMenuItems() {
     return (
       <>
@@ -1755,7 +1381,7 @@ export default function AdminClient({
           <Settings2 className="size-4" />
           원생 커스텀 필드
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setRosterManageOpen(true)}>
+        <DropdownMenuItem onClick={() => setActiveTab("roster")}>
           <ClipboardList className="size-4" />
           명단 관리
         </DropdownMenuItem>
@@ -1833,6 +1459,8 @@ export default function AdminClient({
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 pt-14 pb-24">
+      {activeTab === "home" && (
+      <>
       <div className="flex flex-col gap-2.5 pt-4 pb-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-[15px]">
@@ -1989,788 +1617,264 @@ export default function AdminClient({
         )}
       </div>
 
-      <Sheet open={rosterManageOpen} onOpenChange={setRosterManageOpen}>
-        <SheetContent
-          side="right"
-          className="data-[side=right]:sm:max-w-6xl w-full overflow-y-auto"
-        >
-        <SheetHeader>
-          <SheetTitle>명단 관리</SheetTitle>
-          <SheetDescription>원생 등록·수정, 반배정, 커스텀 필드, 상담노트를 관리하세요.</SheetDescription>
-        </SheetHeader>
-        <div className="px-4 pb-4">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] lg:items-start">
-      <section ref={rosterRef} className="flex min-w-0 flex-col gap-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">원생 명단</h2>
-            <p className="text-xs text-muted-foreground">총 {list.length}명</p>
-          </div>
-          <div className="flex shrink-0 gap-2">
-            <Button
-              onClick={() => setAddStudentOpen(true)}
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-            >
-              <Plus className="size-3.5" />
-              학생 추가
-            </Button>
-            <Button
-              onClick={() => setUploadOpen(true)}
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-            >
-              <UploadCloud className="size-3.5" />
-              명단 업로드
-            </Button>
-            <Button
-              onClick={exportRoster}
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-            >
-              <Download className="size-3.5" />
-              명단 내보내기
-            </Button>
-          </div>
+      </>
+      )}
+
+      {activeTab === "roster" && (
+      <>
+      <div className="flex items-center justify-between gap-2 pt-4 pb-2">
+        <div className="flex items-baseline gap-1.5">
+          <span className="text-2xl font-extrabold tracking-tight text-white">전체</span>
+          <span className="text-2xl font-extrabold text-blue-400">{list.length}</span>
+          <span className="text-xs font-medium text-gray-400">명</span>
         </div>
-
-        <div className="flex flex-col gap-3 rounded-3xl bg-card p-3 shadow-sm ring-1 ring-border/50">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative sm:flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="이름으로 검색"
-                className="rounded-full border-transparent bg-muted/60 pl-9 focus-visible:border-ring"
-              />
-            </div>
-            <div className="flex items-center gap-0.5 self-start rounded-full bg-muted/60 p-1">
-              {(
-                [
-                  { key: "all" as const, label: `전체 ${list.length}` },
-                  { key: "present" as const, label: `출석 ${checkedToday.size}` },
-                  { key: "absent" as const, label: `미출석 ${list.length - checkedToday.size}` },
-                ]
-              ).map((f) => (
-                <button
-                  key={f.key}
-                  onClick={() => setAttendanceFilter(f.key)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                    attendanceFilter === f.key
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="max-h-[720px] overflow-y-auto">
-            {filteredList.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                {query.trim()
-                  ? "일치하는 원생이 없어요"
-                  : attendanceFilter === "absent"
-                    ? "전원 출석했어요"
-                    : attendanceFilter === "present"
-                      ? "아직 출석한 원생이 없어요"
-                      : "등록된 원생이 없어요"}
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-              <Table className="table-fixed">
-                <TableHeader>
-                  <TableRow className="h-9 hover:bg-transparent">
-                    <TableHead className="w-10 px-2 text-xs">#</TableHead>
-                    <TableHead className="w-56 px-2 text-xs">이름</TableHead>
-                    {fieldDefs.map((f) => (
-                      <TableHead key={f.id} className="w-28 px-2 text-xs">
-                        {f.label}
-                      </TableHead>
-                    ))}
-                    <TableHead className="w-28 px-2 text-xs">반</TableHead>
-                    <TableHead className="w-44 px-2 text-xs">등·하원 상태</TableHead>
-                    <TableHead className="w-20 px-2 text-xs">누적 출석</TableHead>
-                    <TableHead className="w-28 px-2 text-right text-xs">빠른 출결 액션</TableHead>
-                    <TableHead className="px-1" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredList.map((s, i) => {
-                    const studentClasses = classes.filter((c) => s.classIds.includes(c.id));
-                    return (
-                      <TableRow
-                        key={s.id}
-                        onClick={() => openHistory(s)}
-                        data-state={activeStudent?.id === s.id ? "selected" : undefined}
-                        className="h-11 cursor-pointer"
-                      >
-                        <TableCell className="px-2 py-1.5 text-xs text-muted-foreground">
-                          {i + 1}
-                        </TableCell>
-                        <TableCell className="px-2 py-1.5">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white ${
-                                AVATAR_COLORS[hashToIndex(s.id, AVATAR_COLORS.length)]
-                              }`}
-                            >
-                              {s.name.slice(0, 1)}
-                            </span>
-                            <span className="truncate text-sm font-medium text-foreground">
-                              {s.name}
-                            </span>
-                            {feedbackSent.has(s.id) && (
-                              <Sparkles className="size-3.5 shrink-0 text-amber-500" />
-                            )}
-                            {s.status === "paused" && (
-                              <Badge variant="secondary" className="h-4.5 shrink-0 px-1.5 text-[10px]">
-                                휴원
-                              </Badge>
-                            )}
-                            <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
-                              ···{s.phone_last4}
-                            </span>
-                          </div>
-                        </TableCell>
-                        {fieldDefs.map((f) => {
-                          const value = s.custom_fields?.[f.key];
-                          return (
-                            <TableCell
-                              key={f.id}
-                              className="truncate px-2 py-1.5 text-xs text-muted-foreground"
-                            >
-                              {f.field_type === "checkbox"
-                                ? value
-                                  ? "✓"
-                                  : "-"
-                                : (value as string) || "-"}
-                            </TableCell>
-                          );
-                        })}
-                        <TableCell
-                          className="px-2 py-1.5"
-                          title={studentClasses.map((c) => c.name).join(", ")}
-                        >
-                          {studentClasses.length > 0 ? (
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span
-                                className={`truncate rounded-lg px-2 py-1 text-[11px] font-bold whitespace-nowrap ${
-                                  CLASS_BADGE_COLORS[
-                                    hashToIndex(studentClasses[0].id, CLASS_BADGE_COLORS.length)
-                                  ]
-                                }`}
-                              >
-                                {studentClasses[0].name}
-                              </span>
-                              {studentClasses.length > 1 && (
-                                <span className="text-[11px] font-medium text-muted-foreground">
-                                  +{studentClasses.length - 1}
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">-</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="px-2 py-1.5">
-                          {(() => {
-                            if (checkedToday.has(s.id)) {
-                              const t = checkinTimeByStudent.get(s.id);
-                              return (
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400">
-                                  <span className="size-1.5 rounded-full bg-emerald-500" />
-                                  {t
-                                    ? `${new Date(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} 등원 완료`
-                                    : "등원 완료"}
-                                </span>
-                              );
-                            }
-                            const todayClass = todayClasses.find((c) =>
-                              s.classIds.includes(c.id)
-                            );
-                            if (!todayClass) {
-                              return (
-                                <span className="text-xs font-medium text-muted-foreground">
-                                  미출석
-                                </span>
-                              );
-                            }
-                            if (todayClass.state === "waiting") {
-                              return (
-                                <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-muted-foreground">
-                                  {todayClass.hour}시 등원 예정
-                                </span>
-                              );
-                            }
-                            const overdueMinutes =
-                              nowHour * 60 + nowMinute - (todayClass.hour24 as number) * 60;
-                            return (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400">
-                                <span className="size-1.5 rounded-full bg-amber-500" />
-                                {todayClass.hour}시 미등원
-                                {overdueMinutes > 0 && (
-                                  <span className="font-medium opacity-80">
-                                    ({overdueMinutes}분 경과)
-                                  </span>
-                                )}
-                              </span>
-                            );
-                          })()}
-                        </TableCell>
-                        <TableCell className="px-2 py-1.5 text-xs font-extrabold text-foreground">
-                          {attendanceCountsState[s.id] ?? 0}회
-                        </TableCell>
-                        <TableCell className="px-2 py-1.5 text-right" onClick={(e) => e.stopPropagation()}>
-                          {checkedToday.has(s.id) ? (
-                            <span className="text-xs text-muted-foreground">-</span>
-                          ) : (
-                            <button
-                              onClick={() => manualCheckin(s)}
-                              disabled={manualCheckinId === s.id}
-                              className="rounded-xl bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary transition-all hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
-                            >
-                              {manualCheckinId === s.id ? "처리 중..." : "+ 출석"}
-                            </button>
-                          )}
-                        </TableCell>
-                        <TableCell className="px-1 py-1.5">
-                          <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-              </div>
-            )}
-          </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setUploadOpen(true)}
+            className="flex h-9 items-center gap-1 rounded-lg bg-[#181b25] px-3 text-xs font-bold text-[#c3c5d9] transition-colors hover:text-white"
+          >
+            <UploadCloud className="size-4" />
+            엑셀 등록
+          </button>
+          <button
+            type="button"
+            onClick={() => setAddStudentOpen(true)}
+            className="flex h-9 items-center gap-1 rounded-lg bg-[#0052ff] px-3.5 text-xs font-bold text-white shadow-md transition-transform active:scale-95"
+          >
+            <Plus className="size-[18px]" />
+            원생 등록
+          </button>
         </div>
-      </section>
+      </div>
 
-      <section className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-20 lg:self-start">
-        <h2 className="text-sm font-semibold text-foreground">학생 상세</h2>
-        <div className="flex flex-col gap-4 rounded-3xl bg-card p-4 shadow-sm ring-1 ring-border/50">
-          {!activeStudent ? (
-            <p className="py-16 text-center text-sm text-muted-foreground">
-              왼쪽에서 학생을 선택하세요
-            </p>
-          ) : (
-            <>
-              <div className="flex items-center gap-3 rounded-2xl bg-muted/40 p-3">
-                <div
-                  className={`flex size-12 shrink-0 items-center justify-center rounded-full text-lg font-bold text-white ${
-                    AVATAR_COLORS[hashToIndex(activeStudent.id, AVATAR_COLORS.length)]
-                  }`}
-                >
-                  {activeStudent.name.slice(0, 1)}
+      <div className="flex flex-col gap-2">
+        <div className="relative flex h-10 w-full items-center rounded-lg bg-[#181b25] px-3 shadow-inner">
+          <Search className="mr-2 size-[18px] shrink-0 text-gray-400" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="이름 또는 학부모 번호 4자리 검색"
+            className="w-full bg-transparent text-sm text-white placeholder:text-gray-500 outline-none"
+          />
+        </div>
+        <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
+          {(
+            [
+              { key: "all" as const, label: "전체", count: list.length },
+              { key: "active" as const, label: "재원", count: list.filter((s) => s.status === "active").length },
+              { key: "paused" as const, label: "휴원", count: list.filter((s) => s.status === "paused").length },
+            ]
+          ).map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setRosterFilter(f.key)}
+              className={`h-7 shrink-0 rounded-full px-3 text-xs font-medium whitespace-nowrap transition-colors ${
+                rosterFilter === f.key ? "bg-[#0052ff] text-white shadow-sm" : "bg-[#1c1f29] text-[#c3c5d9]"
+              }`}
+            >
+              {f.label} {f.count}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-2 flex items-center justify-between px-3 py-1 text-[10px] font-bold tracking-wide text-[#8d90a2] uppercase">
+        <span className="w-16">원생명</span>
+        <div className="flex flex-1 items-center justify-between px-2">
+          <span>급수 / 분반</span>
+          <span>학부모 번호</span>
+        </div>
+        <span className="w-8 text-right">관리</span>
+      </div>
+
+      <div className="flex flex-col gap-1 pb-6">
+        {rosterRows.length === 0 ? (
+          <p className="py-10 text-center text-sm text-gray-500">
+            {query.trim() ? "일치하는 원생이 없어요" : "등록된 원생이 없어요"}
+          </p>
+        ) : (
+          rosterRows.map((s) => {
+            const level =
+              typeof s.custom_fields?.["급수"] === "string" ? (s.custom_fields["급수"] as string) : null;
+            const studentClassName = classes.find((c) => s.classIds.includes(c.id))?.name ?? null;
+            return (
+              <div
+                key={s.id}
+                className="flex h-11 items-center justify-between rounded-lg bg-[#181b25] px-3 transition-colors active:bg-[#262a34]"
+              >
+                <div className="w-16 shrink-0">
+                  <span className="truncate text-sm font-bold text-white">{s.name}</span>
                 </div>
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-base font-bold text-foreground">
-                      {activeStudent.name}
-                    </span>
-                    {checkedToday.has(activeStudent.id) && (
-                      <Badge className="h-5 shrink-0 bg-emerald-100 px-1.5 text-[10px] text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
-                        오늘 출석
+                <div className="flex min-w-0 flex-1 items-center justify-between px-2">
+                  <div className="flex items-center gap-1.5 truncate">
+                    {level && (
+                      <span className="rounded bg-[#31353f] px-1.5 py-0.5 text-[11px] font-bold text-[#b7c4ff]">
+                        {level}
+                      </span>
+                    )}
+                    <span className="truncate text-xs text-[#c3c5d9]">{studentClassName ?? "반 미배정"}</span>
+                    {s.status === "paused" && (
+                      <Badge variant="secondary" className="h-4.5 shrink-0 px-1.5 text-[10px]">
+                        휴원
                       </Badge>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                    <span>
-                      {activeClasses.length > 0
-                        ? activeClasses.map((c) => c.name).join(", ")
-                        : "반 미배정"}
-                    </span>
-                    <span className="text-border">·</span>
-                    <span className="tabular-nums">
-                      {historyLoading === activeStudent.id
-                        ? "출결 불러오는 중..."
-                        : activeHistory
-                          ? `누적 출석 ${activeHistory.total}회`
-                          : "출결 기록 없음"}
-                    </span>
+                  <div className="flex items-center gap-1 font-mono text-xs text-[#c3c5d9]">
+                    <Phone className="size-3 text-[#8d90a2]" />
+                    {s.phone_last4}
                   </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => startEditStudent(s)}
+                  className="flex size-8 shrink-0 items-center justify-end text-[#8d90a2] hover:text-[#b7c4ff]"
+                >
+                  <MoreVertical className="size-[18px]" />
+                </button>
+              </div>
+            );
+          })
+        )}
+      </div>
+      </>
+      )}
+
+      <Sheet open={!!activeStudent} onOpenChange={(open) => !open && setActiveStudent(null)}>
+        <SheetContent
+          side="bottom"
+          className="mx-auto max-w-lg rounded-t-2xl border-[#293244] bg-[#131823] text-white"
+        >
+          <SheetHeader className="text-left">
+            <SheetTitle className="text-xl font-bold text-white">원생 정보 수정</SheetTitle>
+            {activeStudent && (
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-blue-500/20 bg-blue-500/10 px-2.5 py-0.5 text-sm font-semibold text-blue-400">
+                {activeStudent.name}
+                {(editClassId || editLevel) &&
+                  ` (${[classes.find((c) => c.id === editClassId)?.name, editLevel].filter(Boolean).join(" · ")})`}
+              </span>
+            )}
+          </SheetHeader>
+          {activeStudent && (
+            <div className="flex flex-col gap-4 px-4 pb-4">
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm font-medium text-[#c3c5d9]">학부모 전화번호</Label>
+                  <span className="text-xs font-medium text-blue-400">키오스크 번호 자동 연동</span>
+                </div>
+                <Input
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(formatPhone(e.target.value))}
+                  placeholder="010-0000-0000"
+                  className="border-[#333b4e] bg-[#0d111a] text-white placeholder:text-[#8d90a2]"
+                />
+                {editError && (
+                  <p className="text-xs text-rose-400">전화번호(4자리 이상)를 확인해주세요</p>
+                )}
+                <p className="pl-0.5 text-xs text-[#8d90a2]">
+                  뒷 4자리가 키오스크 출석 번호로 자동 연동됩니다.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-sm font-medium text-[#c3c5d9]">반 / 클래스</Label>
+                  <Select
+                    value={editClassId || "none"}
+                    onValueChange={(v) => setEditClassId(v === "none" ? "" : (v as string))}
+                  >
+                    <SelectTrigger className="w-full border-[#333b4e] bg-[#0d111a] text-white">
+                      <SelectValue placeholder="미배정" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">미배정</SelectItem>
+                      {classes.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-sm font-medium text-[#c3c5d9]">레벨 / 급수</Label>
+                  <Select
+                    value={editLevel || "none"}
+                    onValueChange={(v) => setEditLevel(v === "none" ? "" : (v as string))}
+                  >
+                    <SelectTrigger className="w-full border-[#333b4e] bg-[#0d111a] text-white">
+                      <SelectValue placeholder="미지정" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">미지정</SelectItem>
+                      {(fieldDefs.find((f) => f.key === "급수")?.options ?? []).map((o) => (
+                        <SelectItem key={o} value={o}>
+                          {o}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
-              <Tabs value={detailTab} onValueChange={(v) => setDetailTab(v as string)}>
-              <TabsList>
-                <TabsIndicator />
-                <TabsTrigger value="info">학생정보</TabsTrigger>
-                <TabsTrigger value="class">반배정</TabsTrigger>
-                <TabsTrigger value="attendance">출결이력</TabsTrigger>
-                <TabsTrigger value="notes">상담노트</TabsTrigger>
-              </TabsList>
+              {canUseAiFeedback(academy) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => activeStudent && openComposer(activeStudent, "regular_feedback")}
+                  className="justify-start gap-1.5 text-[#b7c4ff] hover:bg-[#1c2333] hover:text-white"
+                >
+                  <Sparkles className="size-4" />
+                  메시지 작성
+                </Button>
+              )}
 
-              <TabsContent value="info" className="gap-4">
-                {!isEditing ? (
-                  <div className="flex items-center justify-between rounded-2xl bg-muted/50 px-3 py-2.5">
-                    <span className="text-sm text-muted-foreground">
-                      전화번호 ···{activeStudent.phone_last4}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {canUseAiFeedback(academy) && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openComposer(activeStudent, "regular_feedback")}
-                          className="gap-1.5"
-                        >
-                          <Sparkles className="size-3.5" />
-                          메시지
-                        </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={startEdit}
-                        className="gap-1.5"
-                      >
-                        <Pencil className="size-3.5" />
-                        정보 수정
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-2 rounded-2xl bg-muted/30 p-3">
-                    <Input
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      placeholder="이름"
-                    />
-                    <Input
-                      value={editPhone}
-                      onChange={(e) => setEditPhone(formatPhone(e.target.value))}
-                      placeholder="전화번호"
-                    />
-                    {editError && (
-                      <p className="text-xs text-destructive">
-                        이름과 전화번호(4자리 이상)를 확인해주세요
-                      </p>
-                    )}
-                    <div className="flex justify-end gap-1.5">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setIsEditing(false)}
-                        className="gap-1"
-                      >
-                        <X className="size-3.5" />
-                        취소
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={saveEdit}
-                        disabled={editSaving}
-                        className="gap-1"
-                      >
-                        <Check className="size-3.5" />
-                        저장
-                      </Button>
-                    </div>
-                  </div>
-                )}
+              <Button
+                onClick={saveStudentEdit}
+                disabled={editSaving}
+                className="h-12 rounded-xl bg-[#0052ff] text-base font-bold text-white shadow-lg shadow-blue-600/30 hover:bg-blue-600"
+              >
+                <Check className="size-5" />
+                수정 완료
+              </Button>
 
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-col gap-1.5">
-                    <Label>재원 상태</Label>
-                    <div className="flex items-center gap-0.5 self-start rounded-full bg-muted/60 p-1">
-                      {(["active", "paused"] as const).map((s) => (
-                        <button
-                          key={s}
-                          onClick={() => changeStatus(s)}
-                          disabled={statusSaving}
-                          className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-60 ${
-                            activeStudent.status === s
-                              ? "bg-background text-foreground shadow-sm"
-                              : "text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          {s === "active" ? "재원" : "휴원"}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <AlertDialog>
-                    <AlertDialogTrigger
-                      render={
-                        <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground">
-                          <Trash2 className="size-3.5" />
-                          퇴원 처리
-                        </Button>
-                      }
-                    />
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>
-                          {activeStudent.name} 원생을 퇴원 처리할까요?
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                          명단에서 사라지고 태블릿에서 체크인할 수
-                          없게 돼요. 출결·상담 기록은 그대로
-                          보관되니 필요하면 나중에 복구할 수 있어요.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>취소</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => changeStatus("withdrawn")}>
-                          퇴원 처리
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
-
-                <Separator />
-
-                <div className="flex items-center justify-between">
-                  <Label>추가 정보</Label>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setFieldManageOpen(true)}
-                  >
-                    <Settings2 className="size-3.5 text-muted-foreground" />
-                  </Button>
-                </div>
-                {fieldDefs.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">
-                    아직 추가 필드가 없어요. 설정 아이콘을 눌러 급수·픽업여부 같은
-                    항목을 만들어보세요.
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    {fieldDefs.map((f) => (
-                      <div key={f.id} className="flex flex-col gap-1">
-                        <Label className="text-xs text-muted-foreground">
-                          {f.label}
-                        </Label>
-                        {f.field_type === "checkbox" ? (
-                          <Checkbox
-                            checked={Boolean(customFieldsDraft[f.key])}
-                            onCheckedChange={(v) =>
-                              setCustomFieldsDraft((prev) => ({
-                                ...prev,
-                                [f.key]: v === true,
-                              }))
-                            }
-                          />
-                        ) : f.field_type === "select" ? (
-                          <Select
-                            value={(customFieldsDraft[f.key] as string) ?? ""}
-                            onValueChange={(v) =>
-                              setCustomFieldsDraft((prev) => ({
-                                ...prev,
-                                [f.key]: (v as string | null) ?? "",
-                              }))
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="선택" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {(f.options ?? []).map((o) => (
-                                <SelectItem key={o} value={o}>
-                                  {o}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        ) : (
-                          <Input
-                            value={(customFieldsDraft[f.key] as string) ?? ""}
-                            onChange={(e) =>
-                              setCustomFieldsDraft((prev) => ({
-                                ...prev,
-                                [f.key]: e.target.value,
-                              }))
-                            }
-                          />
-                        )}
-                      </div>
-                    ))}
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={saveCustomFields}
-                      disabled={customFieldsSaving}
-                      className="self-end"
+              <AlertDialog>
+                <AlertDialogTrigger
+                  render={
+                    <button
+                      type="button"
+                      className="flex flex-col items-center justify-center gap-1 py-1 text-center"
                     >
-                      저장
-                    </Button>
-                  </div>
-                )}
-              </TabsContent>
-
-              <TabsContent value="class" className="gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <Label>반 배정</Label>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => setClassManageOpen(true)}
-                    >
-                      <Settings2 className="size-3.5 text-muted-foreground" />
-                    </Button>
-                  </div>
-                  {classes.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">등록된 반이 없어요</p>
-                  ) : (
-                    <div className="flex flex-wrap gap-1.5">
-                      {classes.map((c) => {
-                        const selected = activeStudent.classIds.includes(c.id);
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            disabled={classSaving}
-                            onClick={() => toggleStudentClass(c.id)}
-                            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
-                              selected
-                                ? "bg-primary text-primary-foreground"
-                                : "bg-muted text-muted-foreground hover:text-foreground"
-                            }`}
-                          >
-                            {c.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {activeClasses.length > 0 && (
-                    <div className="flex flex-col gap-0.5 pt-1">
-                      {activeClasses.map((c) => (
-                        <p key={c.id} className="text-xs text-muted-foreground">
-                          {c.name} 담당 강사:{" "}
-                          {c.teacherNames.length > 0 ? c.teacherNames.join(", ") : "미배정"}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </TabsContent>
-
-              <TabsContent value="attendance" className="gap-4">
-                {historyLoading === activeStudent.id && (
-                  <p className="text-sm text-muted-foreground">불러오는 중...</p>
-                )}
-                {activeHistory && (
-                  <>
-                    <div className="rounded-2xl bg-muted/50 p-3">
-                      <p className="text-2xl font-bold text-foreground">
-                        {activeHistory.total}
-                        <span className="ml-1 text-sm font-normal text-muted-foreground">
-                          회 체크인
-                        </span>
-                      </p>
-                    </div>
-                    {activeHistory.monthly.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {activeHistory.monthly.map((m) => (
-                          <Badge key={m.month} variant="secondary">
-                            {formatMonth(m.month)} {m.count}회
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                    <ScrollArea className="h-40 pr-3">
-                      <div className="flex flex-col gap-1">
-                        {activeHistory.checkedInAt.length === 0 && (
-                          <p className="text-sm text-muted-foreground">
-                            체크인 기록이 없어요
-                          </p>
-                        )}
-                        {activeHistory.checkedInAt.map((t, i) => (
-                          <p
-                            key={i}
-                            className="rounded-md px-2 py-1.5 text-sm text-muted-foreground odd:bg-muted/40"
-                          >
-                            {formatTime(t)}
-                          </p>
-                        ))}
-                      </div>
-                    </ScrollArea>
-                  </>
-                )}
-
-                <Separator />
-
-                <div className="flex flex-col gap-2">
-                  <Label>결석 등록</Label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Input
-                      type="date"
-                      value={absenceDate}
-                      onChange={(e) => setAbsenceDate(e.target.value)}
-                    />
-                    <Input
-                      type="date"
-                      value={absenceMakeupDate}
-                      onChange={(e) => setAbsenceMakeupDate(e.target.value)}
-                      placeholder="보강 예정일"
-                    />
-                  </div>
-                  <Input
-                    list="absence-reason-presets"
-                    value={absenceReason}
-                    onChange={(e) => setAbsenceReason(e.target.value)}
-                    placeholder="결석 사유 (예: 학교행사, 무단결석, 휴원예정)"
-                  />
-                  <datalist id="absence-reason-presets">
-                    <option value="무단결석" />
-                    <option value="학교행사" />
-                    <option value="가족여행" />
-                    <option value="휴원예정" />
-                    <option value="병가" />
-                  </datalist>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={saveAbsence}
-                    disabled={absenceSaving || !absenceDate}
-                    className="self-end"
-                  >
-                    저장
-                  </Button>
-                </div>
-
-                {activeAbsences.length > 0 && (
-                  <div className="flex flex-col divide-y divide-border/60 rounded-2xl bg-muted/30">
-                    {activeAbsences.map((a) => (
-                      <div key={a.id} className="flex flex-col gap-1 px-3 py-2.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-foreground">
-                            {a.date}
-                          </span>
-                          {a.reason && (
-                            <Badge variant="secondary">{a.reason}</Badge>
-                          )}
-                        </div>
-                        {a.makeup_date && (
-                          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Checkbox
-                              checked={a.makeup_completed}
-                              onCheckedChange={() => toggleMakeupCompleted(a)}
-                            />
-                            보강 {a.makeup_date} {a.makeup_completed ? "완료" : "예정"}
-                          </label>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </TabsContent>
-
-              <TabsContent value="notes" className="gap-3">
-                <div className="flex flex-col gap-2 rounded-2xl bg-muted/40 p-3">
-                  <div className="flex items-center gap-0.5 self-start rounded-full bg-background p-1">
-                    {(["internal", "parent"] as const).map((c) => (
-                      <button
-                        key={c}
-                        onClick={() => setNewNoteCategory(c)}
-                        className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                          newNoteCategory === c
-                            ? "bg-secondary text-secondary-foreground"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {c === "internal" ? "대내용" : "학부모"}
-                      </button>
-                    ))}
-                  </div>
-                  <textarea
-                    value={newNoteContent}
-                    onChange={(e) => setNewNoteContent(e.target.value)}
-                    placeholder="상담·인수인계 내용을 남겨보세요 (같이 관리하는 선생님도 볼 수 있어요)"
-                    rows={3}
-                    className="w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                  />
-                  <Button
-                    size="sm"
-                    onClick={addNote}
-                    disabled={noteSaving || !newNoteContent.trim()}
-                    className="self-end"
-                  >
-                    코멘트 남기기
-                  </Button>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  {activeNotes.length === 0 && (
-                    <p className="py-6 text-center text-sm text-muted-foreground">
-                      아직 남긴 이력이 없어요
-                    </p>
-                  )}
-                  {activeNotes.map((n) => {
-                    const authorLabel = n.author_email
-                      ? n.author_email.split("@")[0]
-                      : "관리자";
-                    return (
-                      <div
-                        key={n.id}
-                        className="group flex flex-col gap-2 rounded-2xl border border-border/60 bg-background p-3"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${
-                                AVATAR_COLORS[hashToIndex(n.author_email ?? "관리자", AVATAR_COLORS.length)]
-                              }`}
-                            >
-                              {authorLabel.slice(0, 1).toUpperCase()}
-                            </span>
-                            <div className="flex flex-col">
-                              <span className="text-xs font-semibold text-foreground">
-                                {authorLabel}
-                              </span>
-                              <span className="text-[11px] text-muted-foreground">
-                                {formatTime(n.created_at)}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <Badge
-                              variant="secondary"
-                              className="h-5 shrink-0 text-[10px]"
-                            >
-                              {n.category === "internal" ? "대내용" : "학부모"}
-                            </Badge>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              className="opacity-0 transition-opacity group-hover:opacity-100"
-                              onClick={() => deleteNote(n.id)}
-                            >
-                              <X className="size-3 text-muted-foreground" />
-                            </Button>
-                          </div>
-                        </div>
-                        <p className="whitespace-pre-wrap text-sm text-foreground">
-                          {n.content}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </TabsContent>
-            </Tabs>
-            </>
+                      <span className="flex items-center gap-1.5 text-sm font-medium text-rose-400 hover:text-rose-300">
+                        <Trash2 className="size-4" />
+                        원생 퇴원 처리
+                      </span>
+                      <span className="text-xs text-[#8d90a2]">
+                        퇴원 시 출석 명단 및 키오스크에서 제외됩니다.
+                      </span>
+                    </button>
+                  }
+                />
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{activeStudent.name} 원생을 퇴원 처리할까요?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      명단에서 사라지고 태블릿에서 체크인할 수 없게 돼요. 출결 기록은 그대로 보관돼요.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>취소</AlertDialogCancel>
+                    <AlertDialogAction onClick={withdrawStudent} disabled={statusSaving}>
+                      퇴원 처리
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
           )}
-        </div>
-      </section>
-      </div>
-        </div>
         </SheetContent>
       </Sheet>
+
 
       <Sheet open={teamManageOpen} onOpenChange={setTeamManageOpen}>
         <SheetContent>
@@ -3898,14 +3002,22 @@ export default function AdminClient({
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.06] bg-[#0b0f17]/95 pb-safe backdrop-blur-md">
         <div className="flex h-16 items-center justify-around px-4">
-          <span className="flex min-w-[56px] flex-col items-center justify-center gap-1 text-blue-400">
-            <Zap className="size-[22px]" />
-            <span className="text-[11px] font-medium">실시간 출결</span>
-          </span>
           <button
             type="button"
-            onClick={() => setRosterManageOpen(true)}
-            className="flex min-w-[56px] flex-col items-center justify-center gap-1 text-gray-500 transition-colors hover:text-gray-300"
+            onClick={() => setActiveTab("home")}
+            className={`flex min-w-[56px] flex-col items-center justify-center gap-1 transition-colors ${
+              activeTab === "home" ? "text-blue-400" : "text-gray-500 hover:text-gray-300"
+            }`}
+          >
+            <Zap className="size-[22px]" />
+            <span className="text-[11px] font-medium">실시간 출결</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("roster")}
+            className={`flex min-w-[56px] flex-col items-center justify-center gap-1 transition-colors ${
+              activeTab === "roster" ? "text-blue-400" : "text-gray-500 hover:text-gray-300"
+            }`}
           >
             <Users className="size-[22px]" />
             <span className="text-[11px]">원생 관리</span>
