@@ -211,7 +211,6 @@ export default function AdminClient({
     example_messages: string | null;
     role: "owner" | "staff";
     plan: string;
-    notifications_enabled?: boolean | null;
   };
   students: Student[];
   checkedInTodayIds: string[];
@@ -2021,7 +2020,7 @@ export default function AdminClient({
                   : "border border-emerald-200/80 bg-emerald-50 text-emerald-700"
               }`}
             >
-              {academy.notifications_enabled ? "연동 중" : "오픈 준비 중"}
+              추후 공개 예정
             </span>
           </div>
           <div
@@ -2031,9 +2030,7 @@ export default function AdminClient({
           >
             <Zap className={`size-[18px] shrink-0 ${isDark ? "text-amber-300" : "text-amber-500"}`} />
             <span className={`text-sm leading-snug ${isDark ? "text-white" : "text-slate-800"}`}>
-              {academy.notifications_enabled
-                ? "아이 등·하원 터치 시 1초 만에 학부모 카카오톡 알림이 자동으로 전송돼요"
-                : "아이 등·하원 터치 시 1초 만에 학부모 카카오톡 알림 전송 (오픈 준비 중)"}
+              아이 등·하원 터치 시 1초 만에 학부모 카카오톡 알림 전송 (추후 공개 예정)
             </span>
           </div>
         </div>
