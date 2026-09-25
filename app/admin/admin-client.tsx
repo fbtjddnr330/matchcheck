@@ -4,14 +4,9 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity,
-  AlertTriangle,
-  Bell,
   Check,
   ChevronRight,
-  ChevronUp,
   ClipboardList,
-  Clock,
   Copy,
   Download,
   GripVertical,
@@ -21,7 +16,6 @@ import {
   LogOut,
   MessageCircle,
   Pencil,
-  Phone,
   Plus,
   RotateCcw,
   Search,
@@ -64,6 +58,14 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -174,16 +176,6 @@ function hashToIndex(id: string, mod: number) {
   let hash = 0;
   for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
   return hash % mod;
-}
-
-const DOT_COLORS = ["bg-[#7bd0ff]", "bg-[#b7c4ff]", "bg-emerald-400", "bg-amber-400", "bg-rose-400", "bg-violet-400"];
-
-function timeAgo(iso: string, nowMs: number) {
-  const diffMin = Math.max(0, Math.floor((nowMs - new Date(iso).getTime()) / 60000));
-  if (diffMin < 1) return "방금 입장";
-  if (diffMin < 60) return `${diffMin}분 전`;
-  const h = Math.floor(diffMin / 60);
-  return `${h}시간 전`;
 }
 
 const DAY_LABELS: Record<string, string> = {
@@ -300,8 +292,6 @@ export default function AdminClient({
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
-  const [selectedClassId, setSelectedClassId] = useState<string | "all" | null>(null);
-  const [absentAccordionOpen, setAbsentAccordionOpen] = useState(true);
   const [attendanceFilter, setAttendanceFilter] = useState<
     "all" | "present" | "absent"
   >("all");
@@ -1693,9 +1683,6 @@ export default function AdminClient({
     });
   }
 
-  const attendancePct = list.length
-    ? Math.round((checkedToday.size / list.length) * 100)
-    : 0;
   const WEEKDAY_LABEL = ["일", "월", "화", "수", "목", "금", "토"];
   const checkinTimeByStudent = new Map(
     todayCheckins.map((c) => [c.studentId, c.checkedInAt])
@@ -1740,46 +1727,7 @@ export default function AdminClient({
       };
     });
 
-  const activeClass =
-    selectedClassId && selectedClassId !== "all"
-      ? todayClasses.find((c) => c.id === selectedClassId)
-      : selectedClassId === null
-        ? (todayClasses.find((c) => c.state === "ongoing") ?? null)
-        : null;
-
-  const homeRoster = activeClass ? activeClass.enrolled : list;
-  const homePresentCount = activeClass
-    ? activeClass.checkedInCount
-    : checkedToday.size;
-  const homeTotalCount = homeRoster.length;
-  const homePct = homeTotalCount
-    ? Math.round((homePresentCount / homeTotalCount) * 1000) / 10
-    : 0;
-  const homeAbsent = homeRoster.filter((s) => !checkedToday.has(s.id));
-  const nowMs = now.getTime();
-
-  function classClockLabel(hour24: number) {
-    const period = hour24 < 12 ? "오전" : "오후";
-    const h12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-    return `${period} ${h12}:00`;
-  }
-
-  function studentClassName(s: Student) {
-    return classes.find((c) => s.classIds.includes(c.id))?.name ?? null;
-  }
-
-  function studentLevel(s: Student) {
-    const v = s.custom_fields?.["급수"];
-    return typeof v === "string" && v ? v : null;
-  }
-
-  const homeSearch = query.trim().toLowerCase();
-  function matchesHomeSearch(s: Student) {
-    if (!homeSearch) return true;
-    return s.name.toLowerCase().includes(homeSearch) || s.phone_last4.includes(homeSearch);
-  }
-
-  const homePresent = homeRoster
+  const homePresent = list
     .filter((s) => checkedToday.has(s.id))
     .map((s) => ({ student: s, checkedInAt: checkinTimeByStudent.get(s.id) ?? null }))
     .sort((a, b) => {
@@ -1787,352 +1735,202 @@ export default function AdminClient({
       const tb = b.checkedInAt ? new Date(b.checkedInAt).getTime() : 0;
       return tb - ta;
     });
-  const homeAbsentSorted = [...homeAbsent].sort((a, b) => a.name.localeCompare(b.name, "ko"));
 
-  const homeFeedRows = (
-    [
-      ...homePresent.map((p) => ({ student: p.student, status: "present" as const, checkedInAt: p.checkedInAt })),
-      ...homeAbsentSorted.map((s) => ({ student: s, status: "absent" as const, checkedInAt: null as string | null })),
-    ]
-  ).filter((row) => {
-    if (attendanceFilter === "present" && row.status !== "present") return false;
-    if (attendanceFilter === "absent" && row.status !== "absent") return false;
-    return matchesHomeSearch(row.student);
-  });
+  const homeSearch = query.trim().toLowerCase();
+  const homeRows = homeSearch
+    ? list
+        .filter(
+          (s) => s.name.toLowerCase().includes(homeSearch) || s.phone_last4.includes(homeSearch)
+        )
+        .map((s) => ({ student: s, checkedInAt: checkinTimeByStudent.get(s.id) ?? null }))
+        .sort((a, b) => {
+          const ta = a.checkedInAt ? new Date(a.checkedInAt).getTime() : -1;
+          const tb = b.checkedInAt ? new Date(b.checkedInAt).getTime() : -1;
+          return tb - ta;
+        })
+    : homePresent;
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#0f131c]">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col justify-between border-r border-[#293244]/60 bg-[#0b0f17] py-5 lg:flex">
-        <div className="flex flex-col gap-6 px-3">
-          <div className="px-1.5">
-            <div className="flex items-center gap-3">
-              <Image
-                src="/logo.jpg"
-                alt="매치체크"
-                width={36}
-                height={36}
-                className="size-9 shrink-0 rounded-xl object-cover shadow-sm"
-              />
-              <div className="flex min-w-0 flex-col leading-tight">
-                <span className="text-[15px] font-bold tracking-tight text-white">매치체크</span>
-                <span className="truncate text-[11px] font-medium text-[#8d90a2]">{academy.name}</span>
-              </div>
-            </div>
-          </div>
-          <nav className="flex flex-col gap-1">
-            <span className="flex items-center gap-3 rounded-xl bg-[#0052ff]/15 px-3.5 py-2.5 text-sm font-semibold text-[#b7c4ff]">
-              <Clock className="size-5" />
-              홈
-            </span>
-
-            <button
-              onClick={() => setClassManageOpen(true)}
-              className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-[#8d90a2] transition-colors hover:bg-[#141923] hover:text-white"
-            >
-              <GraduationCap className="size-5" />
-              시간표 관리
-            </button>
-            <button
-              onClick={() => setFieldManageOpen(true)}
-              className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-[#8d90a2] transition-colors hover:bg-[#141923] hover:text-white"
-            >
-              <Settings2 className="size-5" />
-              원생 커스텀 필드
-            </button>
-
-            <p className="px-3.5 pt-4 pb-1 text-[11px] font-semibold tracking-wider text-[#8d90a2]/70 uppercase">
-              설정
-            </p>
-            <button
-              onClick={() => setRosterManageOpen(true)}
-              className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-[#8d90a2] transition-colors hover:bg-[#141923] hover:text-white"
-            >
-              <ClipboardList className="size-5" />
-              명단 관리
-            </button>
-            <button
-              onClick={() => setKioskManageOpen(true)}
-              className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-[#8d90a2] transition-colors hover:bg-[#141923] hover:text-white"
-            >
-              <Tablet className="size-5" />
-              키오스크 제어
-            </button>
-            {academy.role === "owner" && canManageTeam(academy) && (
-              <button
-                onClick={() => setTeamManageOpen(true)}
-                className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-[#8d90a2] transition-colors hover:bg-[#141923] hover:text-white"
-              >
-                <Users className="size-5" />
-                팀원 관리
-              </button>
-            )}
-          </nav>
-        </div>
-        <div className="px-3 pt-3">
-          <div className="flex flex-col gap-2 rounded-2xl bg-[#141923] p-3.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#8d90a2]">오늘 전체 출석률</span>
-              <span className="text-sm font-bold text-[#b7c4ff]">{attendancePct}%</span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#293244]">
-              <div
-                className="h-full rounded-full bg-[#0052ff] transition-all"
-                style={{ width: `${attendancePct}%` }}
-              />
-            </div>
-            <span className="text-[11px] text-[#8d90a2]">
-              {checkedToday.size}/{list.length}명 등원
-            </span>
-          </div>
-        </div>
-      </aside>
-
-      <div className="lg:pl-60">
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#293244]/60 bg-[#0f131c]/90 px-5 backdrop-blur-xl sm:px-6">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="relative shrink-0">
+      <header className="fixed inset-x-0 top-0 z-30 border-b border-white/[0.06] bg-[#0b0f17]/90 pt-safe backdrop-blur-md">
+        <div className="flex h-14 items-center justify-between px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Image
               src="/logo.jpg"
               alt="매치체크"
-              width={32}
-              height={32}
-              className="size-8 rounded-full object-cover"
+              width={28}
+              height={28}
+              className="size-7 shrink-0 rounded-lg object-cover"
             />
-            <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-[#0f131c] bg-[#0052ff]" />
+            <span className="truncate text-[17px] font-bold tracking-tight text-white">매치체크</span>
           </div>
-          <span className="truncate text-[17px] font-bold tracking-tight text-white">매치체크</span>
-          <span className="ml-1 hidden shrink-0 items-center gap-1.5 rounded-full bg-[#262a34] px-2.5 py-1 text-[10px] font-bold tracking-wider text-[#7bd0ff] sm:inline-flex">
-            <span className="size-2 animate-ping rounded-full bg-[#7bd0ff]" />
-            실시간
-          </span>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-          <a
-            href={kioskUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1.5 rounded-full bg-[#0052ff] px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-[#0052ff]/30 transition-colors hover:bg-blue-600 sm:text-[13px]"
-          >
-            <ExternalLink className="size-3.5" />
-            <span className="hidden sm:inline">키오스크 모드</span>
-          </a>
-          <div className="hidden h-4 w-px bg-[#293244] sm:block" />
-          <a
-            href="https://open.kakao.com/o/s3nS4ayg"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="문의하기"
-            className="flex size-9 shrink-0 items-center justify-center rounded-xl text-[#8d90a2] transition-colors hover:bg-[#262a34] hover:text-white"
-          >
-            <MessageCircle className="size-4" />
-          </a>
-          <div className="flex items-center gap-2 pl-1">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#262a34] text-xs font-bold text-white">
-              {academy.name.slice(0, 1)}
-            </div>
-            <div className="hidden flex-col leading-tight sm:flex">
-              <span className="max-w-28 truncate text-[13px] font-semibold text-white">
-                {academy.name}
-              </span>
-              <span className="text-[11px] text-[#8d90a2]">
-                {academy.role === "owner" ? "원장" : "스태프"}
-              </span>
-            </div>
-            <button
-              onClick={logout}
-              title="로그아웃"
-              className="ml-1 shrink-0 rounded-lg p-1.5 text-[#8d90a2] transition-colors hover:text-rose-400"
+          <div className="flex shrink-0 items-center gap-2">
+            <a
+              href={kioskUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden items-center gap-1.5 rounded-full bg-[#0052ff] px-3 py-1.5 text-xs font-bold text-white shadow-sm shadow-[#0052ff]/30 transition-colors hover:bg-blue-600 sm:inline-flex"
             >
-              <LogOut className="size-4" />
-            </button>
+              <ExternalLink className="size-3.5" />
+              키오스크 모드
+            </a>
+            <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-medium text-emerald-400">
+              <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+              실시간
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <button className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#1e2433] text-xs font-bold text-white transition-colors hover:bg-[#283042]">
+                    {academy.name.slice(0, 1)}
+                  </button>
+                }
+              />
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>
+                  <span className="block truncate text-sm font-semibold text-foreground">
+                    {academy.name}
+                  </span>
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {academy.role === "owner" ? "원장" : "스태프"}
+                  </span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  render={
+                    <a href={kioskUrl} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="size-4" />
+                      키오스크 모드
+                    </a>
+                  }
+                />
+                <DropdownMenuItem onClick={() => setClassManageOpen(true)}>
+                  <GraduationCap className="size-4" />
+                  시간표 관리
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setFieldManageOpen(true)}>
+                  <Settings2 className="size-4" />
+                  원생 커스텀 필드
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setRosterManageOpen(true)}>
+                  <ClipboardList className="size-4" />
+                  명단 관리
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setKioskManageOpen(true)}>
+                  <Tablet className="size-4" />
+                  키오스크 제어
+                </DropdownMenuItem>
+                {academy.role === "owner" && canManageTeam(academy) && (
+                  <DropdownMenuItem onClick={() => setTeamManageOpen(true)}>
+                    <Users className="size-4" />
+                    팀원 관리
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  render={
+                    <a href="https://open.kakao.com/o/s3nS4ayg" target="_blank" rel="noopener noreferrer">
+                      <MessageCircle className="size-4" />
+                      문의하기
+                    </a>
+                  }
+                />
+                <DropdownMenuItem onClick={logout} variant="destructive">
+                  <LogOut className="size-4" />
+                  로그아웃
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-3 bg-[#0f131c] px-4 py-3 sm:px-6">
-      <div className="flex flex-col gap-1.5 rounded-xl bg-[#181b25] p-4 shadow-md">
-        <div className="flex items-center justify-between gap-2 pb-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="size-2 shrink-0 rounded-full bg-[#7bd0ff]" />
-            <span className="shrink-0 text-xs font-semibold text-white">
-              {activeClass && activeClass.hour24 !== null
-                ? `${classClockLabel(activeClass.hour24)} 클래스`
-                : "전체 원생"}
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 pt-14 pb-10">
+      <div className="flex flex-col gap-3 pt-5 pb-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[15px]">
+            <span className="font-semibold text-white">
+              오늘 출석 <span className="font-bold text-blue-400">{checkedToday.size}</span>명
             </span>
-            {activeClass && <span className="shrink-0 text-[#8d90a2]">·</span>}
-            <Select
-              value={selectedClassId ?? (activeClass ? activeClass.id : "all")}
-              onValueChange={(v) => setSelectedClassId(v as string)}
-            >
-              <SelectTrigger className="h-auto min-w-0 gap-1 border-0 bg-transparent p-0 text-xs font-medium text-[#b7c4ff] hover:text-white focus-visible:ring-0 [&_svg]:size-4 [&_svg]:text-[#b7c4ff]">
-                <SelectValue>{activeClass ? activeClass.name : "전체 원생"}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">전체 원생</SelectItem>
-                {todayClasses.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
-          <span className="shrink-0 text-[11px] text-[#8d90a2]">미출석 {homeAbsent.length}명 남음</span>
-        </div>
-        <div className="flex flex-col gap-1.5 pt-0.5">
-          <div className="flex items-baseline justify-between">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-4xl font-black tracking-tight text-[#b7c4ff]">{homePresentCount}</span>
-              <span className="text-xl text-[#8d90a2]">/</span>
-              <span className="text-xl text-[#c3c5d9]">{homeTotalCount}명</span>
-              <span className="ml-1 rounded-full bg-[#31353f] px-2 py-0.5 text-[11px] font-bold text-[#7bd0ff]">
-                {homePct}%
-              </span>
-            </div>
-            <div className="flex items-center gap-1 text-[11px] text-[#8d90a2]">
-              <Bell className="size-3.5 text-[#7bd0ff]" />
-              <span>학부모 알림 연동 중</span>
-            </div>
+          <div className="flex items-center gap-1.5 text-[12px] text-gray-400">
+            <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+            <span>실시간 기록 중</span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#31353f]">
-            <div
-              className="h-full rounded-full bg-[#0052ff] transition-all duration-500"
-              style={{ width: `${homePct}%` }}
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {(
-            [
-              { key: "all" as const, label: "전체", count: homeTotalCount },
-              { key: "present" as const, label: "출석 완료", count: homePresentCount },
-              { key: "absent" as const, label: "미출석", count: homeAbsent.length },
-            ]
-          ).map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              onClick={() => setAttendanceFilter(f.key)}
-              className={`flex h-9 shrink-0 items-center justify-center gap-1 rounded-full px-4 text-xs font-medium transition-all ${
-                attendanceFilter === f.key ? "bg-[#262a34] text-white" : "bg-[#181b25] text-[#c3c5d9]"
-              }`}
-            >
-              {f.key === "present" && <span className="size-1.5 rounded-full bg-[#7bd0ff]" />}
-              {f.key === "absent" && <span className="size-1.5 rounded-full bg-rose-400" />}
-              <span>{f.label}</span>
-              <span
-                className={
-                  f.key === "present"
-                    ? "font-bold text-[#7bd0ff]"
-                    : f.key === "absent"
-                      ? "font-bold text-rose-400"
-                      : "text-[#8d90a2]"
-                }
-              >
-                {f.count}
-              </span>
-            </button>
-          ))}
         </div>
         <div className="relative w-full">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#8d90a2]" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-gray-500" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="원생 이름 또는 전화번호 뒷자리 4자리 검색"
-            className="h-11 rounded-xl border-0 bg-[#181b25] pl-9 text-sm text-white placeholder:text-[#8d90a2] focus-visible:bg-[#262a34] focus-visible:ring-0"
+            placeholder="원생 이름 또는 번호 검색"
+            className="h-10 rounded-lg border border-white/[0.04] bg-[#131926] pl-9 text-[14px] text-white placeholder:text-gray-500 focus-visible:border-blue-500/40 focus-visible:ring-0"
           />
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between px-1">
+      <div className="mt-4 flex flex-col">
+        <div className="flex items-center justify-between border-b border-white/[0.06] px-1 pb-2">
           <div className="flex items-center gap-1.5">
-            <Activity className="size-4 text-[#7bd0ff]" />
-            <span className="text-xs font-bold tracking-wider text-[#c3c5d9] uppercase">입장 피드</span>
+            <span className="text-[14px] font-semibold tracking-tight text-white">
+              {homeSearch ? "검색 결과" : "실시간 출석 완료"}
+            </span>
+            <span className="text-[14px] font-bold text-blue-400">{homeRows.length}</span>
           </div>
-          <span className="text-[11px] text-[#8d90a2]">최신순 정렬</span>
+          <span className="text-[12px] text-gray-500">최신순</span>
         </div>
-        <div className="flex flex-col gap-1.5">
-          {homeFeedRows.length === 0 ? (
-            <p className="py-10 text-center text-sm text-[#8d90a2]">
-              {query.trim() ? "일치하는 원생이 없어요" : "표시할 원생이 없어요"}
+        <div className="flex flex-col divide-y divide-white/[0.04]">
+          {homeRows.length === 0 ? (
+            <p className="py-10 text-center text-sm text-gray-500">
+              {homeSearch ? "일치하는 원생이 없어요" : "아직 출석한 원생이 없어요"}
             </p>
           ) : (
-            homeFeedRows.map(({ student: s, status, checkedInAt }, i) => {
-              const dot = DOT_COLORS[hashToIndex(s.id, DOT_COLORS.length)];
-              const level = studentLevel(s);
-              const className = studentClassName(s);
+            homeRows.map(({ student: s, checkedInAt }, i) => {
+              const isPresent = checkedToday.has(s.id);
               const isExpanded = expandedStudentId === s.id;
-              const checkin = status === "present" ? todayCheckins.find((c) => c.studentId === s.id) : undefined;
+              const checkin = isPresent ? todayCheckins.find((c) => c.studentId === s.id) : undefined;
               return (
                 <div key={s.id} className="flex flex-col">
                   <div
-                    role={status === "present" ? "button" : undefined}
-                    tabIndex={status === "present" ? 0 : undefined}
-                    onClick={
-                      status === "present" ? () => setExpandedStudentId(isExpanded ? null : s.id) : undefined
-                    }
-                    className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 transition-colors ${
-                      status === "present" ? "cursor-pointer" : ""
-                    } ${status === "present" && i === 0 ? "bg-[#262a34] shadow-sm" : "bg-[#181b25]"}`}
+                    role={isPresent ? "button" : undefined}
+                    tabIndex={isPresent ? 0 : undefined}
+                    onClick={isPresent ? () => setExpandedStudentId(isExpanded ? null : s.id) : undefined}
+                    className={`flex items-center justify-between px-1 py-3.5 transition-colors ${
+                      isPresent ? "cursor-pointer hover:bg-white/[0.02]" : ""
+                    }`}
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        className={`size-2.5 shrink-0 rounded-full ${status === "present" ? dot : "bg-rose-400"}`}
-                      />
-                      <span className="truncate text-sm font-bold text-white">
-                        {s.name}
-                        {s.status === "paused" && (
-                          <Badge variant="secondary" className="ml-1.5 h-4.5 px-1.5 text-[10px]">
-                            휴원
-                          </Badge>
-                        )}
-                      </span>
-                      {level && (
-                        <span className="rounded bg-[#0a0e17] px-1.5 py-0.5 text-[11px] whitespace-nowrap text-[#7bd0ff]">
-                          {level}
-                        </span>
-                      )}
-                      {className && (
-                        <span className="rounded bg-[#1c1f29] px-1 py-0.5 text-[11px] text-[#8d90a2]">
-                          {className}
-                        </span>
-                      )}
-                      <span className="ml-0.5 text-[11px] font-medium text-[#b7c4ff]">{s.phone_last4}</span>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="truncate text-[18px] font-bold tracking-tight text-white">{s.name}</span>
+                      <span className="text-[14px] font-medium text-gray-400">{s.phone_last4}</span>
                     </div>
-                    {status === "present" ? (
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="text-[11px] font-medium text-[#7bd0ff]">
-                          {checkedInAt ? timeAgo(checkedInAt, nowMs) : ""}
-                        </span>
-                        <span className="flex items-center gap-1 rounded bg-[#31353f] px-2 py-0.5 text-[12px] font-bold text-[#7bd0ff]">
-                          <Check className="size-3" />
+                    <div className="flex shrink-0 items-center gap-2">
+                      {isPresent ? (
+                        <span
+                          className={`text-[13px] ${
+                            i === 0 ? "font-semibold text-blue-400" : "font-medium text-gray-400"
+                          }`}
+                        >
                           {checkedInAt
-                            ? new Date(checkedInAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
+                            ? new Date(checkedInAt).toLocaleTimeString("ko-KR", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
                             : ""}
                         </span>
-                      </div>
-                    ) : (
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="text-[11px] font-medium text-rose-400">미출석</span>
+                      ) : (
                         <button
                           type="button"
                           disabled={manualCheckinId === s.id}
                           onClick={() => manualCheckin(s)}
-                          className="flex items-center gap-1 rounded bg-[#0052ff] px-2 py-1 text-[11px] font-bold text-white shadow-sm transition-transform active:scale-95 disabled:opacity-50"
+                          className="rounded bg-[#0052ff] px-2.5 py-1 text-[12px] font-bold text-white transition-transform active:scale-95 disabled:opacity-50"
                         >
-                          <Check className="size-3" />
                           수동 출석
                         </button>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                   {isExpanded && (
-                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#1c1f29] px-3 py-2.5 text-xs">
-                      <span className="text-[#8d90a2]">
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#131926] px-3 py-2.5 text-xs">
+                      <span className="text-gray-400">
                         전화번호 {s.phone_full ? formatPhone(s.phone_full) : `···${s.phone_last4}`} · 재원상태{" "}
                         <span className="font-semibold text-white">{s.status === "paused" ? "휴원" : "재원"}</span>
                       </span>
@@ -2169,70 +1967,6 @@ export default function AdminClient({
             })
           )}
         </div>
-      </div>
-
-      <div className="flex flex-col gap-2 rounded-xl bg-[#181b25] p-4 pb-6 shadow-sm">
-        <button
-          type="button"
-          onClick={() => setAbsentAccordionOpen((v) => !v)}
-          className="flex items-center justify-between"
-        >
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="size-4 text-rose-400" />
-            <span className="text-base font-bold text-white">아직 안 온 학생 ({homeAbsent.length}명)</span>
-          </div>
-          <ChevronUp
-            className={`size-4 text-[#c3c5d9] transition-transform duration-200 ${
-              absentAccordionOpen ? "" : "rotate-180"
-            }`}
-          />
-        </button>
-        {absentAccordionOpen && (
-          <div className="flex flex-col gap-1.5 pt-1">
-            {homeAbsent.length === 0 ? (
-              <p className="py-4 text-center text-xs text-[#8d90a2]">전원 출석했어요</p>
-            ) : (
-              homeAbsentSorted.map((s) => {
-                const dot = DOT_COLORS[hashToIndex(s.id, DOT_COLORS.length)];
-                const level = studentLevel(s);
-                return (
-                  <div key={s.id} className="flex items-center justify-between rounded-lg bg-[#262a34] p-2.5">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className={`size-2.5 shrink-0 rounded-full ${dot}`} />
-                      <span className="truncate text-sm font-bold text-white">{s.name}</span>
-                      {level && (
-                        <span className="rounded bg-[#0a0e17] px-1.5 py-0.5 text-[11px] whitespace-nowrap text-[#7bd0ff]">
-                          {level}
-                        </span>
-                      )}
-                      <span className="text-[11px] text-[#8d90a2]">{s.phone_last4}</span>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={manualCheckinId === s.id}
-                        onClick={() => manualCheckin(s)}
-                        className="flex h-8 items-center gap-1 rounded bg-[#0052ff] px-2.5 text-xs font-bold text-white transition-transform active:scale-95 disabled:opacity-50"
-                      >
-                        <Check className="size-3.5" />
-                        출석
-                      </button>
-                      <a
-                        href={s.phone_full ? `tel:${s.phone_full}` : undefined}
-                        className={`flex h-8 items-center gap-1 rounded bg-[#1c1f29] px-2.5 text-xs font-medium text-[#c3c5d9] hover:text-white ${
-                          s.phone_full ? "" : "pointer-events-none opacity-50"
-                        }`}
-                      >
-                        <Phone className="size-3.5" />
-                        연락
-                      </a>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        )}
       </div>
 
       <Sheet open={rosterManageOpen} onOpenChange={setRosterManageOpen}>
@@ -4141,7 +3875,6 @@ export default function AdminClient({
         </SheetContent>
       </Sheet>
       </main>
-      </div>
     </div>
   );
 }
