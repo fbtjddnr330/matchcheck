@@ -24,6 +24,7 @@ import {
   Tablet,
   Trash2,
   UploadCloud,
+  Zap,
   Users,
   X,
 } from "lucide-react";
@@ -1735,20 +1736,65 @@ export default function AdminClient({
       const tb = b.checkedInAt ? new Date(b.checkedInAt).getTime() : 0;
       return tb - ta;
     });
+  const homeWaiting = [...list]
+    .filter((s) => !checkedToday.has(s.id))
+    .sort((a, b) => a.name.localeCompare(b.name, "ko"));
 
   const homeSearch = query.trim().toLowerCase();
-  const homeRows = homeSearch
-    ? list
-        .filter(
-          (s) => s.name.toLowerCase().includes(homeSearch) || s.phone_last4.includes(homeSearch)
-        )
-        .map((s) => ({ student: s, checkedInAt: checkinTimeByStudent.get(s.id) ?? null }))
-        .sort((a, b) => {
-          const ta = a.checkedInAt ? new Date(a.checkedInAt).getTime() : -1;
-          const tb = b.checkedInAt ? new Date(b.checkedInAt).getTime() : -1;
-          return tb - ta;
-        })
-    : homePresent;
+  const matchesHomeSearch = (s: Student) =>
+    !homeSearch || s.name.toLowerCase().includes(homeSearch) || s.phone_last4.includes(homeSearch);
+  const filteredPresent = homePresent.filter((p) => matchesHomeSearch(p.student));
+  const filteredWaiting = homeWaiting.filter((s) => matchesHomeSearch(s));
+
+  function renderManagementMenuItems() {
+    return (
+      <>
+        <DropdownMenuItem
+          render={
+            <a href={kioskUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-4" />
+              키오스크 모드
+            </a>
+          }
+        />
+        <DropdownMenuItem onClick={() => setClassManageOpen(true)}>
+          <GraduationCap className="size-4" />
+          시간표 관리
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setFieldManageOpen(true)}>
+          <Settings2 className="size-4" />
+          원생 커스텀 필드
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setRosterManageOpen(true)}>
+          <ClipboardList className="size-4" />
+          명단 관리
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setKioskManageOpen(true)}>
+          <Tablet className="size-4" />
+          키오스크 제어
+        </DropdownMenuItem>
+        {academy.role === "owner" && canManageTeam(academy) && (
+          <DropdownMenuItem onClick={() => setTeamManageOpen(true)}>
+            <Users className="size-4" />
+            팀원 관리
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          render={
+            <a href="https://open.kakao.com/o/s3nS4ayg" target="_blank" rel="noopener noreferrer">
+              <MessageCircle className="size-4" />
+              문의하기
+            </a>
+          }
+        />
+        <DropdownMenuItem onClick={logout} variant="destructive">
+          <LogOut className="size-4" />
+          로그아웃
+        </DropdownMenuItem>
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#0f131c]">
@@ -1796,118 +1842,89 @@ export default function AdminClient({
                   </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  render={
-                    <a href={kioskUrl} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="size-4" />
-                      키오스크 모드
-                    </a>
-                  }
-                />
-                <DropdownMenuItem onClick={() => setClassManageOpen(true)}>
-                  <GraduationCap className="size-4" />
-                  시간표 관리
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setFieldManageOpen(true)}>
-                  <Settings2 className="size-4" />
-                  원생 커스텀 필드
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setRosterManageOpen(true)}>
-                  <ClipboardList className="size-4" />
-                  명단 관리
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setKioskManageOpen(true)}>
-                  <Tablet className="size-4" />
-                  키오스크 제어
-                </DropdownMenuItem>
-                {academy.role === "owner" && canManageTeam(academy) && (
-                  <DropdownMenuItem onClick={() => setTeamManageOpen(true)}>
-                    <Users className="size-4" />
-                    팀원 관리
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  render={
-                    <a href="https://open.kakao.com/o/s3nS4ayg" target="_blank" rel="noopener noreferrer">
-                      <MessageCircle className="size-4" />
-                      문의하기
-                    </a>
-                  }
-                />
-                <DropdownMenuItem onClick={logout} variant="destructive">
-                  <LogOut className="size-4" />
-                  로그아웃
-                </DropdownMenuItem>
+                {renderManagementMenuItems()}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 pt-14 pb-10">
-      <div className="flex flex-col gap-3 pt-5 pb-3">
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 pt-14 pb-24">
+      <div className="flex flex-col gap-2.5 pt-4 pb-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-[15px]">
             <span className="font-semibold text-white">
               오늘 출석 <span className="font-bold text-blue-400">{checkedToday.size}</span>명
             </span>
           </div>
-          <div className="flex items-center gap-1.5 text-[12px] text-gray-400">
-            <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
-            <span>실시간 기록 중</span>
-          </div>
         </div>
         <div className="relative w-full">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-gray-500" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-gray-500" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="원생 이름 또는 번호 검색"
-            className="h-10 rounded-lg border border-white/[0.04] bg-[#131926] pl-9 text-[14px] text-white placeholder:text-gray-500 focus-visible:border-blue-500/40 focus-visible:ring-0"
+            placeholder="원생 이름 또는 뒷번호 4자리 초고속 검색"
+            className="h-8 rounded-lg border border-white/[0.04] bg-[#131926] pl-8 text-[13px] text-white placeholder:text-gray-500 focus-visible:border-blue-500/40 focus-visible:ring-0"
           />
         </div>
       </div>
 
-      <div className="mt-4 flex flex-col">
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-1 pb-2">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[14px] font-semibold tracking-tight text-white">
-              {homeSearch ? "검색 결과" : "실시간 출석 완료"}
-            </span>
-            <span className="text-[14px] font-bold text-blue-400">{homeRows.length}</span>
-          </div>
-          <span className="text-[12px] text-gray-500">최신순</span>
-        </div>
-        <div className="flex flex-col divide-y divide-white/[0.04]">
-          {homeRows.length === 0 ? (
-            <p className="py-10 text-center text-sm text-gray-500">
-              {homeSearch ? "일치하는 원생이 없어요" : "아직 출석한 원생이 없어요"}
-            </p>
-          ) : (
-            homeRows.map(({ student: s, checkedInAt }, i) => {
-              const isPresent = checkedToday.has(s.id);
-              const isExpanded = expandedStudentId === s.id;
-              const checkin = isPresent ? todayCheckins.find((c) => c.studentId === s.id) : undefined;
-              return (
-                <div key={s.id} className="flex flex-col">
-                  <div
-                    role={isPresent ? "button" : undefined}
-                    tabIndex={isPresent ? 0 : undefined}
-                    onClick={isPresent ? () => setExpandedStudentId(isExpanded ? null : s.id) : undefined}
-                    className={`flex items-center justify-between px-1 py-3.5 transition-colors ${
-                      isPresent ? "cursor-pointer hover:bg-white/[0.02]" : ""
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="truncate text-[18px] font-bold tracking-tight text-white">{s.name}</span>
-                      <span className="text-[14px] font-medium text-gray-400">{s.phone_last4}</span>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {isPresent ? (
+      <div className="mt-1 flex items-center gap-2 rounded-lg border border-blue-500/20 bg-blue-500/5 px-3 py-2.5">
+        <Zap className="size-4 shrink-0 text-blue-400" />
+        <p className="text-[12px] text-blue-200/80">
+          키오스크에서 번호 4자리만 누르면 이 화면에 실시간으로 등록돼요
+        </p>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-4">
+        {filteredPresent.length > 0 && (
+          <div className="flex flex-col">
+            <div className="flex items-center justify-between border-b border-white/[0.06] px-1 pb-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[14px] font-semibold tracking-tight text-white">실시간 출석 완료</span>
+                <span className="text-[14px] font-bold text-blue-400">{filteredPresent.length}</span>
+              </div>
+              <span className="text-[12px] text-gray-500">최신순</span>
+            </div>
+            <div className="flex flex-col divide-y divide-white/[0.04]">
+              {filteredPresent.map(({ student: s, checkedInAt }, i) => {
+                const isExpanded = expandedStudentId === s.id;
+                const checkin = todayCheckins.find((c) => c.studentId === s.id);
+                const isFirst = i === 0;
+                return (
+                  <div key={s.id} className="flex flex-col">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setExpandedStudentId(isExpanded ? null : s.id)}
+                      className={
+                        isFirst
+                          ? "my-1 flex cursor-pointer items-center justify-between rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-3 transition-colors"
+                          : "flex cursor-pointer items-center justify-between px-1 py-3.5 transition-colors hover:bg-white/[0.02]"
+                      }
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-[18px] font-bold tracking-tight text-white">
+                            {s.name}
+                          </span>
+                          <span
+                            className={`text-[14px] font-medium ${isFirst ? "text-blue-300/80" : "text-gray-400"}`}
+                          >
+                            {s.phone_last4}
+                          </span>
+                        </div>
+                        {isFirst && (
+                          <span className="flex items-center gap-1 rounded bg-blue-500 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                            <span className="size-1.5 animate-pulse rounded-full bg-white" />
+                            방금
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <span
-                          className={`text-[13px] ${
-                            i === 0 ? "font-semibold text-blue-400" : "font-medium text-gray-400"
-                          }`}
+                          className={
+                            isFirst ? "text-[14px] font-bold text-blue-400" : "text-[13px] font-medium text-gray-400"
+                          }
                         >
                           {checkedInAt
                             ? new Date(checkedInAt).toLocaleTimeString("ko-KR", {
@@ -1916,57 +1933,83 @@ export default function AdminClient({
                               })
                             : ""}
                         </span>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={manualCheckinId === s.id}
-                          onClick={() => manualCheckin(s)}
-                          className="rounded bg-[#0052ff] px-2.5 py-1 text-[12px] font-bold text-white transition-transform active:scale-95 disabled:opacity-50"
-                        >
-                          수동 출석
-                        </button>
-                      )}
+                      </div>
                     </div>
+                    {isExpanded && (
+                      <div className="mb-1 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#131926] px-3 py-2.5 text-xs">
+                        <span className="text-gray-400">
+                          전화번호 {s.phone_full ? formatPhone(s.phone_full) : `···${s.phone_last4}`} · 재원상태{" "}
+                          <span className="font-semibold text-white">{s.status === "paused" ? "휴원" : "재원"}</span>
+                        </span>
+                        <AlertDialog>
+                          <AlertDialogTrigger
+                            render={
+                              <button
+                                disabled={!checkin || cancelingCheckinId === checkin.id}
+                                className="font-semibold text-rose-400 hover:underline disabled:opacity-50"
+                              >
+                                체크인 취소
+                              </button>
+                            }
+                          />
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>{s.name} 학생의 체크인을 취소할까요?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                오늘 기록된 출석이 삭제돼요. 잘못 눌렸거나 실수로 체크인된 경우에만 취소해주세요.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>닫기</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => checkin && cancelCheckin(checkin)}>
+                                체크인 취소
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    )}
                   </div>
-                  {isExpanded && (
-                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#131926] px-3 py-2.5 text-xs">
-                      <span className="text-gray-400">
-                        전화번호 {s.phone_full ? formatPhone(s.phone_full) : `···${s.phone_last4}`} · 재원상태{" "}
-                        <span className="font-semibold text-white">{s.status === "paused" ? "휴원" : "재원"}</span>
-                      </span>
-                      <AlertDialog>
-                        <AlertDialogTrigger
-                          render={
-                            <button
-                              disabled={!checkin || cancelingCheckinId === checkin.id}
-                              className="font-semibold text-rose-400 hover:underline disabled:opacity-50"
-                            >
-                              체크인 취소
-                            </button>
-                          }
-                        />
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>{s.name} 학생의 체크인을 취소할까요?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              오늘 기록된 출석이 삭제돼요. 잘못 눌렸거나 실수로 체크인된 경우에만 취소해주세요.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>닫기</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => checkin && cancelCheckin(checkin)}>
-                              체크인 취소
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
-                  )}
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {filteredWaiting.length > 0 && (
+          <div className="flex flex-col">
+            <div className="flex items-center justify-between border-b border-white/[0.06] px-1 pb-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[14px] font-semibold tracking-tight text-white">출석 대기 원생</span>
+                <span className="text-[14px] font-bold text-gray-400">{filteredWaiting.length}</span>
+              </div>
+            </div>
+            <div className="flex flex-col divide-y divide-white/[0.04]">
+              {filteredWaiting.map((s) => (
+                <div key={s.id} className="flex items-center justify-between px-1 py-3.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="truncate text-[18px] font-bold tracking-tight text-white">{s.name}</span>
+                    <span className="text-[14px] font-medium text-gray-400">{s.phone_last4}</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={manualCheckinId === s.id}
+                    onClick={() => manualCheckin(s)}
+                    className="rounded bg-[#0052ff] px-2.5 py-1 text-[12px] font-bold text-white transition-transform active:scale-95 disabled:opacity-50"
+                  >
+                    출석
+                  </button>
                 </div>
-              );
-            })
-          )}
-        </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {filteredPresent.length === 0 && filteredWaiting.length === 0 && (
+          <p className="py-10 text-center text-sm text-gray-500">
+            {homeSearch ? "일치하는 원생이 없어요" : "등록된 원생이 없어요"}
+          </p>
+        )}
       </div>
 
       <Sheet open={rosterManageOpen} onOpenChange={setRosterManageOpen}>
@@ -3875,6 +3918,39 @@ export default function AdminClient({
         </SheetContent>
       </Sheet>
       </main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.06] bg-[#0b0f17]/95 pb-safe backdrop-blur-md">
+        <div className="flex h-16 items-center justify-around px-4">
+          <span className="flex min-w-[56px] flex-col items-center justify-center gap-1 text-blue-400">
+            <Zap className="size-[22px]" />
+            <span className="text-[11px] font-medium">실시간 출결</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setRosterManageOpen(true)}
+            className="flex min-w-[56px] flex-col items-center justify-center gap-1 text-gray-500 transition-colors hover:text-gray-300"
+          >
+            <Users className="size-[22px]" />
+            <span className="text-[11px]">원생 관리</span>
+          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <button
+                  type="button"
+                  className="flex min-w-[56px] flex-col items-center justify-center gap-1 text-gray-500 transition-colors hover:text-gray-300"
+                >
+                  <Settings2 className="size-[22px]" />
+                  <span className="text-[11px]">설정</span>
+                </button>
+              }
+            />
+            <DropdownMenuContent align="end" side="top" className="w-56">
+              {renderManagementMenuItems()}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </nav>
     </div>
   );
 }
