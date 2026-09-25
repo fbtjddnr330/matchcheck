@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { CHOSUNG_LIST, getChosung } from "@/lib/chosung";
 
@@ -44,30 +45,30 @@ function TodayLog({
 
   return (
     <div
-      className="fixed inset-0 z-20 flex items-end justify-center bg-slate-900/30 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-20 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-fade-in-up flex max-h-[80vh] w-full max-w-sm flex-col rounded-t-3xl border border-slate-100 bg-white p-5 shadow-2xl sm:rounded-3xl"
+        className="animate-fade-in-up flex max-h-[80vh] w-full max-w-sm flex-col rounded-t-3xl border border-[#434656]/40 bg-[#1c1f29] p-5 shadow-2xl sm:rounded-3xl"
       >
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-800">오늘 출석 현황</h2>
+          <h2 className="text-lg font-bold text-[#dfe2ef]">오늘 출석 현황</h2>
           <button
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-300 active:bg-slate-100"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[#8d90a2] active:bg-[#262a34]"
           >
             ✕
           </button>
         </div>
 
         {checkins === null && (
-          <p className="py-8 text-center text-sm text-slate-300">
+          <p className="py-8 text-center text-sm text-[#8d90a2]">
             불러오는 중...
           </p>
         )}
         {checkins?.length === 0 && (
-          <p className="py-8 text-center text-sm text-slate-300">
+          <p className="py-8 text-center text-sm text-[#8d90a2]">
             아직 오늘 체크인한 친구가 없어요
           </p>
         )}
@@ -76,19 +77,19 @@ function TodayLog({
             {checkins.map((c, i) => (
               <div
                 key={i}
-                className="flex items-center justify-between rounded-xl px-3 py-2.5 odd:bg-slate-50"
+                className="flex items-center justify-between rounded-xl px-3 py-2.5 odd:bg-[#262a34]"
               >
-                <span className="text-sm font-medium text-slate-700">
+                <span className="text-sm font-medium text-[#dfe2ef]">
                   {c.name}
                 </span>
                 <div className="flex flex-col items-end gap-0.5">
                   <div className="flex items-center gap-1">
-                    <span className="text-sm tabular-nums text-slate-400">
+                    <span className="text-sm tabular-nums text-[#8d90a2]">
                       {formatTime(c.checkedInAt)}
                     </span>
                     {c.notificationStatus === "sent" && (
                       <span
-                        className="text-emerald-500"
+                        className="text-[#7bd0ff]"
                         title="알림톡 발송됨"
                       >
                         ✓
@@ -129,7 +130,7 @@ function Keypad({
   disabled: boolean;
 }) {
   const keyClass =
-    "key-btn aspect-square rounded-full bg-white shadow-[0_8px_24px_-4px_rgba(100,116,139,0.12),0_4px_10px_-2px_rgba(100,116,139,0.08),inset_0_2px_0_rgba(255,255,255,0.9)] border border-white/80 flex items-center justify-center font-black text-slate-800 text-3xl sm:text-4xl md:text-5xl transition-all duration-100 active:scale-90 active:bg-primary/10 active:text-primary disabled:opacity-40";
+    "key-btn h-20 sm:h-24 md:h-28 rounded-2xl bg-[#262a34] shadow-md flex items-center justify-center font-bold text-[#dfe2ef] text-3xl sm:text-4xl md:text-5xl transition-all duration-100 active:scale-95 active:bg-[#0052ff] active:text-white disabled:opacity-40";
 
   return (
     <div className="grid w-full grid-cols-3 gap-3 sm:gap-4 md:gap-5">
@@ -141,7 +142,7 @@ function Keypad({
       <button
         onClick={onBackspace}
         disabled={disabled}
-        className="key-btn aspect-square rounded-full border border-rose-100 bg-rose-50 text-rose-400 shadow-[0_8px_24px_-4px_rgba(100,116,139,0.12),0_4px_10px_-2px_rgba(100,116,139,0.08),inset_0_2px_0_rgba(255,255,255,0.9)] flex flex-col items-center justify-center gap-1 transition-all duration-100 active:scale-90 active:bg-rose-100 active:text-rose-500 disabled:opacity-40"
+        className="h-20 rounded-2xl bg-[#1c1f29] text-[#c3c5d9] shadow-md flex flex-col items-center justify-center gap-1 transition-all duration-100 active:scale-95 active:bg-[#31353f] active:text-white disabled:opacity-40 sm:h-24 md:h-28"
       >
         <span className="text-2xl leading-none sm:text-3xl">⌫</span>
         <span className="text-xs font-bold leading-none sm:text-sm">지우기</span>
@@ -176,14 +177,14 @@ function ChosungPicker({
   if (pending) {
     return (
       <div className="flex w-full flex-col items-center gap-6 text-center">
-        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 text-4xl">
+        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#0052ff]/15 text-4xl">
           🙋
         </div>
         <p className="flex flex-wrap items-baseline justify-center gap-x-1.5">
-          <span className="text-4xl font-extrabold text-primary">
+          <span className="text-4xl font-extrabold text-[#b7c4ff]">
             {pending.name}
           </span>
-          <span className="text-lg font-bold text-slate-400">
+          <span className="text-lg font-bold text-[#8d90a2]">
             님 맞나요?
           </span>
         </p>
@@ -191,14 +192,14 @@ function ChosungPicker({
           <button
             onClick={() => onSelectStudent(pending.id)}
             disabled={disabled}
-            className="w-full rounded-full bg-primary px-6 py-5 text-xl font-bold text-white shadow-[0_8px_24px_-6px_rgba(139,92,246,0.5)] transition-all active:scale-95 active:bg-primary/90 disabled:opacity-40"
+            className="w-full rounded-full bg-[#0052ff] px-6 py-5 text-xl font-bold text-white shadow-[0_8px_24px_-6px_rgba(0,82,255,0.5)] transition-all active:scale-95 active:bg-blue-600 disabled:opacity-40"
           >
             네, 맞아요
           </button>
           <button
             onClick={() => setPending(null)}
             disabled={disabled}
-            className="rounded-full px-5 py-2.5 text-sm font-semibold text-slate-400 transition-all active:scale-95 active:bg-rose-50 active:text-rose-400 disabled:opacity-40"
+            className="rounded-full px-5 py-2.5 text-sm font-semibold text-[#8d90a2] transition-all active:scale-95 active:bg-[#262a34] active:text-rose-400 disabled:opacity-40"
           >
             아니요, 다시 고를게요
           </button>
@@ -210,10 +211,10 @@ function ChosungPicker({
   if (!selected) {
     return (
       <div className="flex w-full flex-col items-center">
-        <h1 className="mb-1 text-2xl font-extrabold text-slate-800">
+        <h1 className="mb-1 text-2xl font-extrabold text-[#dfe2ef]">
           이름 초성을 눌러주세요
         </h1>
-        <p className="mb-10 text-sm text-slate-400">
+        <p className="mb-10 text-sm text-[#8d90a2]">
           내 이름 첫 글자의 초성을 골라주세요
         </p>
         <div className="grid w-full grid-cols-4 gap-2.5 portrait:grid-cols-3 landscape:grid-cols-5 sm:gap-3.5 md:gap-4">
@@ -222,7 +223,7 @@ function ChosungPicker({
               key={c}
               onClick={() => setSelected(c)}
               disabled={disabled}
-              className="aspect-square rounded-full border border-slate-100 bg-white text-3xl font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all duration-100 active:scale-90 active:bg-primary/10 active:text-primary disabled:opacity-40 sm:text-4xl md:text-5xl"
+              className="aspect-square rounded-full bg-[#262a34] text-3xl font-bold text-[#dfe2ef] shadow-md transition-all duration-100 active:scale-90 active:bg-[#0052ff] active:text-white disabled:opacity-40 sm:text-4xl md:text-5xl"
             >
               {c}
             </button>
@@ -237,7 +238,7 @@ function ChosungPicker({
       <button
         onClick={() => setSelected(null)}
         disabled={disabled}
-        className="flex items-center gap-1.5 self-start rounded-2xl border border-rose-100 bg-rose-50 px-5 py-3 text-base font-bold text-rose-400 shadow-sm transition-all active:scale-95 active:bg-rose-100 disabled:opacity-40"
+        className="flex items-center gap-1.5 self-start rounded-2xl bg-[#262a34] px-5 py-3 text-base font-bold text-rose-400 shadow-sm transition-all active:scale-95 active:bg-[#31353f] disabled:opacity-40"
       >
         <span className="text-xl leading-none">←</span>
         다시 선택
@@ -248,7 +249,7 @@ function ChosungPicker({
             key={s.id}
             onClick={() => setPending(s)}
             disabled={disabled}
-            className="rounded-2xl border border-slate-100 bg-white px-4 py-6 text-xl font-bold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-primary/10 disabled:opacity-40"
+            className="rounded-2xl bg-[#262a34] px-4 py-6 text-xl font-bold text-[#dfe2ef] shadow-md transition-all active:scale-95 active:bg-[#0052ff]/20 disabled:opacity-40"
           >
             {s.name}
           </button>
@@ -370,18 +371,9 @@ export default function KioskPage() {
     return () => clearTimeout(t);
   }, [result]);
 
-  const resultTone =
-    result?.status === "single"
-      ? "from-emerald-300/25 via-transparent"
-      : result?.status === "not_found" || result?.status === "invalid"
-        ? "from-rose-300/25 via-transparent"
-        : result?.status === "duplicate_confirm"
-          ? "from-amber-300/20 via-transparent"
-          : "from-violet-300/20 via-transparent";
-
   return (
     <div
-      className="relative flex min-h-dvh touch-manipulation select-none items-center justify-center overflow-y-auto overflow-x-hidden bg-gradient-to-br from-orange-50 via-rose-50 to-indigo-50 p-6"
+      className="relative flex min-h-dvh touch-manipulation select-none flex-col items-center overflow-y-auto overflow-x-hidden bg-[#0f131c] p-6"
       style={{
         paddingTop: "max(1.5rem, env(safe-area-inset-top))",
         paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
@@ -389,45 +381,52 @@ export default function KioskPage() {
         paddingRight: "max(1.5rem, env(safe-area-inset-right))",
       }}
     >
-      <div
-        className={`pointer-events-none absolute inset-0 bg-gradient-to-b ${resultTone} to-transparent transition-colors duration-500`}
-      />
-      <div className="pointer-events-none absolute -top-32 -left-24 h-80 w-80 rounded-full bg-amber-300/40 blur-[100px]" />
-      <div className="pointer-events-none absolute -top-40 right-0 h-96 w-96 rounded-full bg-sky-300/35 blur-[100px]" />
-      <div className="pointer-events-none absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-violet-300/30 blur-[110px]" />
-      <div className="pointer-events-none absolute bottom-0 right-0 h-72 w-72 rounded-full bg-pink-300/30 blur-[100px]" />
+      <div className="pointer-events-none absolute -top-40 left-1/2 h-96 w-[36rem] -translate-x-1/2 rounded-full bg-[#0052ff]/10 blur-[120px]" />
 
-      <button
-        onClick={() => setShowLog(true)}
-        className="absolute right-5 top-5 flex items-center gap-1.5 rounded-full border border-slate-100 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-500 shadow-sm backdrop-blur-sm active:bg-white"
-        style={{
-          top: "max(1.25rem, env(safe-area-inset-top))",
-          right: "max(1.25rem, env(safe-area-inset-right))",
-        }}
-      >
-        오늘 출석
-      </button>
-
-      <div
-        className="absolute left-5 top-5 flex items-center gap-2"
-        style={{
-          top: "max(1.25rem, env(safe-area-inset-top))",
-          left: "max(1.25rem, env(safe-area-inset-left))",
-        }}
-      >
-        <button
-          onClick={() => window.location.reload()}
-          aria-label="새로고침"
-          className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-100 bg-white/80 text-sm text-slate-300 shadow-sm backdrop-blur-sm active:bg-white active:text-slate-400"
-        >
-          ↻
-        </button>
-        {clock && (
-          <span className="flex items-center gap-1.5 rounded-full border border-slate-100 bg-white/80 px-3 py-1.5 text-xs font-bold tabular-nums text-slate-500 shadow-sm backdrop-blur-sm">
-            <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
-            {clock}
-          </span>
-        )}
+      <div className="relative z-10 flex w-full max-w-2xl items-center justify-between pb-6">
+        <div className="flex items-center gap-3">
+          <Image
+            src="/logo.jpg"
+            alt="매치체크"
+            width={40}
+            height={40}
+            className="size-10 shrink-0 rounded-xl object-cover shadow-md"
+          />
+          <div className="flex flex-col">
+            <div className="flex items-center gap-2">
+              <span className="text-lg font-bold tracking-tight text-[#dfe2ef]">
+                매치체크
+              </span>
+              <span className="rounded-full bg-[#262a34] px-2 py-0.5 text-[10px] font-bold text-[#c3c5d9]">
+                키오스크
+              </span>
+            </div>
+            {academyName && (
+              <span className="text-[11px] font-medium text-[#8d90a2]">{academyName}</span>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowLog(true)}
+            className="rounded-full bg-[#262a34] px-3 py-2 text-xs font-semibold text-[#c3c5d9] shadow-sm active:bg-[#31353f]"
+          >
+            오늘 출석
+          </button>
+          <button
+            onClick={() => window.location.reload()}
+            aria-label="새로고침"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#262a34] text-sm text-[#8d90a2] shadow-sm active:bg-[#31353f]"
+          >
+            ↻
+          </button>
+          {clock && (
+            <span className="flex items-center gap-1.5 rounded-full bg-[#262a34] px-3 py-1.5 text-xs font-bold tabular-nums text-[#dfe2ef] shadow-sm">
+              <span className="size-1.5 animate-pulse rounded-full bg-rose-400" />
+              {clock}
+            </span>
+          )}
+        </div>
       </div>
 
       {showLog && (
@@ -435,33 +434,30 @@ export default function KioskPage() {
       )}
 
       <div
-        className={`relative flex w-full flex-col items-center ${
-          !result && checkinMode === "chosung" ? "max-w-2xl" : "max-w-md"
+        className={`relative z-10 flex w-full flex-1 flex-col items-center justify-center ${
+          !result && checkinMode === "chosung" ? "max-w-2xl" : "max-w-lg"
         }`}
       >
         {!result && checkinMode === "phone_last4" && (
           <div className="animate-fade-in-up flex w-full flex-col items-center">
-            {academyName && (
-              <p className="mb-2 text-sm font-bold tracking-wide text-primary">
-                {academyName}
-              </p>
-            )}
-            <h1 className="mb-1 text-2xl font-extrabold text-slate-800">
-              전화번호 뒷 4자리
+            <h1 className="mb-1 text-center text-2xl font-extrabold text-[#dfe2ef] sm:text-3xl">
+              전화번호 뒷 4자리를 눌러주세요
             </h1>
-            <p className="mb-10 text-sm text-slate-400">
+            <p className="mb-8 text-sm font-medium text-[#8d90a2]">
               부모님 전화번호 뒷 4자리를 입력해주세요.
             </p>
 
-            <div className="mb-10 flex gap-5">
+            <div className="mb-8 grid w-full max-w-md grid-cols-4 gap-3 sm:gap-5">
               {[0, 1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="flex h-4 w-4 items-center justify-center border-b-2 border-slate-200 pb-3"
+                  className={`flex h-20 items-center justify-center rounded-2xl text-4xl font-black transition-all duration-150 sm:h-24 ${
+                    digits[i]
+                      ? "bg-[#31353f] text-[#b7c4ff] shadow-[0_0_24px_rgba(0,82,255,0.25)]"
+                      : "bg-[#1c1f29] text-transparent"
+                  }`}
                 >
-                  {digits[i] && (
-                    <span className="animate-dot-fill block h-3 w-3 rounded-full bg-primary" />
-                  )}
+                  {digits[i] ?? ""}
                 </div>
               ))}
             </div>
@@ -472,14 +468,8 @@ export default function KioskPage() {
 
         {!result && checkinMode === "chosung" && (
           <div className="animate-fade-in-up flex w-full flex-col items-center">
-            {academyName && (
-              <p className="mb-2 text-sm font-bold tracking-wide text-primary">
-                {academyName}
-              </p>
-            )}
-
             {roster === null && (
-              <p className="text-sm text-slate-300">불러오는 중...</p>
+              <p className="text-sm text-[#8d90a2]">불러오는 중...</p>
             )}
             {roster && (
               <ChosungPicker
@@ -494,10 +484,10 @@ export default function KioskPage() {
 
         {result?.status === "multiple" && (
           <div className="animate-fade-in-up flex flex-col items-center gap-6">
-            <h2 className="text-center text-xl font-bold text-slate-800">
+            <h2 className="text-center text-xl font-bold text-[#dfe2ef]">
               같은 번호를 쓰는 학생이 있어요
               <br />
-              <span className="text-slate-400">본인을 선택하세요</span>
+              <span className="text-[#8d90a2]">본인을 선택하세요</span>
             </h2>
             <div className="flex flex-wrap justify-center gap-3">
               {result.students.map((s) => (
@@ -505,9 +495,9 @@ export default function KioskPage() {
                   key={s.id}
                   onClick={() => confirmStudent(s.id, false)}
                   disabled={loading}
-                  className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-6 py-4 text-lg font-semibold text-slate-700 shadow-[0_4px_16px_-4px_rgba(99,102,241,0.15)] transition-all active:scale-95 active:bg-primary/10"
+                  className="flex items-center gap-3 rounded-2xl bg-[#262a34] px-6 py-4 text-lg font-semibold text-[#dfe2ef] shadow-md transition-all active:scale-95 active:bg-[#0052ff]/20"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0052ff]/20 text-sm font-bold text-[#b7c4ff]">
                     {s.name[0]}
                   </span>
                   {s.name}
@@ -519,30 +509,30 @@ export default function KioskPage() {
 
         {result?.status === "duplicate_confirm" && (
           <div className="animate-fade-in-up flex flex-col items-center gap-6 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-100 text-4xl">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-500/15 text-4xl">
               🤔
             </div>
-            <h2 className="text-xl font-bold text-slate-800">
+            <h2 className="text-xl font-bold text-[#dfe2ef]">
               {result.student.name}
-              <span className="text-slate-400">님, </span>
+              <span className="text-[#8d90a2]">님, </span>
               오늘 이미
               <br />
-              <span className="text-amber-500">{result.count}번</span> 출석했어요
+              <span className="text-amber-400">{result.count}번</span> 출석했어요
               <br />
-              <span className="text-slate-400">또 출석하시겠어요?</span>
+              <span className="text-[#8d90a2]">또 출석하시겠어요?</span>
             </h2>
             <div className="flex gap-3">
               <button
                 onClick={reset}
                 disabled={loading}
-                className="rounded-2xl border border-slate-100 bg-white px-6 py-3.5 text-base font-semibold text-slate-500 shadow-sm transition-all active:scale-95 active:bg-slate-50"
+                className="rounded-2xl bg-[#262a34] px-6 py-3.5 text-base font-semibold text-[#c3c5d9] shadow-sm transition-all active:scale-95 active:bg-[#31353f]"
               >
                 아니요
               </button>
               <button
                 onClick={() => confirmStudent(result.student.id, true)}
                 disabled={loading}
-                className="rounded-2xl border border-emerald-100 bg-emerald-500 px-6 py-3.5 text-base font-semibold text-white shadow-[0_4px_16px_-4px_rgba(16,185,129,0.4)] transition-all active:scale-95 active:bg-emerald-600"
+                className="rounded-2xl bg-emerald-500 px-6 py-3.5 text-base font-semibold text-white shadow-[0_4px_16px_-4px_rgba(16,185,129,0.4)] transition-all active:scale-95 active:bg-emerald-600"
               >
                 네, 출석할게요
               </button>
@@ -552,15 +542,15 @@ export default function KioskPage() {
 
         {result?.status === "single" && (
           <div className="animate-pop-in flex flex-col items-center gap-3 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 text-4xl">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/15 text-4xl">
               ✓
             </div>
-            <h2 className="text-3xl font-extrabold text-slate-800">
+            <h2 className="text-3xl font-extrabold text-[#dfe2ef]">
               {result.student.name}
-              <span className="text-slate-400">님</span>
+              <span className="text-[#8d90a2]">님</span>
             </h2>
-            <p className="text-base font-semibold text-emerald-500">출석 완료</p>
-            <p className="text-sm text-slate-400">
+            <p className="text-base font-semibold text-emerald-400">출석 완료</p>
+            <p className="text-sm text-[#8d90a2]">
               {formatTime(result.checkedInAt)}
             </p>
           </div>
@@ -568,22 +558,22 @@ export default function KioskPage() {
 
         {result?.status === "not_found" && (
           <div className="animate-pop-in flex flex-col items-center gap-3 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-rose-100 text-4xl">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-rose-500/15 text-4xl">
               ✕
             </div>
-            <h2 className="text-2xl font-bold text-slate-800">
+            <h2 className="text-2xl font-bold text-[#dfe2ef]">
               등록된 번호를 찾을 수 없어요
             </h2>
-            <p className="text-sm text-slate-400">선생님께 문의해주세요</p>
+            <p className="text-sm text-[#8d90a2]">선생님께 문의해주세요</p>
           </div>
         )}
 
         {result?.status === "invalid" && (
           <div className="animate-pop-in flex flex-col items-center gap-3 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-100 text-4xl">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-amber-500/15 text-4xl">
               !
             </div>
-            <h2 className="text-2xl font-bold text-slate-800">
+            <h2 className="text-2xl font-bold text-[#dfe2ef]">
               잠시 후 다시 시도해주세요
             </h2>
           </div>
@@ -591,10 +581,10 @@ export default function KioskPage() {
       </div>
 
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between px-6 pb-2 text-[11px] text-slate-400"
-        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+        className="relative z-10 flex w-full max-w-2xl items-center justify-between pt-4 text-[11px] text-[#8d90a2]"
+        style={{ paddingBottom: "max(0.25rem, env(safe-area-inset-bottom))" }}
       >
-        <span className="font-semibold text-slate-400">매치체크(MatchCheck) 키오스크 모드</span>
+        <span className="font-semibold">매치체크(MatchCheck) 키오스크 모드</span>
         <span className="hidden sm:inline">인식이 잘 안 되나요? 안내 데스크 선생님께 말씀해 주세요.</span>
       </div>
     </div>
