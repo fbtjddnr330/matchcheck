@@ -216,7 +216,8 @@ export default function AdminClient({
   const [rosterFilter, setRosterFilter] = useState<"all" | "active" | "paused">("all");
   const [editClassId, setEditClassId] = useState("");
   const [editLevel, setEditLevel] = useState("");
-  const [checkinMode] = useState(academy.checkin_mode);
+  const [checkinMode, setCheckinMode] = useState(academy.checkin_mode);
+  const [modeSaving, setModeSaving] = useState(false);
 
   const [addStudentOpen, setAddStudentOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -316,6 +317,28 @@ export default function AdminClient({
     await navigator.clipboard.writeText(kioskUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
+  }
+
+  async function changeCheckinMode(mode: "phone_last4" | "chosung") {
+    if (mode === checkinMode || modeSaving) return;
+    setModeSaving(true);
+    const prev = checkinMode;
+    setCheckinMode(mode);
+    try {
+      const res = await fetch("/api/admin/academy", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ checkinMode: mode }),
+      });
+      const data = await res.json();
+      if (data.status !== "ok") {
+        setCheckinMode(prev);
+      }
+    } catch {
+      setCheckinMode(prev);
+    } finally {
+      setModeSaving(false);
+    }
   }
 
   async function addStudent() {
@@ -1532,17 +1555,44 @@ export default function AdminClient({
               <Tablet className={`size-5 ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`} />
               <h3 className={`text-[16px] font-bold ${isDark ? "text-white" : "text-slate-900"}`}>키오스크 출결</h3>
             </div>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                isDark ? "border border-white/[0.06] bg-[#262a34] text-[#b7c4ff]" : "border border-slate-200 bg-slate-100 text-blue-600"
-              }`}
-            >
-              {checkinMode === "phone_last4" ? "4자리 번호 고정" : "이름 초성 검색"}
-            </span>
           </div>
           <p className={`text-sm leading-relaxed ${isDark ? "text-gray-400" : "text-slate-500"}`}>
-            태블릿 브라우저에 띄워둘 전용 출결 화면 링크입니다. 뒷자리 4자리로 즉시 체크됩니다.
+            태블릿 브라우저에 띄워둘 전용 출결 화면 링크입니다.{" "}
+            {checkinMode === "phone_last4" ? "전화번호 뒷자리 4자리로" : "이름 초성 검색으로"} 즉시 체크됩니다.
           </p>
+          <div
+            className={`grid grid-cols-2 gap-1 rounded-xl border p-1 ${
+              isDark ? "border-white/[0.06] bg-[#0a0e17]" : "border-slate-200 bg-slate-50"
+            }`}
+          >
+            {(
+              [
+                { mode: "phone_last4" as const, label: "전화번호 뒷 4자리" },
+                { mode: "chosung" as const, label: "이름 초성" },
+              ]
+            ).map((opt) => {
+              const selected = checkinMode === opt.mode;
+              return (
+                <button
+                  key={opt.mode}
+                  type="button"
+                  disabled={modeSaving}
+                  onClick={() => changeCheckinMode(opt.mode)}
+                  className={`rounded-lg py-2 text-sm font-medium transition-all disabled:opacity-60 ${
+                    selected
+                      ? isDark
+                        ? "bg-[#0052ff] font-bold text-white shadow-sm"
+                        : "bg-blue-600 font-bold text-white shadow-sm"
+                      : isDark
+                        ? "text-gray-400 hover:text-white"
+                        : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
             onClick={copyLink}
