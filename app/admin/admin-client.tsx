@@ -1812,10 +1812,14 @@ export default function AdminClient({
 
 
       <Sheet open={teamManageOpen} onOpenChange={setTeamManageOpen}>
-        <SheetContent>
+        <SheetContent
+          className={
+            isDark ? "border-[#293244] bg-[#131823] text-white" : "border-slate-200 bg-white text-slate-900"
+          }
+        >
           <SheetHeader>
-            <SheetTitle>팀원 관리</SheetTitle>
-            <SheetDescription>
+            <SheetTitle className={isDark ? "text-white" : "text-slate-900"}>팀원 관리</SheetTitle>
+            <SheetDescription className={isDark ? "text-[#8d90a2]" : "text-slate-500"}>
               구글 계정을 등록해두면 그 계정으로 로그인했을 때 자동으로 연결돼요
             </SheetDescription>
           </SheetHeader>
@@ -1825,29 +1829,41 @@ export default function AdminClient({
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
                 placeholder="부원장님 구글 이메일"
-                className="flex-1"
+                className={
+                  isDark
+                    ? "flex-1 border-[#333b4e] bg-[#0d111a] text-white placeholder:text-[#8d90a2]"
+                    : "flex-1 border-slate-200 bg-slate-100 text-slate-900 placeholder:text-slate-400"
+                }
               />
               <Button
                 onClick={inviteMember}
                 disabled={inviting}
-                className="shrink-0 bg-primary text-primary-foreground hover:bg-primary/90"
+                className={
+                  isDark
+                    ? "shrink-0 bg-[#0052ff] text-white hover:bg-blue-600"
+                    : "shrink-0 bg-blue-600 text-white hover:bg-blue-700"
+                }
               >
                 초대하기
               </Button>
             </div>
             {inviteError && (
-              <p className="text-xs text-destructive">
+              <p className="text-xs text-rose-500">
                 올바른 이메일을 입력해주세요 (이미 등록된 이메일일 수도 있어요)
               </p>
             )}
-            <div className="flex flex-col divide-y divide-border/60 rounded-2xl bg-muted/30">
+            <div
+              className={`flex flex-col divide-y rounded-2xl ${
+                isDark ? "divide-white/[0.06] bg-[#1c1f29]" : "divide-slate-100 bg-slate-50"
+              }`}
+            >
               {members.map((m) => (
                 <div key={m.id} className="flex items-center gap-3 px-3 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">
+                    <p className={`truncate text-sm font-medium ${isDark ? "text-white" : "text-slate-900"}`}>
                       {m.email}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
                       {m.role === "owner"
                         ? "원장"
                         : m.joined_at
@@ -1859,9 +1875,14 @@ export default function AdminClient({
                     <AlertDialog>
                       <AlertDialogTrigger
                         render={
-                          <Button variant="ghost" size="icon-sm">
-                            <X className="size-3.5 text-muted-foreground" />
-                          </Button>
+                          <button
+                            type="button"
+                            className={`flex size-7 shrink-0 items-center justify-center rounded-md transition-colors ${
+                              isDark ? "text-[#8d90a2] hover:bg-[#262a34] hover:text-white" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                            }`}
+                          >
+                            <X className="size-3.5" />
+                          </button>
                         }
                       />
                       <AlertDialogContent>
