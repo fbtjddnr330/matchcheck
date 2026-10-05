@@ -25,6 +25,12 @@ export async function generateMetadata({
     icons: {
       apple: "/logo.jpg",
     },
+    other: {
+      // Next's appleWebApp.capable only emits the generic
+      // "mobile-web-app-capable" tag; iOS Safari specifically needs
+      // this legacy tag to hide the address bar in standalone mode.
+      "apple-mobile-web-app-capable": "yes",
+    },
   };
 }
 
