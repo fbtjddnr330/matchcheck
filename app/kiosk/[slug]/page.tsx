@@ -311,6 +311,25 @@ export default function KioskPage() {
           </div>
         </div>
         <div className="flex items-center gap-2.5 landscape:gap-2">
+          <button
+            onClick={() => window.location.reload()}
+            className="flex size-8 items-center justify-center rounded-full bg-[#262a34] text-[#c3c5d9] shadow-sm active:bg-[#31353f] landscape:rounded-lg landscape:border landscape:border-[#434656]/60"
+            aria-label="새로고침"
+          >
+            <svg
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+              />
+            </svg>
+          </button>
           <div className="flex items-center gap-1.5 rounded-full border border-[#434656]/30 bg-[#262a34] px-3 py-1.5 landscape:h-8 landscape:gap-1.5 landscape:rounded-lg landscape:border-emerald-500/30 landscape:bg-emerald-950/40 landscape:px-3">
             <span className="size-2 animate-pulse rounded-full bg-emerald-400" />
             <span className="text-[10px] font-bold tracking-wider text-emerald-400 uppercase">
