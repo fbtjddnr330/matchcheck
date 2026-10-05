@@ -39,5 +39,15 @@ export default function KioskLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return children;
+  return (
+    <>
+      {/* The app's default <body> background is light (see globals.css).
+          In standalone PWA mode, brief viewport-height recalculation
+          (e.g. on first paint, or iOS safe-area adjustments) can expose
+          a sliver of that light body background at the screen edges.
+          Pin it dark for this route so any such gap is invisible. */}
+      <style>{`body { background-color: #0f131c; }`}</style>
+      {children}
+    </>
+  );
 }
