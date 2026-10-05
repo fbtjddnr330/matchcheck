@@ -26,6 +26,7 @@ function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("ko-KR", {
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "Asia/Seoul",
   });
 }
 
@@ -151,12 +152,20 @@ export default function KioskPage() {
         new Date().toLocaleTimeString("ko-KR", {
           hour: "2-digit",
           minute: "2-digit",
+          timeZone: "Asia/Seoul",
         })
       );
     }
     tick();
-    const t = setInterval(tick, 30_000);
-    return () => clearInterval(t);
+    const t = setInterval(tick, 15_000);
+    // iOS suspends timers for backgrounded/locked PWAs; re-sync the
+    // instant the kiosk screen comes back instead of waiting for the
+    // next interval tick (which can show a stale time briefly).
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, []);
 
   useEffect(() => {
@@ -613,38 +622,30 @@ export default function KioskPage() {
           <span className="hidden sm:inline">인식이 잘 안 되나요? 안내 데스크 선생님께 말씀해 주세요.</span>
         </div>
 
-        <div className="hidden items-center justify-between border-t border-slate-800/40 pt-3 text-xs text-slate-500 landscape:flex">
-          <div className="flex min-w-0 items-center gap-2">
+        {toast && (
+          <div className="hidden items-center gap-2 pt-3 text-xs text-slate-500 landscape:flex">
             <span
               className={`size-1.5 shrink-0 rounded-full ${
-                toast?.variant === "error" ? "bg-rose-400" : "bg-[#7bd0ff]"
+                toast.variant === "error" ? "bg-rose-400" : "bg-[#7bd0ff]"
               }`}
             />
             <span className="truncate">
-              {toast ? (
-                toast.variant === "success" ? (
-                  <>
-                    <span className="font-semibold text-slate-300">
-                      방금 출석: {toast.name}
-                    </span>
-                    <span className="text-slate-500">
-                      {" "}
-                      · {toast.time} · 알림톡 전송완료
-                    </span>
-                  </>
-                ) : (
-                  <span className="font-semibold text-rose-300">{toast.message}</span>
-                )
+              {toast.variant === "success" ? (
+                <>
+                  <span className="font-semibold text-slate-300">
+                    방금 출석: {toast.name}
+                  </span>
+                  <span className="text-slate-500">
+                    {" "}
+                    · {toast.time} · 알림톡 전송완료
+                  </span>
+                </>
               ) : (
-                "터치패드가 동작하지 않을 시 관리자에게 문의하세요"
+                <span className="font-semibold text-rose-300">{toast.message}</span>
               )}
             </span>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="size-1.5 rounded-full bg-blue-500" />
-            <span className="font-medium text-slate-500">MATCH CHECK (Landscape)</span>
-          </div>
-        </div>
+        )}
       </div>
 
       {modal && (
