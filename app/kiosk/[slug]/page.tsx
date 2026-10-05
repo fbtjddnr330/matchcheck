@@ -8,6 +8,7 @@ import { CHOSUNG_LIST, getChosung } from "@/lib/chosung";
 type Student = { id: string; name: string };
 type CheckinMode = "phone_last4" | "chosung";
 type Result =
+  | { status: "found"; student: Student }
   | { status: "single"; student: Student; checkedInAt: string }
   | { status: "multiple"; students: Student[] }
   | { status: "duplicate_confirm"; student: Student; count: number }
@@ -23,6 +24,7 @@ type Toast =
   | { variant: "success"; name: string; time: string }
   | { variant: "error"; message: string };
 type Modal =
+  | { type: "confirm_single"; student: Student; last4: string }
   | { type: "multiple"; students: Student[] }
   | { type: "duplicate"; student: Student; count: number };
 
@@ -275,8 +277,10 @@ export default function KioskPage() {
     toastTimer.current = setTimeout(() => setToast(null), 4000);
   }
 
-  function applyResult(data: Result) {
-    if (data.status === "single") {
+  function applyResult(data: Result, last4?: string) {
+    if (data.status === "found") {
+      setModal({ type: "confirm_single", student: data.student, last4: last4 ?? "" });
+    } else if (data.status === "single") {
       flashToast({
         variant: "success",
         name: data.student.name,
@@ -305,7 +309,7 @@ export default function KioskPage() {
         body: JSON.stringify({ slug, last4 }),
       });
       const data: Result = await res.json();
-      applyResult(data);
+      applyResult(data, last4);
     } catch {
       flashToast({ variant: "error", message: "잠시 후 다시 시도해주세요" });
     } finally {
@@ -554,6 +558,47 @@ export default function KioskPage() {
 
       {modal && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0a0e17]/90 p-6 backdrop-blur-xl">
+          {modal.type === "confirm_single" ? (
+            <div className="relative flex w-full max-w-sm flex-col items-center overflow-hidden rounded-3xl border border-[#232736] bg-[#181b25] p-7 text-center shadow-2xl">
+              <div className="pointer-events-none absolute -top-16 -right-16 size-36 rounded-full bg-[#0052ff]/10 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-16 -left-16 size-36 rounded-full bg-[#0052ff]/10 blur-3xl" />
+              <div className="mb-6 flex w-full justify-center">
+                <div className="inline-flex items-center gap-2 rounded-full border border-blue-800/40 bg-blue-950/60 px-4 py-1.5 text-sm font-semibold text-blue-400">
+                  <span className="size-2 animate-pulse rounded-full bg-[#b7c4ff]" />
+                  <span className="tracking-wide">번호 끝자리 {modal.last4}</span>
+                </div>
+              </div>
+              <div className="mb-6 flex w-full flex-col items-center">
+                <p className="mb-1.5 text-[11px] font-bold tracking-[0.14em] text-[#8d90a2] uppercase">
+                  확인해주세요
+                </p>
+                <h1 className="mb-1 text-5xl font-extrabold tracking-[-0.01em] text-white">
+                  {modal.student.name}
+                </h1>
+                <p className="text-sm font-semibold tracking-wide text-[#8d90a2]">
+                  본인이 맞나요?
+                </p>
+              </div>
+              <div className="flex w-full flex-col items-center gap-3">
+                <button
+                  onClick={() => confirmStudent(modal.student.id, false)}
+                  disabled={loading}
+                  className="flex h-24 w-full items-center justify-center gap-3 rounded-2xl bg-[#0052ff] text-3xl font-black text-white shadow-lg shadow-blue-600/30 transition-all active:scale-95 active:bg-blue-600 disabled:opacity-40"
+                >
+                  <span>✓</span>
+                  <span>네, 맞아요</span>
+                </button>
+                <button
+                  onClick={() => setModal(null)}
+                  disabled={loading}
+                  className="flex h-14 w-full items-center justify-center gap-1.5 rounded-2xl bg-[#262a34] text-base font-bold text-[#c3c5d9] shadow-sm transition-all active:scale-95 active:bg-[#31353f] active:text-white disabled:opacity-40"
+                >
+                  <span>←</span>
+                  <span>아니요, 다시 입력할게요</span>
+                </button>
+              </div>
+            </div>
+          ) : (
           <div className="flex w-full max-w-lg flex-col items-center gap-5 rounded-2xl border border-[#434656]/40 bg-[#1c1f29] p-6 text-center shadow-2xl sm:p-8">
             {modal.type === "multiple" ? (
               <>
@@ -634,6 +679,7 @@ export default function KioskPage() {
               </>
             )}
           </div>
+          )}
         </div>
       )}
     </div>

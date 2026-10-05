@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { performCheckin } from "@/lib/checkin";
 
 export async function POST(req: NextRequest) {
   const { slug, last4 } = await req.json();
@@ -40,13 +39,8 @@ export async function POST(req: NextRequest) {
   }
 
   const student = students[0];
-  const result = await performCheckin(
-    supabase,
-    academy.id,
-    student,
-    false,
-    academy.notifications_enabled === true
-  );
-
-  return NextResponse.json(result);
+  return NextResponse.json({
+    status: "found",
+    student: { id: student.id, name: student.name },
+  });
 }
