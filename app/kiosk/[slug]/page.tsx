@@ -243,14 +243,6 @@ export default function KioskPage() {
     }
   }
 
-  function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
-  }
-
   function pushDigit(d: string) {
     if (loading || modal) return;
     setDigits((prev) => {
@@ -319,25 +311,6 @@ export default function KioskPage() {
           </div>
         </div>
         <div className="flex items-center gap-2.5 landscape:gap-2">
-          <button
-            onClick={toggleFullscreen}
-            className="flex size-8 items-center justify-center rounded-full bg-[#262a34] text-[#c3c5d9] shadow-sm active:bg-[#31353f] landscape:size-8 landscape:rounded-lg landscape:border landscape:border-[#434656]/60"
-            aria-label="전체화면"
-          >
-            <svg
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0 0l-5-5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-              />
-            </svg>
-          </button>
           <div className="flex items-center gap-1.5 rounded-full border border-[#434656]/30 bg-[#262a34] px-3 py-1.5 landscape:h-8 landscape:gap-1.5 landscape:rounded-lg landscape:border-emerald-500/30 landscape:bg-emerald-950/40 landscape:px-3">
             <span className="size-2 animate-pulse rounded-full bg-emerald-400" />
             <span className="text-[10px] font-bold tracking-wider text-emerald-400 uppercase">
@@ -393,10 +366,10 @@ export default function KioskPage() {
               <button
                 onClick={backspace}
                 disabled={loading || !!modal}
-                className="flex h-20 flex-col items-center justify-center gap-1 rounded-2xl bg-[#1c1f29] text-[#c3c5d9] shadow-md transition-all duration-100 active:scale-95 active:bg-[#31353f] active:text-white disabled:opacity-40 sm:h-24 md:h-28"
+                className="flex h-20 flex-col items-center justify-center gap-1 rounded-2xl border border-amber-500/20 bg-[#262a34] text-amber-400 shadow-md transition-all duration-100 active:scale-95 active:bg-[#31353f] active:text-amber-300 disabled:opacity-40 sm:h-24 md:h-28"
               >
                 <span className="text-2xl leading-none sm:text-3xl">⌫</span>
-                <span className="text-xs font-bold leading-none sm:text-sm">지움</span>
+                <span className="text-xs font-bold leading-none text-[#c3c5d9] sm:text-sm">지움</span>
               </button>
               <button
                 onClick={() => pushDigit("0")}
@@ -514,9 +487,9 @@ export default function KioskPage() {
                   <button
                     onClick={backspace}
                     disabled={loading || !!modal}
-                    className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-slate-700/70 bg-gradient-to-b from-[#1b2236] to-[#131a2c] text-slate-300 shadow-md transition-all duration-100 active:scale-95 disabled:opacity-40"
+                    className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-amber-500/30 bg-gradient-to-b from-[#2a2338] to-[#1f1a2c] text-amber-400 shadow-md transition-all duration-100 active:scale-95 disabled:opacity-40"
                   >
-                    <svg className="size-7 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="size-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
                         d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414-6.414a2 2 0 011.414-.586H19a2 2 0 012 2v10a2 2 0 01-2 2h-9.172a2 2 0 01-1.414-.586L3 12z"
                         strokeLinecap="round"
@@ -524,7 +497,7 @@ export default function KioskPage() {
                         strokeWidth="2.2"
                       />
                     </svg>
-                    <span className="text-xs font-bold tracking-wider text-slate-400">지움</span>
+                    <span className="text-xs font-bold tracking-wider text-slate-300">지움</span>
                   </button>
                   <button
                     onClick={() => pushDigit("0")}
@@ -656,9 +629,18 @@ export default function KioskPage() {
       </div>
 
       {modal && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0a0e17]/90 p-6 backdrop-blur-xl">
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#0a0e17]/90 p-6 backdrop-blur-xl"
+          onClick={() => {
+            setModal(null);
+            setResetKey((k) => k + 1);
+          }}
+        >
           {modal.type === "confirm_single" ? (
-            <div className="relative flex w-full max-w-sm flex-col items-center overflow-hidden rounded-3xl border border-[#232736] bg-[#181b25] p-7 text-center shadow-2xl">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative flex w-full max-w-sm flex-col items-center overflow-hidden rounded-3xl border border-[#232736] bg-[#181b25] p-7 text-center shadow-2xl"
+            >
               <div className="pointer-events-none absolute -top-16 -right-16 size-36 rounded-full bg-[#0052ff]/10 blur-3xl" />
               <div className="pointer-events-none absolute -bottom-16 -left-16 size-36 rounded-full bg-[#0052ff]/10 blur-3xl" />
               <div className="mb-6 flex w-full justify-center">
@@ -698,7 +680,10 @@ export default function KioskPage() {
               </div>
             </div>
           ) : (
-          <div className="flex w-full max-w-lg flex-col items-center gap-5 rounded-2xl border border-[#434656]/40 bg-[#1c1f29] p-6 text-center shadow-2xl sm:p-8">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex w-full max-w-lg flex-col items-center gap-5 rounded-2xl border border-[#434656]/40 bg-[#1c1f29] p-6 text-center shadow-2xl sm:p-8"
+          >
             {modal.type === "multiple" ? (
               <>
                 <div className="w-full space-y-1.5">
