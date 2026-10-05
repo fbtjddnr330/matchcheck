@@ -14,12 +14,6 @@ type Result =
   | { status: "duplicate_confirm"; student: Student; count: number }
   | { status: "not_found" }
   | { status: "invalid" };
-type TodayCheckin = {
-  checkedInAt: string;
-  name: string;
-  notificationStatus: "sent" | "failed" | null;
-  notificationError: string | null;
-};
 type Toast =
   | { variant: "success"; name: string; time: string }
   | { variant: "error"; message: string };
@@ -33,93 +27,6 @@ function formatTime(iso: string) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function TodayLog({
-  slug,
-  onClose,
-}: {
-  slug: string;
-  onClose: () => void;
-}) {
-  const [checkins, setCheckins] = useState<TodayCheckin[] | null>(null);
-
-  useEffect(() => {
-    fetch(`/api/kiosk/${slug}/today`)
-      .then((r) => r.json())
-      .then((d) => setCheckins(d.checkins ?? []))
-      .catch(() => setCheckins([]));
-  }, [slug]);
-
-  return (
-    <div
-      className="fixed inset-0 z-30 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="animate-fade-in-up flex max-h-[80vh] w-full max-w-sm flex-col rounded-t-3xl border border-[#434656]/40 bg-[#1c1f29] p-5 shadow-2xl sm:rounded-3xl"
-      >
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-[#dfe2ef]">오늘 출석 현황</h2>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[#8d90a2] active:bg-[#262a34]"
-          >
-            ✕
-          </button>
-        </div>
-
-        {checkins === null && (
-          <p className="py-8 text-center text-sm text-[#8d90a2]">
-            불러오는 중...
-          </p>
-        )}
-        {checkins?.length === 0 && (
-          <p className="py-8 text-center text-sm text-[#8d90a2]">
-            아직 오늘 체크인한 친구가 없어요
-          </p>
-        )}
-        {checkins && checkins.length > 0 && (
-          <div className="flex flex-col gap-1 overflow-y-auto">
-            {checkins.map((c, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between rounded-xl px-3 py-2.5 odd:bg-[#262a34]"
-              >
-                <span className="text-sm font-medium text-[#dfe2ef]">
-                  {c.name}
-                </span>
-                <div className="flex flex-col items-end gap-0.5">
-                  <div className="flex items-center gap-1">
-                    <span className="text-sm tabular-nums text-[#8d90a2]">
-                      {formatTime(c.checkedInAt)}
-                    </span>
-                    {c.notificationStatus === "sent" && (
-                      <span className="text-[#7bd0ff]" title="알림톡 발송됨">
-                        ✓
-                      </span>
-                    )}
-                    {c.notificationStatus === "failed" && (
-                      <span className="text-rose-400" title="알림톡 발송 실패">
-                        ⚠
-                      </span>
-                    )}
-                  </div>
-                  {c.notificationStatus === "failed" &&
-                    c.notificationError && (
-                      <span className="text-[10px] text-rose-400">
-                        {c.notificationError}
-                      </span>
-                    )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
 }
 
 function ChosungPicker({
@@ -179,7 +86,7 @@ function ChosungPicker({
         <h1 className="mb-1 text-2xl font-extrabold text-[#dfe2ef]">
           이름 초성을 눌러주세요
         </h1>
-        <p className="mb-10 text-sm text-[#8d90a2]">
+        <p className="mb-10 text-sm text-[#8d90a2] landscape:mb-4">
           내 이름 첫 글자의 초성을 골라주세요
         </p>
         <div className="grid w-full grid-cols-4 gap-2.5 portrait:grid-cols-3 landscape:grid-cols-5 sm:gap-3.5 md:gap-4">
@@ -234,7 +141,6 @@ export default function KioskPage() {
   const [toast, setToast] = useState<Toast | null>(null);
   const [modal, setModal] = useState<Modal | null>(null);
   const [resetKey, setResetKey] = useState(0);
-  const [showLog, setShowLog] = useState(false);
   const [clock, setClock] = useState<string | null>(null);
   const autoSubmitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -337,6 +243,14 @@ export default function KioskPage() {
     }
   }
 
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+
   function pushDigit(d: string) {
     if (loading || modal) return;
     setDigits((prev) => {
@@ -367,7 +281,7 @@ export default function KioskPage() {
 
   return (
     <div
-      className="relative flex min-h-dvh touch-manipulation select-none flex-col items-center overflow-y-auto overflow-x-hidden bg-[#0f131c] p-6"
+      className="relative flex min-h-dvh touch-manipulation select-none flex-col items-center overflow-y-auto overflow-x-hidden bg-[#0f131c] p-6 landscape:bg-[#090d16]"
       style={{
         paddingTop: "max(1.5rem, env(safe-area-inset-top))",
         paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
@@ -375,47 +289,64 @@ export default function KioskPage() {
         paddingRight: "max(1.5rem, env(safe-area-inset-right))",
       }}
     >
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-96 w-[36rem] -translate-x-1/2 rounded-full bg-[#0052ff]/10 blur-[120px]" />
+      <div className="pointer-events-none absolute -top-40 left-1/2 h-96 w-[36rem] -translate-x-1/2 rounded-full bg-[#0052ff]/10 blur-[120px] landscape:hidden" />
+      <div className="pointer-events-none absolute inset-0 hidden landscape:block">
+        <div className="absolute top-[40%] left-[18%] h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#2563eb]/10 blur-[100px]" />
+        <div className="absolute top-[65%] left-[82%] h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#1e40af]/10 blur-[100px]" />
+      </div>
 
-      <div className="relative z-10 flex w-full max-w-2xl items-center justify-between pb-2">
-        <div className="flex items-center gap-3">
+      <div className="relative z-10 flex w-full max-w-2xl items-center justify-between pb-2 landscape:max-w-none landscape:pb-3">
+        <div className="flex items-center gap-3 landscape:gap-2.5">
           <Image
             src="/logo.jpg"
             alt="매치체크"
             width={40}
             height={40}
-            className="size-10 shrink-0 rounded-xl object-cover shadow-md"
+            className="size-10 shrink-0 rounded-xl object-cover shadow-md landscape:size-8"
           />
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
-              <span className="text-lg font-bold tracking-tight text-[#dfe2ef]">
+              <span className="text-lg font-bold tracking-tight text-[#dfe2ef] landscape:text-xl">
                 매치체크
               </span>
-              <span className="rounded-full bg-[#262a34] px-2 py-0.5 text-[10px] font-bold text-[#c3c5d9]">
+              <span className="rounded-full bg-[#262a34] px-2 py-0.5 text-[10px] font-bold text-[#c3c5d9] landscape:hidden">
                 키오스크
               </span>
             </div>
-            <span className="text-[11px] font-medium text-[#8d90a2]">
+            <span className="text-[11px] font-medium text-[#8d90a2] landscape:hidden">
               {academyName ?? "실시간 출결 시스템"}
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 landscape:gap-2">
           <button
-            onClick={() => setShowLog((v) => !v)}
-            className="rounded-full bg-[#262a34] px-3 py-1.5 text-xs font-semibold text-[#c3c5d9] shadow-sm active:bg-[#31353f]"
+            onClick={toggleFullscreen}
+            className="flex size-8 items-center justify-center rounded-full bg-[#262a34] text-[#c3c5d9] shadow-sm active:bg-[#31353f] landscape:size-8 landscape:rounded-lg landscape:border landscape:border-[#434656]/60"
+            aria-label="전체화면"
           >
-            오늘 출석
+            <svg
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0 0l-5-5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+              />
+            </svg>
           </button>
-          <div className="flex items-center gap-1.5 rounded-full border border-[#434656]/30 bg-[#262a34] px-3 py-1.5">
-            <span className="size-2 animate-pulse rounded-full bg-rose-400" />
-            <span className="text-[10px] font-bold tracking-wider text-rose-400 uppercase">
+          <div className="flex items-center gap-1.5 rounded-full border border-[#434656]/30 bg-[#262a34] px-3 py-1.5 landscape:h-8 landscape:gap-1.5 landscape:rounded-lg landscape:border-emerald-500/30 landscape:bg-emerald-950/40 landscape:px-3">
+            <span className="size-2 animate-pulse rounded-full bg-emerald-400" />
+            <span className="text-[10px] font-bold tracking-wider text-emerald-400 uppercase">
               LIVE
             </span>
           </div>
           {clock && (
-            <div className="flex items-center gap-1.5 rounded-full border border-[#434656]/30 bg-[#262a34] px-3.5 py-1.5">
-              <span className="text-sm font-bold tracking-tight text-[#dfe2ef] tabular-nums">
+            <div className="flex items-center gap-1.5 rounded-full border border-[#434656]/30 bg-[#262a34] px-3.5 py-1.5 landscape:h-8 landscape:rounded-lg landscape:px-3.5">
+              <span className="text-sm font-bold tracking-tight text-[#dfe2ef] tabular-nums landscape:text-xs">
                 {clock}
               </span>
             </div>
@@ -423,11 +354,9 @@ export default function KioskPage() {
         </div>
       </div>
 
-      {showLog && <TodayLog slug={slug} onClose={() => setShowLog(false)} />}
-
-      <div className="relative z-10 flex w-full max-w-lg flex-1 flex-col items-center justify-center">
+<div className="relative z-10 flex w-full max-w-lg flex-1 flex-col items-center justify-center landscape:max-w-[1360px] landscape:py-2">
         {checkinMode === "phone_last4" && (
-          <div className="flex w-full flex-col items-center space-y-4 py-3 text-center">
+          <div className="flex w-full flex-col items-center space-y-4 py-3 text-center landscape:hidden">
             <div className="space-y-1.5">
               <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-[#dfe2ef] sm:text-4xl">
                 전화번호 뒷 4자리를 눌러주세요
@@ -488,6 +417,143 @@ export default function KioskPage() {
           </div>
         )}
 
+        {checkinMode === "phone_last4" && (
+          <div className="hidden w-full landscape:grid landscape:h-full landscape:grid-cols-12 landscape:items-stretch landscape:gap-16">
+            {/* Left: headline + PIN slots + helper card */}
+            <section className="landscape:col-span-5 flex flex-col justify-center gap-8 text-left">
+              <div className="space-y-4">
+                <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-blue-400">
+                  <span className="size-1.5 animate-pulse rounded-full bg-blue-400" />
+                  <span>{academyName ?? "매치체크 키오스크"}</span>
+                </div>
+                <h1 className="flex flex-col gap-1 text-3xl font-bold leading-normal tracking-normal text-white xl:text-4xl">
+                  <span>전화번호 뒷 4자리를</span>
+                  <span className="bg-gradient-to-r from-blue-400 via-blue-200 to-white bg-clip-text text-transparent">
+                    눌러주세요
+                  </span>
+                </h1>
+                <p className="pt-1 text-base font-normal text-slate-400">
+                  등록된 원생 또는 학부모님의 휴대폰 뒷번호 4자리
+                </p>
+              </div>
+
+              <div>
+                <div className="grid max-w-[440px] grid-cols-4 gap-3.5">
+                  {[0, 1, 2, 3].map((i) => {
+                    const filled = Boolean(digits[i]);
+                    const active = i === digits.length;
+                    return (
+                      <div
+                        key={i}
+                        className={`flex aspect-[3/4] items-center justify-center rounded-2xl border-2 transition-all duration-150 ${
+                          filled
+                            ? "border-blue-500/80 bg-gradient-to-b from-[#1c2438] to-[#121929] shadow-[0_0_24px_rgba(37,99,235,0.28)]"
+                            : active
+                              ? "border-blue-400 bg-gradient-to-b from-[#18233d] to-[#0e1628] shadow-[0_0_30px_rgba(59,130,246,0.45)] ring-4 ring-blue-500/20"
+                              : "border-slate-700/60 bg-[#111726]/60"
+                        }`}
+                      >
+                        {filled ? (
+                          <span className="text-4xl font-black tracking-tighter text-white drop-shadow-md">
+                            {digits[i]}
+                          </span>
+                        ) : active ? (
+                          <span className="h-1.5 w-5 animate-pulse rounded-full bg-blue-400 shadow-[0_0_10px_#60a5fa]" />
+                        ) : (
+                          <span className="size-2.5 rounded-full bg-slate-700/90" />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-4 flex items-center gap-2 text-sm font-medium text-slate-400">
+                  <span className="size-2 rounded-full bg-blue-500 shadow-[0_0_6px_#3b82f6]" />
+                  <span>4자리를 입력하면 자동으로 출결이 체크됩니다</span>
+                </div>
+              </div>
+
+              <div className="flex max-w-[440px] items-center gap-4 rounded-2xl border border-slate-700/50 bg-gradient-to-r from-[#1b2337]/90 via-[#182035]/80 to-slate-900/70 p-4 shadow-lg backdrop-blur-sm">
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/20 text-blue-400 shadow-inner">
+                  <svg className="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      d="M13 10V3L4 14h7v7l9-11h-7z"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2.2"
+                    />
+                  </svg>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 text-sm font-bold tracking-tight text-white">
+                    <span>1초 자동 안심 등·하원</span>
+                    <span className="rounded border border-emerald-500/30 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
+                      실시간 전송
+                    </span>
+                  </div>
+                  <div className="mt-0.5 truncate text-xs leading-normal text-slate-400">
+                    입력 즉시 학부모님 스마트폰으로 알림톡 발송
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Right: glass keypad panel */}
+            <section className="landscape:col-span-7 flex h-full flex-col items-center justify-center">
+              <div className="flex h-full max-h-[600px] min-h-[420px] w-full max-w-[620px] flex-col justify-between rounded-[32px] border border-slate-800/80 bg-slate-950/60 p-6 shadow-2xl backdrop-blur-xl">
+                <div className="grid h-full grid-cols-3 gap-4">
+                  {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
+                    <button
+                      key={d}
+                      onClick={() => pushDigit(d)}
+                      disabled={loading || !!modal}
+                      className="flex items-center justify-center rounded-2xl border border-slate-700/60 bg-gradient-to-b from-[#212b45] to-[#182035] text-4xl font-extrabold text-white shadow-lg transition-all duration-100 active:scale-95 active:from-[#283556] active:to-[#1e2842] disabled:opacity-40"
+                    >
+                      <span className="leading-none tabular-nums">{d}</span>
+                    </button>
+                  ))}
+                  <button
+                    onClick={backspace}
+                    disabled={loading || !!modal}
+                    className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-slate-700/70 bg-gradient-to-b from-[#1b2236] to-[#131a2c] text-slate-300 shadow-md transition-all duration-100 active:scale-95 disabled:opacity-40"
+                  >
+                    <svg className="size-7 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414-6.414a2 2 0 011.414-.586H19a2 2 0 012 2v10a2 2 0 01-2 2h-9.172a2 2 0 01-1.414-.586L3 12z"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2.2"
+                      />
+                    </svg>
+                    <span className="text-xs font-bold tracking-wider text-slate-400">지움</span>
+                  </button>
+                  <button
+                    onClick={() => pushDigit("0")}
+                    disabled={loading || !!modal}
+                    className="flex items-center justify-center rounded-2xl border border-slate-700/60 bg-gradient-to-b from-[#212b45] to-[#182035] text-4xl font-extrabold text-white shadow-lg transition-all duration-100 active:scale-95 active:from-[#283556] active:to-[#1e2842] disabled:opacity-40"
+                  >
+                    <span className="leading-none tabular-nums">0</span>
+                  </button>
+                  <button
+                    onClick={submitNow}
+                    disabled={loading || !!modal || digits.length !== 4}
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-blue-400/50 bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] text-2xl font-black text-white shadow-[0_10px_28px_rgba(37,99,235,0.45)] transition-all duration-100 active:scale-95 disabled:opacity-40"
+                  >
+                    <span className="tracking-tight">출석</span>
+                    <svg className="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        d="M13 7l5 5m0 0l-5 5m5-5H6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2.8"
+                      />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
+
         {checkinMode === "chosung" && (
           <div className="animate-fade-in-up flex w-full flex-col items-center">
             {roster === null && (
@@ -505,9 +571,9 @@ export default function KioskPage() {
         )}
       </div>
 
-      <div className="relative z-10 w-full max-w-lg pt-2 pb-safe">
+      <div className="relative z-10 w-full max-w-lg pt-2 pb-safe landscape:max-w-[1360px] landscape:pt-3">
         <div
-          className={`flex items-center justify-between rounded-xl border px-4 py-3 shadow-lg backdrop-blur-md transition-colors ${
+          className={`flex items-center justify-between rounded-xl border px-4 py-3 shadow-lg backdrop-blur-md transition-colors landscape:hidden ${
             toast?.variant === "error"
               ? "border-rose-500/30 bg-rose-950/60"
               : "border-[#434656]/30 bg-[#262a34]/90"
@@ -550,9 +616,42 @@ export default function KioskPage() {
             <div className="flex shrink-0 items-center pl-2 text-[#7bd0ff]">🔔</div>
           )}
         </div>
-        <div className="flex items-center justify-between pt-3 text-[11px] text-[#8d90a2]">
+        <div className="flex items-center justify-between pt-3 text-[11px] text-[#8d90a2] landscape:hidden">
           <span className="font-semibold">매치체크(MatchCheck) 키오스크 모드</span>
           <span className="hidden sm:inline">인식이 잘 안 되나요? 안내 데스크 선생님께 말씀해 주세요.</span>
+        </div>
+
+        <div className="hidden items-center justify-between border-t border-slate-800/40 pt-3 text-xs text-slate-500 landscape:flex">
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={`size-1.5 shrink-0 rounded-full ${
+                toast?.variant === "error" ? "bg-rose-400" : "bg-[#7bd0ff]"
+              }`}
+            />
+            <span className="truncate">
+              {toast ? (
+                toast.variant === "success" ? (
+                  <>
+                    <span className="font-semibold text-slate-300">
+                      방금 출석: {toast.name}
+                    </span>
+                    <span className="text-slate-500">
+                      {" "}
+                      · {toast.time} · 알림톡 전송완료
+                    </span>
+                  </>
+                ) : (
+                  <span className="font-semibold text-rose-300">{toast.message}</span>
+                )
+              ) : (
+                "터치패드가 동작하지 않을 시 관리자에게 문의하세요"
+              )}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="size-1.5 rounded-full bg-blue-500" />
+            <span className="font-medium text-slate-500">MATCH CHECK (Landscape)</span>
+          </div>
         </div>
       </div>
 
