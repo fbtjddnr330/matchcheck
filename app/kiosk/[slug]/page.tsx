@@ -246,7 +246,7 @@ function ChosungPicker({
 
   return (
     <div className="flex w-full flex-col items-center gap-3.5 landscape:max-w-2xl landscape:mx-auto">
-      <div className="flex w-full items-center justify-between gap-2">
+      <div className="flex w-full items-center gap-2">
         <button
           onClick={reset}
           disabled={disabled}
@@ -255,11 +255,6 @@ function ChosungPicker({
           <span className="text-lg leading-none">←</span>
           초성 다시 선택
         </button>
-        {!viewAll && (
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#1c1f29] px-3 py-1.5 text-xs font-semibold text-[#8d90a2]">
-            ✋ 초성 명단 ({matches.length}명)
-          </span>
-        )}
       </div>
 
       <h2 className="w-full text-xl font-extrabold text-[#dfe2ef]">
@@ -487,7 +482,7 @@ export default function KioskPage() {
 
   return (
     <div
-      className="relative flex min-h-dvh touch-manipulation select-none flex-col items-center overflow-y-auto overflow-x-hidden bg-[#0f131c] p-6 landscape:h-dvh landscape:overflow-hidden landscape:bg-[#090d16]"
+      className="relative flex min-h-dvh touch-manipulation select-none flex-col items-center overflow-y-auto overflow-x-hidden bg-[#0f131c] p-6 landscape:h-dvh landscape:bg-[#090d16]"
       style={{
         paddingTop: "max(1.5rem, env(safe-area-inset-top))",
         paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
