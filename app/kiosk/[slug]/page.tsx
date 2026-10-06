@@ -108,7 +108,7 @@ function ChosungPicker({
   if (!selected && !viewAll) {
     return (
       <>
-        <div className="flex w-full flex-col items-center gap-5 landscape:hidden">
+        <div className="flex w-full flex-1 flex-col items-center justify-center gap-7 landscape:hidden">
           <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-blue-400">
             <span className="size-1.5 animate-pulse rounded-full bg-blue-400" />
             <span>{academyName ?? "매치체크 키오스크"}</span>
@@ -214,19 +214,6 @@ function ChosungPicker({
                   해당 초성의 원생 이름 목록이 표시됩니다
                 </div>
               </div>
-            </div>
-            <div className="flex max-w-[440px] items-center justify-between text-sm font-medium text-slate-400">
-              <span className="flex items-center gap-2">
-                <span className="size-2 rounded-full bg-blue-500 shadow-[0_0_6px_#3b82f6]" />
-                원하는 자음을 터치하세요
-              </span>
-              <button
-                onClick={reset}
-                disabled={disabled}
-                className="font-semibold text-slate-500 underline-offset-2 transition-colors hover:text-slate-300 disabled:opacity-40"
-              >
-                초기화
-              </button>
             </div>
 
             <div className="flex max-w-[440px] items-center gap-4 rounded-2xl border border-slate-700/50 bg-gradient-to-r from-[#1b2337]/90 via-[#182035]/80 to-slate-900/70 p-4 shadow-lg backdrop-blur-sm">
@@ -594,7 +581,7 @@ export default function KioskPage() {
           <div className="flex items-center gap-1.5 rounded-full border border-[#434656]/30 bg-[#262a34] px-3 py-1.5 landscape:h-8 landscape:gap-1.5 landscape:rounded-lg landscape:border-emerald-500/30 landscape:bg-emerald-950/40 landscape:px-3">
             <span className="size-2 animate-pulse rounded-full bg-emerald-400" />
             <span className="text-[10px] font-bold tracking-wider text-emerald-400 uppercase">
-              LIVE
+              실시간
             </span>
           </div>
           {clock && (
@@ -808,7 +795,7 @@ export default function KioskPage() {
         )}
 
         {checkinMode === "chosung" && (
-          <div className="animate-fade-in-up flex w-full flex-col items-center landscape:h-full landscape:items-stretch">
+          <div className="animate-fade-in-up flex w-full flex-1 flex-col items-center landscape:h-full landscape:items-stretch">
             {roster === null && (
               <p className="text-sm text-[#8d90a2]">불러오는 중...</p>
             )}
@@ -871,11 +858,6 @@ export default function KioskPage() {
             <div className="flex shrink-0 items-center pl-2 text-[#7bd0ff]">🔔</div>
           )}
         </div>
-        <div className="flex items-center justify-between pt-3 text-[11px] text-[#8d90a2] landscape:hidden">
-          <span className="font-semibold">매치체크(MatchCheck) 키오스크 모드</span>
-          <span className="hidden sm:inline">인식이 잘 안 되나요? 안내 데스크 선생님께 말씀해 주세요.</span>
-        </div>
-
         {toast && (
           <div className="hidden items-center gap-2 pt-3 text-xs text-slate-500 landscape:flex">
             <span
