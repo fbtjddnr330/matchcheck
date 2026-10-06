@@ -292,17 +292,15 @@ function ChosungPicker({
         </div>
       )}
 
-      <div className="grid w-full grid-cols-2 gap-2.5">
+      <div className="grid w-full grid-cols-2 gap-3">
         {visibleMatches.map((s) => (
           <button
             key={s.id}
             onClick={() => onPendingStudent(s)}
             disabled={disabled}
-            className="relative flex flex-col items-start rounded-xl bg-[#262a34] px-4 py-3.5 text-left shadow-md transition-all active:scale-95 active:bg-[#0052ff]/20 disabled:opacity-40"
+            className="relative flex min-h-28 items-center justify-center rounded-2xl bg-[#262a34] px-4 py-6 text-center shadow-md transition-all active:scale-95 active:bg-[#0052ff]/20 disabled:opacity-40"
           >
-            <span className="absolute top-3.5 right-3.5 text-[#8d90a2]">›</span>
-            <span className="text-xs font-semibold text-[#8d90a2]">{s.name[0]}</span>
-            <span className="truncate text-lg font-bold text-[#dfe2ef]">{s.name.slice(1)}</span>
+            <span className="truncate text-4xl font-black text-[#dfe2ef]">{s.name}</span>
           </button>
         ))}
       </div>
