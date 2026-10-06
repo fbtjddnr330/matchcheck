@@ -45,11 +45,13 @@ function ChosungPicker({
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [viewAll, setViewAll] = useState(false);
+  const [subFilter, setSubFilter] = useState<string | null>(null);
   const [pending, setPending] = useState<Student | null>(null);
 
   function reset() {
     setSelected(null);
     setViewAll(false);
+    setSubFilter(null);
     setPending(null);
   }
 
@@ -61,6 +63,15 @@ function ChosungPicker({
     : selected
       ? roster.filter((s) => getChosung(s.name[0]) === selected)
       : [];
+  const surnameCounts = new Map<string, number>();
+  for (const s of matches) {
+    const surname = s.name[0];
+    surnameCounts.set(surname, (surnameCounts.get(surname) ?? 0) + 1);
+  }
+  const surnameGroups = [...surnameCounts.entries()].sort((a, b) => b[1] - a[1]);
+  const visibleMatches = subFilter
+    ? matches.filter((s) => s.name[0] === subFilter)
+    : matches;
 
   if (pending) {
     return (
@@ -279,28 +290,71 @@ function ChosungPicker({
   }
 
   return (
-    <div className="flex w-full flex-col items-center gap-4">
-      <button
-        onClick={reset}
-        disabled={disabled}
-        className="flex items-center gap-1.5 self-start rounded-2xl bg-[#262a34] px-5 py-3 text-base font-bold text-rose-400 shadow-sm transition-all active:scale-95 active:bg-[#31353f] disabled:opacity-40"
-      >
-        <span className="text-xl leading-none">←</span>
-        다시 선택
-      </button>
+    <div className="flex w-full flex-col items-center gap-3.5">
+      <div className="flex w-full items-center justify-between gap-2">
+        <button
+          onClick={reset}
+          disabled={disabled}
+          className="flex items-center gap-1.5 rounded-xl bg-[#262a34] px-4 py-2.5 text-sm font-bold text-[#c3c5d9] shadow-sm transition-all active:scale-95 active:bg-[#31353f] active:text-white disabled:opacity-40"
+        >
+          <span className="text-lg leading-none">←</span>
+          초성 다시 선택
+        </button>
+        {!viewAll && (
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#1c1f29] px-3 py-1.5 text-xs font-semibold text-[#8d90a2]">
+            ✋ 초성 명단 ({matches.length}명)
+          </span>
+        )}
+      </div>
+
+      <h2 className="w-full text-xl font-extrabold text-[#dfe2ef]">
+        내 이름을 선택해주세요
+      </h2>
+
+      {surnameGroups.length > 1 && (
+        <div className="flex w-full items-center gap-1.5 overflow-x-auto pb-0.5">
+          <button
+            onClick={() => setSubFilter(null)}
+            disabled={disabled}
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors disabled:opacity-40 ${
+              subFilter === null ? "bg-[#0052ff] text-white" : "bg-[#262a34] text-[#8d90a2]"
+            }`}
+          >
+            전체 ({matches.length})
+          </button>
+          {surnameGroups.map(([surname, count]) => (
+            <button
+              key={surname}
+              onClick={() => setSubFilter(surname)}
+              disabled={disabled}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors disabled:opacity-40 ${
+                subFilter === surname ? "bg-[#0052ff] text-white" : "bg-[#262a34] text-[#8d90a2]"
+              }`}
+            >
+              {surname} ({count})
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="grid w-full grid-cols-2 gap-2.5 landscape:grid-cols-3">
-        {matches.map((s) => (
+        {visibleMatches.map((s) => (
           <button
             key={s.id}
             onClick={() => setPending(s)}
             disabled={disabled}
-            className="flex items-center justify-between gap-2 rounded-xl bg-[#262a34] px-4 py-4 text-left shadow-md transition-all active:scale-95 active:bg-[#0052ff]/20 disabled:opacity-40"
+            className="relative flex flex-col items-start rounded-xl bg-[#262a34] px-4 py-3.5 text-left shadow-md transition-all active:scale-95 active:bg-[#0052ff]/20 disabled:opacity-40"
           >
-            <span className="truncate text-lg font-bold text-[#dfe2ef]">{s.name}</span>
-            <span className="shrink-0 text-[#8d90a2]">›</span>
+            <span className="absolute top-3.5 right-3.5 text-[#8d90a2]">›</span>
+            <span className="text-xs font-semibold text-[#8d90a2]">{s.name[0]}</span>
+            <span className="truncate text-lg font-bold text-[#dfe2ef]">{s.name.slice(1)}</span>
           </button>
         ))}
       </div>
+
+      <p className="flex items-center gap-1.5 text-xs text-[#8d90a2]">
+        ✓ 이름을 터치하면 즉시 출석 및 학부모님께 알림톡이 전송됩니다
+      </p>
     </div>
   );
 }
