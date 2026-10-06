@@ -32,22 +32,33 @@ function formatTime(iso: string) {
 
 function ChosungPicker({
   roster,
+  academyName,
   onSelectStudent,
   disabled,
 }: {
   roster: Student[];
+  academyName: string | null;
   onSelectStudent: (id: string) => void;
   disabled: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [viewAll, setViewAll] = useState(false);
   const [pending, setPending] = useState<Student | null>(null);
+
+  function reset() {
+    setSelected(null);
+    setViewAll(false);
+    setPending(null);
+  }
 
   const available = CHOSUNG_LIST.filter((c) =>
     roster.some((s) => getChosung(s.name[0]) === c)
   );
-  const matches = selected
-    ? roster.filter((s) => getChosung(s.name[0]) === selected)
-    : [];
+  const matches = viewAll
+    ? roster
+    : selected
+      ? roster.filter((s) => getChosung(s.name[0]) === selected)
+      : [];
 
   if (pending) {
     return (
@@ -81,35 +92,137 @@ function ChosungPicker({
     );
   }
 
-  if (!selected) {
+  if (!selected && !viewAll) {
     return (
-      <div className="flex w-full flex-col items-center">
-        <h1 className="mb-1 text-2xl font-extrabold text-[#dfe2ef]">
-          이름 초성을 눌러주세요
-        </h1>
-        <p className="mb-10 text-sm text-[#8d90a2] landscape:mb-4">
-          내 이름 첫 글자의 초성을 골라주세요
-        </p>
-        <div className="grid w-full grid-cols-4 gap-2.5 portrait:grid-cols-3 landscape:grid-cols-5 sm:gap-3.5 md:gap-4">
-          {available.map((c) => (
-            <button
-              key={c}
-              onClick={() => setSelected(c)}
-              disabled={disabled}
-              className="aspect-square rounded-full bg-[#262a34] text-3xl font-bold text-[#dfe2ef] shadow-md transition-all duration-100 active:scale-90 active:bg-[#0052ff] active:text-white disabled:opacity-40 sm:text-4xl md:text-5xl"
-            >
-              {c}
-            </button>
-          ))}
+      <>
+        <div className="flex w-full flex-col items-center landscape:hidden">
+          <h1 className="mb-1 text-2xl font-extrabold text-[#dfe2ef]">
+            이름 초성을 눌러주세요
+          </h1>
+          <p className="mb-10 text-sm text-[#8d90a2] landscape:mb-4">
+            내 이름 첫 글자의 초성을 골라주세요
+          </p>
+          <div className="grid w-full grid-cols-4 gap-2.5 portrait:grid-cols-3 sm:gap-3.5 md:gap-4">
+            {available.map((c) => (
+              <button
+                key={c}
+                onClick={() => setSelected(c)}
+                disabled={disabled}
+                className="aspect-square rounded-full bg-[#262a34] text-3xl font-bold text-[#dfe2ef] shadow-md transition-all duration-100 active:scale-90 active:bg-[#0052ff] active:text-white disabled:opacity-40 sm:text-4xl md:text-5xl"
+              >
+                {c}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+
+        <div className="hidden w-full landscape:grid landscape:h-full landscape:grid-cols-12 landscape:items-stretch landscape:gap-16">
+          <section className="landscape:col-span-5 flex flex-col justify-center gap-8 text-left">
+            <div className="space-y-4">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-blue-400">
+                <span className="size-1.5 animate-pulse rounded-full bg-blue-400" />
+                <span>{academyName ?? "매치체크 키오스크"}</span>
+              </div>
+              <h1 className="flex flex-col gap-1 text-3xl font-bold leading-normal tracking-normal text-white xl:text-4xl">
+                <span>이름 초성을</span>
+                <span className="bg-gradient-to-r from-blue-400 via-blue-200 to-white bg-clip-text text-transparent">
+                  눌러주세요
+                </span>
+              </h1>
+              <p className="pt-1 text-base font-normal text-slate-400">
+                내 이름 첫 글자의 초성을 골라주세요
+              </p>
+            </div>
+
+            <div className="flex max-w-[440px] items-center gap-4 rounded-2xl border border-slate-700/50 bg-gradient-to-r from-[#1b2337]/90 via-[#182035]/80 to-slate-900/70 p-4 shadow-lg backdrop-blur-sm">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/20 text-xl font-bold text-blue-400 shadow-inner">
+                ?
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-bold tracking-tight text-white">초성을 누르면</div>
+                <div className="mt-0.5 truncate text-xs leading-normal text-slate-400">
+                  해당 초성의 원생 이름 목록이 표시됩니다
+                </div>
+              </div>
+            </div>
+            <div className="flex max-w-[440px] items-center justify-between text-sm font-medium text-slate-400">
+              <span className="flex items-center gap-2">
+                <span className="size-2 rounded-full bg-blue-500 shadow-[0_0_6px_#3b82f6]" />
+                원하는 자음을 터치하세요
+              </span>
+              <button
+                onClick={reset}
+                disabled={disabled}
+                className="font-semibold text-slate-500 underline-offset-2 transition-colors hover:text-slate-300 disabled:opacity-40"
+              >
+                초기화
+              </button>
+            </div>
+
+            <div className="flex max-w-[440px] items-center gap-4 rounded-2xl border border-slate-700/50 bg-gradient-to-r from-[#1b2337]/90 via-[#182035]/80 to-slate-900/70 p-4 shadow-lg backdrop-blur-sm">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/20 text-blue-400 shadow-inner">
+                <svg className="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    d="M13 10V3L4 14h7v7l9-11h-7z"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2.2"
+                  />
+                </svg>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 text-sm font-bold tracking-tight text-white">
+                  <span>1초 자동 안심 등·하원</span>
+                  <span className="rounded border border-emerald-500/30 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
+                    실시간 전송
+                  </span>
+                </div>
+                <div className="mt-0.5 truncate text-xs leading-normal text-slate-400">
+                  선택 즉시 학부모님 스마트폰으로 알림톡 발송
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="landscape:col-span-7 flex h-full flex-col items-center justify-center">
+            <div className="grid w-full max-w-[620px] grid-cols-4 gap-4">
+              {available.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setSelected(c)}
+                  disabled={disabled}
+                  className="flex aspect-square items-center justify-center rounded-2xl bg-[#262a34] text-3xl font-bold text-[#dfe2ef] shadow-md transition-all duration-100 active:scale-90 active:bg-[#0052ff] active:text-white disabled:opacity-40"
+                >
+                  {c}
+                </button>
+              ))}
+              <button
+                onClick={reset}
+                disabled={disabled}
+                className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl border border-amber-500/20 bg-[#262a34] text-amber-400 shadow-md transition-all duration-100 active:scale-95 active:bg-[#31353f] active:text-amber-300 disabled:opacity-40"
+              >
+                <span className="text-2xl leading-none">⌫</span>
+                <span className="text-xs font-bold leading-none text-[#c3c5d9]">지움</span>
+              </button>
+              <button
+                onClick={() => setViewAll(true)}
+                disabled={disabled}
+                className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl bg-[#0052ff] font-black text-white shadow-xl shadow-[#0052ff]/30 transition-all duration-100 active:scale-95 active:bg-blue-600 disabled:opacity-40"
+              >
+                <span className="text-xl">전체</span>
+                <span className="text-xs font-bold">목록보기 →</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </>
     );
   }
 
   return (
     <div className="flex w-full flex-col items-center gap-4">
       <button
-        onClick={() => setSelected(null)}
+        onClick={reset}
         disabled={disabled}
         className="flex items-center gap-1.5 self-start rounded-2xl bg-[#262a34] px-5 py-3 text-base font-bold text-rose-400 shadow-sm transition-all active:scale-95 active:bg-[#31353f] disabled:opacity-40"
       >
@@ -556,7 +669,7 @@ export default function KioskPage() {
         )}
 
         {checkinMode === "chosung" && (
-          <div className="animate-fade-in-up flex w-full flex-col items-center">
+          <div className="animate-fade-in-up flex w-full flex-col items-center landscape:h-full landscape:items-stretch">
             {roster === null && (
               <p className="text-sm text-[#8d90a2]">불러오는 중...</p>
             )}
@@ -564,6 +677,7 @@ export default function KioskPage() {
               <ChosungPicker
                 key={resetKey}
                 roster={roster}
+                academyName={academyName}
                 onSelectStudent={(id) => confirmStudent(id, false)}
                 disabled={loading}
               />
