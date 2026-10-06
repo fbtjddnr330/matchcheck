@@ -34,25 +34,23 @@ function ChosungPicker({
   roster,
   academyName,
   todaySummary,
-  onSelectStudent,
+  onPendingStudent,
   disabled,
 }: {
   roster: Student[];
   academyName: string | null;
   todaySummary: { count: number; lastName: string | null } | null;
-  onSelectStudent: (id: string) => void;
+  onPendingStudent: (student: Student) => void;
   disabled: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [viewAll, setViewAll] = useState(false);
   const [subFilter, setSubFilter] = useState<string | null>(null);
-  const [pending, setPending] = useState<Student | null>(null);
 
   function reset() {
     setSelected(null);
     setViewAll(false);
     setSubFilter(null);
-    setPending(null);
   }
 
   const available = CHOSUNG_LIST.filter((c) =>
@@ -72,38 +70,6 @@ function ChosungPicker({
   const visibleMatches = subFilter
     ? matches.filter((s) => s.name[0] === subFilter)
     : matches;
-
-  if (pending) {
-    return (
-      <div className="flex w-full flex-col items-center gap-6 text-center">
-        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#0052ff]/15 text-4xl">
-          🙋
-        </div>
-        <p className="flex flex-wrap items-baseline justify-center gap-x-1.5">
-          <span className="text-4xl font-extrabold text-[#b7c4ff]">
-            {pending.name}
-          </span>
-          <span className="text-lg font-bold text-[#8d90a2]">님 맞나요?</span>
-        </p>
-        <div className="flex w-full flex-col items-center gap-2">
-          <button
-            onClick={() => onSelectStudent(pending.id)}
-            disabled={disabled}
-            className="w-full rounded-full bg-[#0052ff] px-6 py-5 text-xl font-bold text-white shadow-[0_8px_24px_-6px_rgba(0,82,255,0.5)] transition-all active:scale-95 active:bg-blue-600 disabled:opacity-40"
-          >
-            네, 맞아요
-          </button>
-          <button
-            onClick={() => setPending(null)}
-            disabled={disabled}
-            className="rounded-full px-5 py-2.5 text-sm font-semibold text-[#8d90a2] transition-all active:scale-95 active:bg-[#262a34] active:text-rose-400 disabled:opacity-40"
-          >
-            아니요, 다시 고를게요
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   if (!selected && !viewAll) {
     return (
@@ -242,33 +208,35 @@ function ChosungPicker({
           </section>
 
           <section className="landscape:col-span-7 flex h-full flex-col items-center justify-center">
-            <div className="grid w-full max-w-[620px] grid-cols-4 gap-4">
-              {available.map((c) => (
+            <div className="flex h-full max-h-[600px] min-h-[420px] w-full max-w-[620px] flex-col justify-center rounded-[32px] border border-slate-800/80 bg-slate-950/60 p-6 shadow-2xl backdrop-blur-xl">
+              <div className="grid h-full auto-rows-fr grid-cols-4 gap-4">
+                {available.map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setSelected(c)}
+                    disabled={disabled}
+                    className="flex items-center justify-center rounded-2xl border border-slate-700/60 bg-gradient-to-b from-[#212b45] to-[#182035] text-3xl font-extrabold text-white shadow-lg transition-all duration-100 active:scale-95 active:from-[#283556] active:to-[#1e2842] disabled:opacity-40"
+                  >
+                    {c}
+                  </button>
+                ))}
                 <button
-                  key={c}
-                  onClick={() => setSelected(c)}
+                  onClick={reset}
                   disabled={disabled}
-                  className="flex aspect-square items-center justify-center rounded-2xl bg-[#262a34] text-3xl font-bold text-[#dfe2ef] shadow-md transition-all duration-100 active:scale-90 active:bg-[#0052ff] active:text-white disabled:opacity-40"
+                  className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-amber-500/30 bg-gradient-to-b from-[#2a2338] to-[#1f1a2c] text-amber-400 shadow-md transition-all duration-100 active:scale-95 disabled:opacity-40"
                 >
-                  {c}
+                  <span className="text-2xl leading-none">⌫</span>
+                  <span className="text-xs font-bold tracking-wider text-slate-300">지움</span>
                 </button>
-              ))}
-              <button
-                onClick={reset}
-                disabled={disabled}
-                className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl border border-amber-500/20 bg-[#262a34] text-amber-400 shadow-md transition-all duration-100 active:scale-95 active:bg-[#31353f] active:text-amber-300 disabled:opacity-40"
-              >
-                <span className="text-2xl leading-none">⌫</span>
-                <span className="text-xs font-bold leading-none text-[#c3c5d9]">지움</span>
-              </button>
-              <button
-                onClick={() => setViewAll(true)}
-                disabled={disabled}
-                className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl bg-[#0052ff] font-black text-white shadow-xl shadow-[#0052ff]/30 transition-all duration-100 active:scale-95 active:bg-blue-600 disabled:opacity-40"
-              >
-                <span className="text-xl">전체</span>
-                <span className="text-xs font-bold">목록보기 →</span>
-              </button>
+                <button
+                  onClick={() => setViewAll(true)}
+                  disabled={disabled}
+                  className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-blue-400/50 bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] font-black text-white shadow-[0_10px_28px_rgba(37,99,235,0.45)] transition-all duration-100 active:scale-95 disabled:opacity-40"
+                >
+                  <span className="text-lg">전체</span>
+                  <span className="text-xs font-bold">목록보기 →</span>
+                </button>
+              </div>
             </div>
           </section>
         </div>
@@ -277,7 +245,7 @@ function ChosungPicker({
   }
 
   return (
-    <div className="flex w-full flex-col items-center gap-3.5">
+    <div className="flex w-full flex-col items-center gap-3.5 landscape:max-w-2xl landscape:mx-auto">
       <div className="flex w-full items-center justify-between gap-2">
         <button
           onClick={reset}
@@ -324,11 +292,11 @@ function ChosungPicker({
         </div>
       )}
 
-      <div className="grid w-full grid-cols-2 gap-2.5 landscape:grid-cols-3">
+      <div className="grid w-full grid-cols-2 gap-2.5">
         {visibleMatches.map((s) => (
           <button
             key={s.id}
-            onClick={() => setPending(s)}
+            onClick={() => onPendingStudent(s)}
             disabled={disabled}
             className="relative flex flex-col items-start rounded-xl bg-[#262a34] px-4 py-3.5 text-left shadow-md transition-all active:scale-95 active:bg-[#0052ff]/20 disabled:opacity-40"
           >
@@ -805,7 +773,9 @@ export default function KioskPage() {
                 roster={roster}
                 academyName={academyName}
                 todaySummary={todaySummary}
-                onSelectStudent={(id) => confirmStudent(id, false)}
+                onPendingStudent={(student) =>
+                  setModal({ type: "confirm_single", student, last4: "" })
+                }
                 disabled={loading}
               />
             )}
@@ -899,12 +869,14 @@ export default function KioskPage() {
             >
               <div className="pointer-events-none absolute -top-20 -right-20 size-44 rounded-full bg-[#0052ff]/10 blur-3xl" />
               <div className="pointer-events-none absolute -bottom-20 -left-20 size-44 rounded-full bg-[#0052ff]/10 blur-3xl" />
-              <div className="mb-8 flex w-full justify-center">
-                <div className="inline-flex items-center gap-2 rounded-full border border-blue-800/40 bg-blue-950/60 px-4 py-1.5 text-sm font-semibold text-blue-400">
-                  <span className="size-2 animate-pulse rounded-full bg-[#b7c4ff]" />
-                  <span className="tracking-wide">번호 끝자리 {modal.last4}</span>
+              {modal.last4 && (
+                <div className="mb-8 flex w-full justify-center">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-blue-800/40 bg-blue-950/60 px-4 py-1.5 text-sm font-semibold text-blue-400">
+                    <span className="size-2 animate-pulse rounded-full bg-[#b7c4ff]" />
+                    <span className="tracking-wide">번호 끝자리 {modal.last4}</span>
+                  </div>
                 </div>
-              </div>
+              )}
               <div className="mb-10 flex w-full flex-col items-center gap-2.5">
                 <p className="text-[11px] font-bold tracking-[0.14em] text-[#8d90a2] uppercase">
                   확인해주세요
