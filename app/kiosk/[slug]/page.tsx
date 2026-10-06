@@ -33,11 +33,13 @@ function formatTime(iso: string) {
 function ChosungPicker({
   roster,
   academyName,
+  todaySummary,
   onSelectStudent,
   disabled,
 }: {
   roster: Student[];
   academyName: string | null;
+  todaySummary: { count: number; lastName: string | null } | null;
   onSelectStudent: (id: string) => void;
   disabled: boolean;
 }) {
@@ -95,25 +97,82 @@ function ChosungPicker({
   if (!selected && !viewAll) {
     return (
       <>
-        <div className="flex w-full flex-col items-center landscape:hidden">
-          <h1 className="mb-1 text-2xl font-extrabold text-[#dfe2ef]">
-            이름 초성을 눌러주세요
-          </h1>
-          <p className="mb-10 text-sm text-[#8d90a2] landscape:mb-4">
-            내 이름 첫 글자의 초성을 골라주세요
-          </p>
-          <div className="grid w-full grid-cols-4 gap-2.5 portrait:grid-cols-3 sm:gap-3.5 md:gap-4">
+        <div className="flex w-full flex-col items-center gap-5 landscape:hidden">
+          <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-blue-400">
+            <span className="size-1.5 animate-pulse rounded-full bg-blue-400" />
+            <span>{academyName ?? "매치체크 키오스크"}</span>
+          </div>
+
+          <div className="text-center">
+            <h1 className="text-2xl font-extrabold text-white">이름 초성 선택</h1>
+            <p className="mt-1 text-sm text-[#8d90a2]">
+              자음을 누르면 학생 명단이 나타납니다
+            </p>
+          </div>
+
+          <div className="grid w-full grid-cols-4 gap-2.5 sm:gap-3.5">
             {available.map((c) => (
               <button
                 key={c}
                 onClick={() => setSelected(c)}
                 disabled={disabled}
-                className="aspect-square rounded-full bg-[#262a34] text-3xl font-bold text-[#dfe2ef] shadow-md transition-all duration-100 active:scale-90 active:bg-[#0052ff] active:text-white disabled:opacity-40 sm:text-4xl md:text-5xl"
+                className="flex aspect-square items-center justify-center rounded-2xl bg-[#262a34] text-3xl font-bold text-[#dfe2ef] shadow-md transition-all duration-100 active:scale-90 active:bg-[#0052ff] active:text-white disabled:opacity-40 sm:text-4xl"
               >
                 {c}
               </button>
             ))}
+            <button
+              onClick={reset}
+              disabled={disabled}
+              className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl border border-amber-500/20 bg-[#262a34] text-amber-400 shadow-md transition-all duration-100 active:scale-95 active:bg-[#31353f] active:text-amber-300 disabled:opacity-40"
+            >
+              <span className="text-xl leading-none">⌫</span>
+              <span className="text-xs font-bold leading-none text-[#c3c5d9]">지움</span>
+            </button>
+            <button
+              onClick={() => setViewAll(true)}
+              disabled={disabled}
+              className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl bg-[#0052ff] font-black text-white shadow-lg shadow-[#0052ff]/30 transition-all duration-100 active:scale-95 active:bg-blue-600 disabled:opacity-40"
+            >
+              <span className="text-base">전체</span>
+              <span className="text-[11px] font-bold">목록</span>
+            </button>
           </div>
+
+          <div className="flex w-full items-center gap-3 rounded-2xl border border-slate-700/50 bg-gradient-to-r from-[#1b2337]/90 via-[#182035]/80 to-slate-900/70 p-3.5 shadow-lg backdrop-blur-sm">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/20 text-blue-400 shadow-inner">
+              <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  d="M13 10V3L4 14h7v7l9-11h-7z"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2.2"
+                />
+              </svg>
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-sm font-bold tracking-tight text-white">
+                <span>1초 안심 등·하원 알림 서비스</span>
+                <span className="rounded border border-emerald-500/30 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
+                  AUTO
+                </span>
+              </div>
+              <div className="mt-0.5 truncate text-xs leading-normal text-slate-400">
+                선택 즉시 학부모님 카카오 알림톡이 전송됩니다
+              </div>
+            </div>
+          </div>
+
+          {todaySummary && todaySummary.lastName && (
+            <div className="flex w-full items-center justify-between text-xs font-medium text-[#8d90a2]">
+              <span className="flex items-center gap-1.5 truncate">
+                <span className="size-1.5 shrink-0 rounded-full bg-emerald-400" />
+                <span className="truncate text-[#c3c5d9]">{todaySummary.lastName}</span>
+                <span className="shrink-0">방금 출석 완료</span>
+              </span>
+              <span className="shrink-0">오늘 {todaySummary.count}명 출석</span>
+            </div>
+          )}
         </div>
 
         <div className="hidden w-full landscape:grid landscape:h-full landscape:grid-cols-12 landscape:items-stretch landscape:gap-16">
@@ -229,15 +288,16 @@ function ChosungPicker({
         <span className="text-xl leading-none">←</span>
         다시 선택
       </button>
-      <div className="grid w-full grid-cols-2 gap-3 landscape:grid-cols-3">
+      <div className="grid w-full grid-cols-2 gap-2.5 landscape:grid-cols-3">
         {matches.map((s) => (
           <button
             key={s.id}
             onClick={() => setPending(s)}
             disabled={disabled}
-            className="rounded-2xl bg-[#262a34] px-4 py-6 text-xl font-bold text-[#dfe2ef] shadow-md transition-all active:scale-95 active:bg-[#0052ff]/20 disabled:opacity-40"
+            className="flex items-center justify-between gap-2 rounded-xl bg-[#262a34] px-4 py-4 text-left shadow-md transition-all active:scale-95 active:bg-[#0052ff]/20 disabled:opacity-40"
           >
-            {s.name}
+            <span className="truncate text-lg font-bold text-[#dfe2ef]">{s.name}</span>
+            <span className="shrink-0 text-[#8d90a2]">›</span>
           </button>
         ))}
       </div>
@@ -256,6 +316,9 @@ export default function KioskPage() {
   const [modal, setModal] = useState<Modal | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const [clock, setClock] = useState<string | null>(null);
+  const [todaySummary, setTodaySummary] = useState<{ count: number; lastName: string | null } | null>(
+    null
+  );
   const autoSubmitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -299,6 +362,27 @@ export default function KioskPage() {
       .catch(() => setRoster([]));
   }, [checkinMode, slug]);
 
+  function loadTodaySummary() {
+    fetch(`/api/kiosk/${slug}/today`)
+      .then((r) => r.json())
+      .then((d) => {
+        const checkins: { name: string }[] = d.checkins ?? [];
+        setTodaySummary({
+          count: checkins.length,
+          lastName: checkins.length > 0 ? checkins[checkins.length - 1].name : null,
+        });
+      })
+      .catch(() => {});
+  }
+
+  useEffect(() => {
+    if (checkinMode !== "chosung") return;
+    loadTodaySummary();
+    const t = setInterval(loadTodaySummary, 30_000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkinMode, slug]);
+
   function flashToast(next: Toast) {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast(next);
@@ -315,6 +399,7 @@ export default function KioskPage() {
         time: formatTime(data.checkedInAt),
       });
       setModal(null);
+      if (checkinMode === "chosung") loadTodaySummary();
     } else if (data.status === "multiple") {
       setModal({ type: "multiple", students: data.students });
     } else if (data.status === "duplicate_confirm") {
@@ -678,6 +763,7 @@ export default function KioskPage() {
                 key={resetKey}
                 roster={roster}
                 academyName={academyName}
+                todaySummary={todaySummary}
                 onSelectStudent={(id) => confirmStudent(id, false)}
                 disabled={loading}
               />
