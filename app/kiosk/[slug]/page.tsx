@@ -659,28 +659,28 @@ export default function KioskPage() {
           {modal.type === "confirm_single" ? (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative flex w-full max-w-sm flex-col items-center overflow-hidden rounded-3xl border border-[#232736] bg-[#181b25] p-7 text-center shadow-2xl"
+              className="relative flex w-full max-w-md flex-col items-center overflow-hidden rounded-[2rem] border border-[#232736] bg-[#181b25] px-8 py-10 text-center shadow-2xl sm:px-10"
             >
-              <div className="pointer-events-none absolute -top-16 -right-16 size-36 rounded-full bg-[#0052ff]/10 blur-3xl" />
-              <div className="pointer-events-none absolute -bottom-16 -left-16 size-36 rounded-full bg-[#0052ff]/10 blur-3xl" />
-              <div className="mb-6 flex w-full justify-center">
+              <div className="pointer-events-none absolute -top-20 -right-20 size-44 rounded-full bg-[#0052ff]/10 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-20 -left-20 size-44 rounded-full bg-[#0052ff]/10 blur-3xl" />
+              <div className="mb-8 flex w-full justify-center">
                 <div className="inline-flex items-center gap-2 rounded-full border border-blue-800/40 bg-blue-950/60 px-4 py-1.5 text-sm font-semibold text-blue-400">
                   <span className="size-2 animate-pulse rounded-full bg-[#b7c4ff]" />
                   <span className="tracking-wide">번호 끝자리 {modal.last4}</span>
                 </div>
               </div>
-              <div className="mb-6 flex w-full flex-col items-center">
-                <p className="mb-1.5 text-[11px] font-bold tracking-[0.14em] text-[#8d90a2] uppercase">
+              <div className="mb-10 flex w-full flex-col items-center gap-2.5">
+                <p className="text-[11px] font-bold tracking-[0.14em] text-[#8d90a2] uppercase">
                   확인해주세요
                 </p>
-                <h1 className="mb-1 text-5xl font-extrabold tracking-[-0.01em] text-white">
+                <h1 className="text-5xl font-extrabold tracking-[-0.01em] text-white">
                   {modal.student.name}
                 </h1>
                 <p className="text-sm font-semibold tracking-wide text-[#8d90a2]">
                   본인이 맞나요?
                 </p>
               </div>
-              <div className="flex w-full flex-col items-center gap-3">
+              <div className="flex w-full flex-col items-center gap-4">
                 <button
                   onClick={() => confirmStudent(modal.student.id, false)}
                   disabled={loading}
