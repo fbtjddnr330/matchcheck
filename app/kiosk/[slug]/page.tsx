@@ -208,14 +208,14 @@ function ChosungPicker({
           </section>
 
           <section className="landscape:col-span-7 flex h-full flex-col items-center justify-center">
-            <div className="flex h-full max-h-[600px] min-h-[420px] w-full max-w-[620px] flex-col justify-center rounded-[32px] border border-slate-800/80 bg-slate-950/60 p-6 shadow-2xl backdrop-blur-xl">
-              <div className="grid h-full auto-rows-fr grid-cols-4 gap-4">
+            <div className="flex h-full w-full flex-col justify-center rounded-[32px] border border-slate-800/80 bg-slate-950/60 p-6 shadow-2xl backdrop-blur-xl xl:p-8">
+              <div className="grid h-full auto-rows-fr grid-cols-4 gap-4 xl:gap-6">
                 {available.map((c) => (
                   <button
                     key={c}
                     onClick={() => setSelected(c)}
                     disabled={disabled}
-                    className="flex items-center justify-center rounded-2xl border border-slate-700/60 bg-gradient-to-b from-[#212b45] to-[#182035] text-3xl font-extrabold text-white shadow-lg transition-all duration-100 active:scale-95 active:from-[#283556] active:to-[#1e2842] disabled:opacity-40"
+                    className="flex items-center justify-center rounded-2xl border border-slate-700/60 bg-gradient-to-b from-[#212b45] to-[#182035] text-4xl font-extrabold text-white shadow-lg transition-all duration-100 active:scale-95 active:from-[#283556] active:to-[#1e2842] disabled:opacity-40 xl:text-5xl"
                   >
                     {c}
                   </button>
@@ -223,18 +223,18 @@ function ChosungPicker({
                 <button
                   onClick={reset}
                   disabled={disabled}
-                  className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-amber-500/30 bg-gradient-to-b from-[#2a2338] to-[#1f1a2c] text-amber-400 shadow-md transition-all duration-100 active:scale-95 disabled:opacity-40"
+                  className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-amber-500/30 bg-gradient-to-b from-[#2a2338] to-[#1f1a2c] text-amber-400 shadow-md transition-all duration-100 active:scale-95 disabled:opacity-40"
                 >
-                  <span className="text-2xl leading-none">⌫</span>
-                  <span className="text-xs font-bold tracking-wider text-slate-300">지움</span>
+                  <span className="text-3xl leading-none xl:text-4xl">⌫</span>
+                  <span className="text-sm font-bold tracking-wider text-slate-300 xl:text-base">지움</span>
                 </button>
                 <button
                   onClick={() => setViewAll(true)}
                   disabled={disabled}
-                  className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-blue-400/50 bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] font-black text-white shadow-[0_10px_28px_rgba(37,99,235,0.45)] transition-all duration-100 active:scale-95 disabled:opacity-40"
+                  className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-blue-400/50 bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] font-black text-white shadow-[0_10px_28px_rgba(37,99,235,0.45)] transition-all duration-100 active:scale-95 disabled:opacity-40"
                 >
-                  <span className="text-lg">전체</span>
-                  <span className="text-xs font-bold">목록보기 →</span>
+                  <span className="text-2xl xl:text-3xl">전체</span>
+                  <span className="text-sm font-bold xl:text-base">목록보기 →</span>
                 </button>
               </div>
             </div>
@@ -489,7 +489,7 @@ export default function KioskPage() {
 
   return (
     <div
-      className="relative flex min-h-dvh touch-manipulation select-none flex-col items-center overflow-y-auto overflow-x-hidden bg-[#0f131c] p-6 landscape:bg-[#090d16]"
+      className="relative flex min-h-dvh touch-manipulation select-none flex-col items-center overflow-y-auto overflow-x-hidden bg-[#0f131c] p-6 landscape:h-dvh landscape:overflow-hidden landscape:bg-[#090d16]"
       style={{
         paddingTop: "max(1.5rem, env(safe-area-inset-top))",
         paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
