@@ -22,7 +22,7 @@ export async function GET(
       short_name: "매치체크",
       start_url: `/kiosk/${slug}`,
       scope: `/kiosk/${slug}`,
-      display: "standalone",
+      display: "fullscreen",
       orientation: "any",
       background_color: "#0f131c",
       theme_color: "#0f131c",
