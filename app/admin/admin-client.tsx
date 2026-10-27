@@ -35,6 +35,7 @@ import { todayKstDateString } from "@/lib/kst";
 import { canManageTeam, canUseAiFeedback } from "@/lib/entitlements";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -174,6 +175,24 @@ const AVATAR_COLORS = [
   { bg: "bg-indigo-500/20", text: "text-indigo-400" },
 ];
 
+function kstMinutesOfDay(iso: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Seoul",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date(iso));
+  const h = Number(parts.find((p) => p.type === "hour")!.value) % 24;
+  const m = Number(parts.find((p) => p.type === "minute")!.value);
+  return h * 60 + m;
+}
+
+function formatMinutesOfDay(mins: number): string {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
 function avatarColor(id: string) {
   let hash = 0;
   for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0;
@@ -248,6 +267,8 @@ export default function AdminClient({
   >(null);
   const [secondaryLoading, setSecondaryLoading] = useState(false);
   const [cancelingSecondaryId, setCancelingSecondaryId] = useState<string | null>(null);
+  const [timeBounds, setTimeBounds] = useState<[number, number] | null>(null);
+  const [timeRange, setTimeRange] = useState<[number, number] | null>(null);
   const [activeTab, setActiveTab] = useState<"home" | "roster" | "settings">("home");
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [rosterFilter, setRosterFilter] = useState<"all" | "active" | "paused">("active");
@@ -753,6 +774,19 @@ export default function AdminClient({
       .finally(() => setSecondaryLoading(false));
   }, [viewMode, viewDate, viewWeekday]);
 
+  useEffect(() => {
+    if (!secondaryCheckins || secondaryCheckins.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTimeBounds(null);
+      setTimeRange(null);
+      return;
+    }
+    const minsList = secondaryCheckins.map((c) => kstMinutesOfDay(c.checkedInAt));
+    const bounds: [number, number] = [Math.min(...minsList), Math.max(...minsList)];
+    setTimeBounds(bounds);
+    setTimeRange(bounds);
+  }, [secondaryCheckins]);
+
   async function cancelSecondaryCheckin(id: string) {
     setCancelingSecondaryId(id);
     try {
@@ -1214,6 +1248,13 @@ export default function AdminClient({
     !homeSearch || s.name.toLowerCase().includes(homeSearch) || s.phone_last4.includes(homeSearch);
   const searchMatches = homeSearch ? homeWaiting.filter((s) => matchesHomeSearch(s)) : [];
 
+  const visibleSecondary = timeRange
+    ? (secondaryCheckins ?? []).filter((c) => {
+        const mins = kstMinutesOfDay(c.checkedInAt);
+        return mins >= timeRange[0] && mins <= timeRange[1];
+      })
+    : (secondaryCheckins ?? []);
+
   const WEEKDAY_SHORT = ["일", "월", "화", "수", "목", "금", "토"];
   const dateTimeLabel = `${nowTick.getMonth() + 1}월 ${nowTick.getDate()}일 (${WEEKDAY_SHORT[nowTick.getDay()]}) ${String(nowTick.getHours()).padStart(2, "0")}:${String(nowTick.getMinutes()).padStart(2, "0")}`;
 
@@ -1309,7 +1350,7 @@ export default function AdminClient({
                 <span
                   className={`font-mono text-4xl font-black tracking-tight ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`}
                 >
-                  {viewMode === "today" ? todayCheckins.length : (secondaryCheckins?.length ?? 0)}
+                  {viewMode === "today" ? todayCheckins.length : visibleSecondary.length}
                 </span>
                 <span className={`text-sm font-medium ${isDark ? "text-gray-400" : "text-slate-500"}`}>명</span>
               </div>
@@ -1486,6 +1527,31 @@ export default function AdminClient({
         </div>
       </div>
 
+      {viewMode !== "today" && timeBounds && timeBounds[0] !== timeBounds[1] && (
+        <div
+          className={`mt-1 flex flex-col gap-1.5 rounded-xl px-3.5 py-3 ${
+            isDark ? "bg-[#181b25]" : "border border-slate-200 bg-white"
+          }`}
+        >
+          <div className="flex items-center justify-between text-xs font-bold">
+            <span className={isDark ? "text-[#b7c4ff]" : "text-blue-600"}>
+              {timeRange ? formatMinutesOfDay(timeRange[0]) : ""}
+            </span>
+            <span className={isDark ? "text-gray-500" : "text-slate-400"}>시간대 드래그로 선택</span>
+            <span className={isDark ? "text-[#b7c4ff]" : "text-blue-600"}>
+              {timeRange ? formatMinutesOfDay(timeRange[1]) : ""}
+            </span>
+          </div>
+          <Slider
+            min={timeBounds[0]}
+            max={timeBounds[1]}
+            step={1}
+            value={timeRange ?? timeBounds}
+            onValueChange={(v) => setTimeRange(v as [number, number])}
+          />
+        </div>
+      )}
+
       <div className="mt-1 flex flex-col gap-1 pb-6">
         {viewMode !== "today" ? (
           secondaryLoading ? (
@@ -1502,8 +1568,18 @@ export default function AdminClient({
                 {viewMode === "date" ? "이 날짜엔 출석 기록이 없어요" : "이 요일엔 출석 기록이 없어요"}
               </p>
             </div>
+          ) : visibleSecondary.length === 0 ? (
+            <div
+              className={`my-2 flex flex-col items-center justify-center rounded-2xl p-8 text-center ${
+                isDark ? "bg-[#0a0e17]" : "border border-slate-200 bg-white"
+              }`}
+            >
+              <p className={`text-sm ${isDark ? "text-gray-400" : "text-slate-500"}`}>
+                선택한 시간대엔 출석 기록이 없어요
+              </p>
+            </div>
           ) : (
-            (secondaryCheckins ?? []).map((c) => (
+            visibleSecondary.map((c) => (
               <div
                 key={c.id}
                 className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 ${
