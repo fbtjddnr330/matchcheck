@@ -16,6 +16,7 @@ export type Academy = {
   created_at: string;
   plan: string;
   roster_sheet_url: string | null;
+  roster_sheet_tab_pattern: string | null;
   roster_sheet_name_col: number | null;
   roster_sheet_phone_col: number | null;
 };

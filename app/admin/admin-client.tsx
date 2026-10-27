@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { parseRosterFile } from "@/lib/parse-roster";
+import { DEFAULT_TAB_PATTERN, formatTabName } from "@/lib/google-sheet";
 import { formatPhone } from "@/lib/phone";
 import { canManageTeam, canUseAiFeedback } from "@/lib/entitlements";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -190,6 +191,7 @@ export default function AdminClient({
     role: "owner" | "staff";
     plan: string;
     roster_sheet_url: string | null;
+    roster_sheet_tab_pattern: string | null;
   };
   students: Student[];
   checkedInTodayIds: string[];
@@ -236,6 +238,10 @@ export default function AdminClient({
   const [sheetSyncOpen, setSheetSyncOpen] = useState(false);
   const [rosterSheetUrl, setRosterSheetUrl] = useState(academy.roster_sheet_url);
   const [sheetUrlInput, setSheetUrlInput] = useState(academy.roster_sheet_url ?? "");
+  const [sheetTabPattern, setSheetTabPattern] = useState(
+    academy.roster_sheet_tab_pattern ?? DEFAULT_TAB_PATTERN
+  );
+  const [sheetTabName, setSheetTabName] = useState<string | null>(null);
   const [sheetHeaders, setSheetHeaders] = useState<string[]>([]);
   const [sheetRows, setSheetRows] = useState<string[][]>([]);
   const [sheetNameCol, setSheetNameCol] = useState(0);
@@ -400,6 +406,7 @@ export default function AdminClient({
   function resetSheetSyncState() {
     setSheetHeaders([]);
     setSheetRows([]);
+    setSheetTabName(null);
     setSheetError(null);
     setSheetResult(null);
   }
@@ -414,15 +421,24 @@ export default function AdminClient({
       const res = await fetch("/api/admin/academy/roster-sheet", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify({ url, tabPattern: sheetTabPattern }),
       });
       const data = await res.json();
+      if (data.status === "tab_not_found") {
+        setSheetError(`"${data.tabName}" 탭을 찾을 수 없어요. 탭 이름 패턴을 확인해주세요`);
+        return;
+      }
+      if (data.status === "invalid_url") {
+        setSheetError("구글시트 링크가 아닌 것 같아요. 주소창의 시트 URL을 그대로 붙여넣어주세요");
+        return;
+      }
       if (data.status !== "ok") {
-        setSheetError("시트를 불러올 수 없어요. 링크가 'CSV로 게시'된 공개 링크인지 확인해주세요");
+        setSheetError("시트를 불러올 수 없어요. 공유 설정이 '링크가 있는 모든 사용자 - 뷰어'인지 확인해주세요");
         return;
       }
       setSheetHeaders(data.headers);
       setSheetRows(data.rows);
+      setSheetTabName(data.tabName);
       const nameCol =
         typeof data.academyNameCol === "number" && data.academyNameCol < data.headers.length
           ? data.academyNameCol
@@ -456,6 +472,7 @@ export default function AdminClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           url: sheetUrlInput.trim(),
+          tabPattern: sheetTabPattern,
           nameCol: sheetNameCol,
           phoneCol: sheetPhoneCol,
           students: payload,
@@ -468,7 +485,7 @@ export default function AdminClient({
       }
       setRosterSheetUrl(sheetUrlInput.trim());
       setSheetResult(
-        `추가 ${data.added}명 · 업데이트 ${data.updated}명 · 변경 없음 ${data.unchanged}명`
+        `${sheetTabName ? `"${sheetTabName}" 탭 기준 · ` : ""}추가 ${data.added}명 · 업데이트 ${data.updated}명 · 변경 없음 ${data.unchanged}명`
       );
       const updatedNameById = new Map<string, string>(
         (data.updatedStudents ?? []).map((s: { id: string; name: string }) => [s.id, s.name])
@@ -2349,20 +2366,34 @@ export default function AdminClient({
             <SheetTitle>구글시트 동기화</SheetTitle>
             <SheetDescription>
               {rosterSheetUrl
-                ? "연결된 시트에서 최신 명단을 다시 가져와요."
-                : "구글시트를 '파일 > 공유 > 웹에 게시 → CSV' 링크로 공개한 뒤 붙여넣어주세요."}
+                ? "연결된 시트에서 이번 달 탭을 다시 가져와요."
+                : "시트 공유 설정을 '링크가 있는 모든 사용자 - 뷰어'로 바꾸고, 주소창의 시트 링크를 그대로 붙여넣어주세요."}
             </SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-4 px-4 pb-4">
             {sheetHeaders.length === 0 && !sheetResult && (
               <>
                 <div className="flex flex-col gap-1.5">
-                  <Label>CSV 게시 링크</Label>
+                  <Label>구글시트 링크</Label>
                   <Input
                     value={sheetUrlInput}
                     onChange={(e) => setSheetUrlInput(e.target.value)}
-                    placeholder="https://docs.google.com/.../pub?output=csv"
+                    placeholder="https://docs.google.com/spreadsheets/d/..."
                   />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label>탭 이름 패턴</Label>
+                  <Input
+                    value={sheetTabPattern}
+                    onChange={(e) => setSheetTabPattern(e.target.value)}
+                    placeholder={DEFAULT_TAB_PATTERN}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    월별로 탭이 나뉘어 있으면 이번 달 탭을 자동으로 찾아요 (예: {"{yy}년{m}월"}) · 지금 적용되는 이름:{" "}
+                    <span className="font-medium text-foreground">
+                      {formatTabName(sheetTabPattern || DEFAULT_TAB_PATTERN, new Date())}
+                    </span>
+                  </p>
                 </div>
                 {sheetError && (
                   <p className="text-xs text-destructive">{sheetError}</p>
@@ -2380,6 +2411,14 @@ export default function AdminClient({
             {sheetHeaders.length > 0 && !sheetResult && (
               <>
                 <p className="text-xs text-muted-foreground">
+                  {sheetTabName && (
+                    <>
+                      <span className="font-medium text-foreground">
+                        &ldquo;{sheetTabName}&rdquo;
+                      </span>{" "}
+                      탭을 불러왔어요 ·{" "}
+                    </>
+                  )}
                   어떤 컬럼이 이름이고 전화번호인지 확인해주세요.
                 </p>
 

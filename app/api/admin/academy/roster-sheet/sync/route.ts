@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getAcademyForUser } from "@/lib/academy-auth";
+import { DEFAULT_TAB_PATTERN } from "@/lib/google-sheet";
 
 type IncomingStudent = { name: string; phone: string };
 
@@ -10,7 +11,7 @@ function last4(phone: string) {
 }
 
 export async function POST(req: NextRequest) {
-  const { url, nameCol, phoneCol, students } = await req.json();
+  const { url, tabPattern, nameCol, phoneCol, students } = await req.json();
 
   if (
     typeof url !== "string" ||
@@ -20,6 +21,7 @@ export async function POST(req: NextRequest) {
   ) {
     return NextResponse.json({ status: "invalid" }, { status: 400 });
   }
+  const pattern = typeof tabPattern === "string" && tabPattern.trim() ? tabPattern : DEFAULT_TAB_PATTERN;
 
   const auth = await supabaseServer();
   const {
@@ -104,6 +106,7 @@ export async function POST(req: NextRequest) {
     .update({
       student_count: count,
       roster_sheet_url: url,
+      roster_sheet_tab_pattern: pattern,
       roster_sheet_name_col: nameCol,
       roster_sheet_phone_col: phoneCol,
     })
