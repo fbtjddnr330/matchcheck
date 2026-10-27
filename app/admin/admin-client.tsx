@@ -162,6 +162,25 @@ function guessFieldType(values: string[]): "text" | "select" | "checkbox" {
   return "text";
 }
 
+const AVATAR_COLORS = [
+  { bg: "bg-blue-500/20", text: "text-blue-400" },
+  { bg: "bg-purple-500/20", text: "text-purple-400" },
+  { bg: "bg-pink-500/20", text: "text-pink-400" },
+  { bg: "bg-amber-500/20", text: "text-amber-400" },
+  { bg: "bg-emerald-500/20", text: "text-emerald-400" },
+  { bg: "bg-cyan-500/20", text: "text-cyan-400" },
+  { bg: "bg-rose-500/20", text: "text-rose-400" },
+  { bg: "bg-indigo-500/20", text: "text-indigo-400" },
+];
+
+function avatarColor(id: string) {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0;
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
+type Divider = { id: string; afterStudentId: string; label: string };
+
 type TeamMember = {
   id: string;
   email: string;
@@ -217,6 +236,7 @@ export default function AdminClient({
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
+  const [dividers, setDividers] = useState<Divider[]>([]);
   const [activeTab, setActiveTab] = useState<"home" | "roster" | "settings">("home");
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [rosterFilter, setRosterFilter] = useState<"all" | "active" | "paused">("all");
@@ -682,6 +702,40 @@ export default function AdminClient({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (stored === "light" || stored === "dark") setTheme(stored);
   }, []);
+
+  function dividerStorageKey() {
+    return `matchcheck-dividers-${academy.slug}-${new Date().toDateString()}`;
+  }
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(dividerStorageKey());
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (raw) setDividers(JSON.parse(raw));
+    } catch {
+      // ignore malformed/missing storage
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(dividerStorageKey(), JSON.stringify(dividers));
+    } catch {
+      // ignore storage write failures (e.g. private browsing)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dividers]);
+
+  function insertDividerAfter(studentId: string) {
+    setDividers((prev) => [...prev, { id: crypto.randomUUID(), afterStudentId: studentId, label: "" }]);
+  }
+  function removeDivider(id: string) {
+    setDividers((prev) => prev.filter((d) => d.id !== id));
+  }
+  function renameDivider(id: string, label: string) {
+    setDividers((prev) => prev.map((d) => (d.id === id ? { ...d, label } : d)));
+  }
 
   const [nowTick, setNowTick] = useState(() => new Date());
   useEffect(() => {
@@ -1409,8 +1463,13 @@ export default function AdminClient({
                         ? new Date(checkedInAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
                         : ""}
                     </span>
+                    <div
+                      className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarColor(s.id).bg} ${avatarColor(s.id).text}`}
+                    >
+                      {s.name[0]}
+                    </div>
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className={`truncate text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                      <span className={`truncate text-base font-extrabold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
                         {s.name}
                       </span>
                       <span className={`font-mono text-xs ${isDark ? "text-gray-500" : "text-slate-400"}`}>
@@ -1489,6 +1548,49 @@ export default function AdminClient({
                     </AlertDialog>
                   </div>
                 )}
+
+                {dividers
+                  .filter((d) => d.afterStudentId === s.id)
+                  .map((d) => (
+                    <div key={d.id} className="group/divider relative my-1.5 flex items-center gap-2 px-1">
+                      <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
+                      <input
+                        value={d.label}
+                        onChange={(e) => renameDivider(d.id, e.target.value)}
+                        placeholder="구간 이름 (예: 7시반 타임)"
+                        className={`w-40 shrink-0 bg-transparent text-center text-[11px] font-semibold outline-none placeholder:font-normal ${
+                          isDark ? "text-gray-400 placeholder:text-gray-600" : "text-slate-500 placeholder:text-slate-400"
+                        }`}
+                      />
+                      <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
+                      <button
+                        type="button"
+                        title="구분선 삭제"
+                        onClick={() => removeDivider(d.id)}
+                        className="shrink-0 opacity-0 transition-opacity group-hover/divider:opacity-100"
+                      >
+                        <X className="size-3.5 text-rose-400" />
+                      </button>
+                    </div>
+                  ))}
+
+                <button
+                  type="button"
+                  title="여기에 구분선 추가"
+                  onClick={() => insertDividerAfter(s.id)}
+                  className="group/add relative h-2.5 w-full"
+                >
+                  <span
+                    className={`absolute inset-x-1 top-1/2 h-px -translate-y-1/2 transition-colors ${
+                      isDark ? "group-hover/add:bg-[#434656]/60" : "group-hover/add:bg-slate-300"
+                    }`}
+                  />
+                  <span
+                    className={`absolute top-1/2 left-1/2 flex size-4 -translate-x-1/2 -translate-y-1/2 scale-0 items-center justify-center rounded-full bg-[#0052ff] text-white opacity-0 transition-all group-hover/add:scale-100 group-hover/add:opacity-100`}
+                  >
+                    <Plus className="size-2.5" />
+                  </span>
+                </button>
               </div>
             );
           })
