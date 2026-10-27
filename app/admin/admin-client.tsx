@@ -1600,7 +1600,7 @@ export default function AdminClient({
                         type="button"
                         title="구분선 삭제"
                         onClick={() => removeSecondaryDivider(d.id)}
-                        className="shrink-0 opacity-0 transition-opacity group-hover/divider:opacity-100"
+                        className="shrink-0 text-rose-400/60 transition-colors hover:text-rose-400"
                       >
                         <X className="size-3.5 text-rose-400" />
                       </button>
@@ -1821,7 +1821,7 @@ export default function AdminClient({
                         type="button"
                         title="구분선 삭제"
                         onClick={() => removeDivider(d.id)}
-                        className="shrink-0 opacity-0 transition-opacity group-hover/divider:opacity-100"
+                        className="shrink-0 text-rose-400/60 transition-colors hover:text-rose-400"
                       >
                         <X className="size-3.5 text-rose-400" />
                       </button>
