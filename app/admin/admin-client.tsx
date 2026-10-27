@@ -248,6 +248,9 @@ export default function AdminClient({
   >(null);
   const [secondaryLoading, setSecondaryLoading] = useState(false);
   const [cancelingSecondaryId, setCancelingSecondaryId] = useState<string | null>(null);
+  const [secondaryDividers, setSecondaryDividers] = useState<{ id: string; afterCheckinId: string; label: string }[]>(
+    []
+  );
   const [activeTab, setActiveTab] = useState<"home" | "roster" | "settings">("home");
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [rosterFilter, setRosterFilter] = useState<"all" | "active" | "paused">("active");
@@ -739,8 +742,9 @@ export default function AdminClient({
   }, [dividers]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSecondaryDividers([]);
     if (viewMode === "today") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSecondaryCheckins(null);
       return;
     }
@@ -761,6 +765,19 @@ export default function AdminClient({
     } finally {
       setCancelingSecondaryId(null);
     }
+  }
+
+  function insertSecondaryDividerAfter(checkinId: string) {
+    setSecondaryDividers((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), afterCheckinId: checkinId, label: "" },
+    ]);
+  }
+  function removeSecondaryDivider(id: string) {
+    setSecondaryDividers((prev) => prev.filter((d) => d.id !== id));
+  }
+  function renameSecondaryDivider(id: string, label: string) {
+    setSecondaryDividers((prev) => prev.map((d) => (d.id === id ? { ...d, label } : d)));
   }
 
   function insertDividerAfter(studentId: string) {
@@ -1214,6 +1231,18 @@ export default function AdminClient({
     !homeSearch || s.name.toLowerCase().includes(homeSearch) || s.phone_last4.includes(homeSearch);
   const searchMatches = homeSearch ? homeWaiting.filter((s) => matchesHomeSearch(s)) : [];
 
+  const secondaryList = secondaryCheckins ?? [];
+  const sortedSecondaryDividers = secondaryDividers
+    .map((d) => ({ divider: d, index: secondaryList.findIndex((c) => c.id === d.afterCheckinId) }))
+    .filter((x) => x.index !== -1)
+    .sort((a, b) => a.index - b.index);
+  const secondarySegmentCountById = new Map<string, number>();
+  sortedSecondaryDividers.forEach(({ divider, index }, i) => {
+    const start = index + 1;
+    const end = i + 1 < sortedSecondaryDividers.length ? sortedSecondaryDividers[i + 1].index + 1 : secondaryList.length;
+    secondarySegmentCountById.set(divider.id, Math.max(0, end - start));
+  });
+
   const WEEKDAY_SHORT = ["일", "월", "화", "수", "목", "금", "토"];
   const dateTimeLabel = `${nowTick.getMonth() + 1}월 ${nowTick.getDate()}일 (${WEEKDAY_SHORT[nowTick.getDay()]}) ${String(nowTick.getHours()).padStart(2, "0")}:${String(nowTick.getMinutes()).padStart(2, "0")}`;
 
@@ -1504,45 +1533,96 @@ export default function AdminClient({
             </div>
           ) : (
             (secondaryCheckins ?? []).map((c) => (
-              <div
-                key={c.id}
-                className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 ${
-                  isDark ? "bg-[#181b25]" : "border border-slate-200/80 bg-white"
-                }`}
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className={`font-mono text-xs font-bold ${isDark ? "text-gray-500" : "text-slate-400"}`}>
-                    {viewMode === "weekday"
-                      ? new Date(c.checkedInAt).toLocaleString("ko-KR", {
-                          month: "2-digit",
-                          day: "2-digit",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })
-                      : new Date(c.checkedInAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}
-                  </span>
-                  <div
-                    className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarColor(c.studentId).bg} ${avatarColor(c.studentId).text}`}
-                  >
-                    {c.studentName[0]}
-                  </div>
-                  <span className={`truncate text-base font-extrabold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
-                    {c.studentName}
-                  </span>
-                  <span className={`font-mono text-xs ${isDark ? "text-gray-500" : "text-slate-400"}`}>
-                    {c.phoneLast4}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  title="체크인 취소"
-                  disabled={cancelingSecondaryId === c.id}
-                  onClick={() => cancelSecondaryCheckin(c.id)}
-                  className={`flex shrink-0 items-center justify-center p-1 transition-colors disabled:opacity-40 ${
-                    isDark ? "text-[#434656] hover:text-rose-400" : "text-slate-300 hover:text-rose-500"
+              <div key={c.id} className="flex flex-col">
+                <div
+                  className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 ${
+                    isDark ? "bg-[#181b25]" : "border border-slate-200/80 bg-white"
                   }`}
                 >
-                  <X className="size-4" />
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className={`font-mono text-xs font-bold ${isDark ? "text-gray-500" : "text-slate-400"}`}>
+                      {viewMode === "weekday"
+                        ? new Date(c.checkedInAt).toLocaleString("ko-KR", {
+                            month: "2-digit",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : new Date(c.checkedInAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                    <div
+                      className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarColor(c.studentId).bg} ${avatarColor(c.studentId).text}`}
+                    >
+                      {c.studentName[0]}
+                    </div>
+                    <span className={`truncate text-base font-extrabold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
+                      {c.studentName}
+                    </span>
+                    <span className={`font-mono text-xs ${isDark ? "text-gray-500" : "text-slate-400"}`}>
+                      {c.phoneLast4}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    title="체크인 취소"
+                    disabled={cancelingSecondaryId === c.id}
+                    onClick={() => cancelSecondaryCheckin(c.id)}
+                    className={`flex shrink-0 items-center justify-center p-1 transition-colors disabled:opacity-40 ${
+                      isDark ? "text-[#434656] hover:text-rose-400" : "text-slate-300 hover:text-rose-500"
+                    }`}
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+
+                {secondaryDividers
+                  .filter((d) => d.afterCheckinId === c.id)
+                  .map((d) => (
+                    <div key={d.id} className="group/divider relative my-1.5 flex items-center gap-2 px-1">
+                      <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
+                      <input
+                        value={d.label}
+                        onChange={(e) => renameSecondaryDivider(d.id, e.target.value)}
+                        placeholder="구간 이름 (예: 4시부)"
+                        className={`w-32 shrink-0 bg-transparent text-center text-[11px] font-semibold outline-none placeholder:font-normal ${
+                          isDark ? "text-gray-400 placeholder:text-gray-600" : "text-slate-500 placeholder:text-slate-400"
+                        }`}
+                      />
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          isDark ? "bg-[#0052ff]/20 text-[#b7c4ff]" : "bg-blue-50 text-blue-600"
+                        }`}
+                      >
+                        {secondarySegmentCountById.get(d.id) ?? 0}명
+                      </span>
+                      <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
+                      <button
+                        type="button"
+                        title="구분선 삭제"
+                        onClick={() => removeSecondaryDivider(d.id)}
+                        className="shrink-0 opacity-0 transition-opacity group-hover/divider:opacity-100"
+                      >
+                        <X className="size-3.5 text-rose-400" />
+                      </button>
+                    </div>
+                  ))}
+
+                <button
+                  type="button"
+                  title="여기에 구분선 추가"
+                  onClick={() => insertSecondaryDividerAfter(c.id)}
+                  className="group/add relative h-2.5 w-full"
+                >
+                  <span
+                    className={`absolute inset-x-1 top-1/2 h-px -translate-y-1/2 transition-colors ${
+                      isDark ? "group-hover/add:bg-[#434656]/60" : "group-hover/add:bg-slate-300"
+                    }`}
+                  />
+                  <span
+                    className="absolute top-1/2 left-1/2 flex size-4 -translate-x-1/2 -translate-y-1/2 scale-0 items-center justify-center rounded-full bg-[#0052ff] text-white opacity-0 transition-all group-hover/add:scale-100 group-hover/add:opacity-100"
+                  >
+                    <Plus className="size-2.5" />
+                  </span>
                 </button>
               </div>
             ))
