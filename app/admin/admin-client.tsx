@@ -1205,7 +1205,7 @@ export default function AdminClient({
                 <span
                   className={`font-mono text-4xl font-black tracking-tight ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`}
                 >
-                  {checkedToday.size}
+                  {todayCheckins.length}
                 </span>
                 <span className={`text-sm font-medium ${isDark ? "text-gray-400" : "text-slate-500"}`}>명</span>
               </div>
