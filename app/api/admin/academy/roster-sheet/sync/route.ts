@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
     .select("id", { count: "exact", head: true })
     .eq("academy_id", academy.id);
 
-  await supabase
+  const { error: academyUpdateError } = await supabase
     .from("academies")
     .update({
       student_count: count,
@@ -128,6 +128,9 @@ export async function POST(req: NextRequest) {
       roster_sheet_phone_col: phoneCol,
     })
     .eq("id", academy.id);
+  if (academyUpdateError) {
+    console.error("roster-sheet sync: failed to save academy settings", academyUpdateError);
+  }
 
   return NextResponse.json({
     status: "ok",
