@@ -31,6 +31,7 @@ import { supabaseBrowser } from "@/lib/supabase-browser";
 import { parseRosterFile } from "@/lib/parse-roster";
 import { DEFAULT_TAB_PATTERN, formatTabName } from "@/lib/google-sheet";
 import { formatPhone } from "@/lib/phone";
+import { todayKstDateString } from "@/lib/kst";
 import { canManageTeam, canUseAiFeedback } from "@/lib/entitlements";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -237,6 +238,12 @@ export default function AdminClient({
   const [query, setQuery] = useState("");
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
   const [dividers, setDividers] = useState<Divider[]>([]);
+  const todayStr = todayKstDateString();
+  const [viewDate, setViewDate] = useState(todayStr);
+  const [pastCheckins, setPastCheckins] = useState<
+    { id: string; studentId: string; studentName: string; phoneLast4: string; checkedInAt: string }[] | null
+  >(null);
+  const [pastLoading, setPastLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"home" | "roster" | "settings">("home");
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [rosterFilter, setRosterFilter] = useState<"all" | "active" | "paused">("all");
@@ -726,6 +733,21 @@ export default function AdminClient({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dividers]);
+
+  useEffect(() => {
+    if (viewDate === todayStr) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPastCheckins(null);
+      return;
+    }
+    setPastLoading(true);
+    fetch(`/api/admin/checkins?date=${viewDate}`)
+      .then((r) => r.json())
+      .then((d) => setPastCheckins(d.status === "ok" ? d.checkins : []))
+      .catch(() => setPastCheckins([]))
+      .finally(() => setPastLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewDate]);
 
   function insertDividerAfter(studentId: string) {
     setDividers((prev) => [...prev, { id: crypto.randomUUID(), afterStudentId: studentId, label: "" }]);
@@ -1263,18 +1285,27 @@ export default function AdminClient({
             </span>
             <div className="mt-1 flex items-baseline gap-2">
               <span className={`text-2xl font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
-                오늘 출석
+                {viewDate === todayStr ? "오늘 출석" : `${viewDate.slice(5).replace("-", "/")} 출석`}
               </span>
               <div className="flex items-baseline gap-1">
                 <span
                   className={`font-mono text-4xl font-black tracking-tight ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`}
                 >
-                  {todayCheckins.length}
+                  {viewDate === todayStr ? todayCheckins.length : (pastCheckins?.length ?? 0)}
                 </span>
                 <span className={`text-sm font-medium ${isDark ? "text-gray-400" : "text-slate-500"}`}>명</span>
               </div>
             </div>
           </div>
+          <input
+            type="date"
+            value={viewDate}
+            max={todayStr}
+            onChange={(e) => setViewDate(e.target.value || todayStr)}
+            className={`h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold outline-none ${
+              isDark ? "bg-[#181b25] text-[#c3c5d9]" : "border border-slate-200 bg-white text-slate-600"
+            }`}
+          />
         </div>
 
         <div className="relative w-full">
@@ -1383,7 +1414,49 @@ export default function AdminClient({
       </div>
 
       <div className="mt-1 flex flex-col gap-1 pb-6">
-        {homePresent.length === 0 ? (
+        {viewDate !== todayStr ? (
+          pastLoading ? (
+            <p className={`py-8 text-center text-sm ${isDark ? "text-gray-500" : "text-slate-400"}`}>
+              불러오는 중...
+            </p>
+          ) : (pastCheckins ?? []).length === 0 ? (
+            <div
+              className={`my-2 flex flex-col items-center justify-center rounded-2xl p-8 text-center ${
+                isDark ? "bg-[#0a0e17]" : "border border-slate-200 bg-white"
+              }`}
+            >
+              <p className={`text-sm ${isDark ? "text-gray-400" : "text-slate-500"}`}>
+                이 날짜엔 출석 기록이 없어요
+              </p>
+            </div>
+          ) : (
+            (pastCheckins ?? []).map((c) => (
+              <div
+                key={c.id}
+                className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 ${
+                  isDark ? "bg-[#181b25]" : "border border-slate-200/80 bg-white"
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className={`font-mono text-xs font-bold ${isDark ? "text-gray-500" : "text-slate-400"}`}>
+                    {new Date(c.checkedInAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                  <div
+                    className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarColor(c.studentId).bg} ${avatarColor(c.studentId).text}`}
+                  >
+                    {c.studentName[0]}
+                  </div>
+                  <span className={`truncate text-base font-extrabold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
+                    {c.studentName}
+                  </span>
+                  <span className={`font-mono text-xs ${isDark ? "text-gray-500" : "text-slate-400"}`}>
+                    {c.phoneLast4}
+                  </span>
+                </div>
+              </div>
+            ))
+          )
+        ) : homePresent.length === 0 ? (
           <div
             className={`my-2 flex flex-col items-center justify-center rounded-2xl p-8 text-center ${
               isDark ? "bg-[#0a0e17]" : "border border-slate-200 bg-white"
