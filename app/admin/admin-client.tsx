@@ -1087,13 +1087,19 @@ export default function AdminClient({
     });
   }
 
-  const checkinTimeByStudent = new Map(
-    todayCheckins.map((c) => [c.studentId, c.checkedInAt])
-  );
+  const checkinsByStudent = new Map<string, string[]>();
+  for (const c of todayCheckins) {
+    const times = checkinsByStudent.get(c.studentId);
+    if (times) times.push(c.checkedInAt);
+    else checkinsByStudent.set(c.studentId, [c.checkedInAt]);
+  }
 
   const homePresent = list
     .filter((s) => checkedToday.has(s.id))
-    .map((s) => ({ student: s, checkedInAt: checkinTimeByStudent.get(s.id) ?? null }))
+    .map((s) => {
+      const times = checkinsByStudent.get(s.id) ?? [];
+      return { student: s, checkedInAt: times[0] ?? null, checkinCount: times.length };
+    })
     .sort((a, b) => {
       const ta = a.checkedInAt ? new Date(a.checkedInAt).getTime() : 0;
       const tb = b.checkedInAt ? new Date(b.checkedInAt).getTime() : 0;
@@ -1369,7 +1375,7 @@ export default function AdminClient({
             </div>
           </div>
         ) : (
-          homePresent.map(({ student: s, checkedInAt }, i) => {
+          homePresent.map(({ student: s, checkedInAt, checkinCount }, i) => {
             const isExpanded = expandedStudentId === s.id;
             const checkin = todayCheckins.find((c) => c.studentId === s.id);
             const isFirst = i === 0;
@@ -1410,6 +1416,16 @@ export default function AdminClient({
                       <span className={`font-mono text-xs ${isDark ? "text-gray-500" : "text-slate-400"}`}>
                         {s.phone_last4}
                       </span>
+                      {checkinCount > 1 && (
+                        <span
+                          title="오늘 여러 번 출석 체크됨"
+                          className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                            isDark ? "bg-amber-950/80 text-amber-400" : "border border-amber-200/80 bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {checkinCount}회
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
