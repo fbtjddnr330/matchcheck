@@ -757,6 +757,16 @@ export default function AdminClient({
     const level = student.custom_fields?.["급수"];
     setEditLevel(typeof level === "string" ? level : "");
     setEditError(false);
+    fetch(`/api/admin/students/${student.id}/checkins`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.status !== "ok") return;
+        setHistory((prev) => ({
+          ...prev,
+          [student.id]: { total: d.total, monthly: d.monthly, checkedInAt: d.checkedInAt },
+        }));
+      })
+      .catch(() => {});
   }
 
   async function cancelCheckin(checkin: Checkin) {
@@ -1720,7 +1730,8 @@ export default function AdminClient({
             return (
               <div
                 key={s.id}
-                className={`flex h-11 items-center justify-between rounded-lg px-3 transition-colors ${
+                onClick={() => startEditStudent(s)}
+                className={`flex h-11 cursor-pointer items-center justify-between rounded-lg px-3 transition-colors ${
                   isDark ? "bg-[#181b25] active:bg-[#262a34]" : "border border-slate-200/80 bg-white active:bg-slate-50"
                 }`}
               >
@@ -2071,6 +2082,43 @@ export default function AdminClient({
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
+                  월별 출결 기록
+                </Label>
+                {history[activeStudent.id] ? (
+                  history[activeStudent.id].monthly.length === 0 ? (
+                    <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
+                      아직 출결 기록이 없어요
+                    </p>
+                  ) : (
+                    <div
+                      className={`flex max-h-40 flex-col gap-1 overflow-y-auto rounded-xl p-2 ${
+                        isDark ? "bg-[#0d111a]" : "border border-slate-200 bg-slate-50"
+                      }`}
+                    >
+                      <div className={`flex items-center justify-between px-1 pb-1 text-xs font-semibold ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`}>
+                        <span>총 출석</span>
+                        <span>{history[activeStudent.id].total}회</span>
+                      </div>
+                      {history[activeStudent.id].monthly.map((m) => (
+                        <div
+                          key={m.month}
+                          className={`flex items-center justify-between rounded-lg px-2 py-1.5 text-sm ${
+                            isDark ? "text-white" : "text-slate-900"
+                          }`}
+                        >
+                          <span>{m.month.replace("-", "년 ")}월</span>
+                          <span className={isDark ? "text-[#8d90a2]" : "text-slate-500"}>{m.count}회</span>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : (
+                  <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>불러오는 중...</p>
+                )}
               </div>
 
               {canUseAiFeedback(academy) && (
