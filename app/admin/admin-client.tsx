@@ -741,9 +741,19 @@ export default function AdminClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dividers]);
 
+  function secondaryDividerStorageKey() {
+    const scope = viewMode === "date" ? viewDate : String(viewWeekday);
+    return `matchcheck-secondary-dividers-${academy.slug}-${viewMode}-${scope}`;
+  }
+
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSecondaryDividers([]);
+    try {
+      const raw = window.localStorage.getItem(secondaryDividerStorageKey());
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSecondaryDividers(raw ? JSON.parse(raw) : []);
+    } catch {
+      setSecondaryDividers([]);
+    }
     if (viewMode === "today") {
       setSecondaryCheckins(null);
       return;
@@ -755,7 +765,18 @@ export default function AdminClient({
       .then((d) => setSecondaryCheckins(d.status === "ok" ? d.checkins : []))
       .catch(() => setSecondaryCheckins([]))
       .finally(() => setSecondaryLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode, viewDate, viewWeekday]);
+
+  useEffect(() => {
+    if (viewMode === "today") return;
+    try {
+      window.localStorage.setItem(secondaryDividerStorageKey(), JSON.stringify(secondaryDividers));
+    } catch {
+      // ignore storage write failures (e.g. private browsing)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secondaryDividers]);
 
   async function cancelSecondaryCheckin(id: string) {
     setCancelingSecondaryId(id);
