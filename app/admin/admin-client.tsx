@@ -239,11 +239,15 @@ export default function AdminClient({
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
   const [dividers, setDividers] = useState<Divider[]>([]);
   const todayStr = todayKstDateString();
+  const WEEKDAY_FULL = ["일", "월", "화", "수", "목", "금", "토"];
+  const [viewMode, setViewMode] = useState<"today" | "date" | "weekday">("today");
   const [viewDate, setViewDate] = useState(todayStr);
-  const [pastCheckins, setPastCheckins] = useState<
+  const [viewWeekday, setViewWeekday] = useState(() => new Date().getDay());
+  const [secondaryCheckins, setSecondaryCheckins] = useState<
     { id: string; studentId: string; studentName: string; phoneLast4: string; checkedInAt: string }[] | null
   >(null);
-  const [pastLoading, setPastLoading] = useState(false);
+  const [secondaryLoading, setSecondaryLoading] = useState(false);
+  const [cancelingSecondaryId, setCancelingSecondaryId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"home" | "roster" | "settings">("home");
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [rosterFilter, setRosterFilter] = useState<"all" | "active" | "paused">("active");
@@ -735,19 +739,29 @@ export default function AdminClient({
   }, [dividers]);
 
   useEffect(() => {
-    if (viewDate === todayStr) {
+    if (viewMode === "today") {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setPastCheckins(null);
+      setSecondaryCheckins(null);
       return;
     }
-    setPastLoading(true);
-    fetch(`/api/admin/checkins?date=${viewDate}`)
+    const qs = viewMode === "date" ? `date=${viewDate}` : `weekday=${viewWeekday}`;
+    setSecondaryLoading(true);
+    fetch(`/api/admin/checkins?${qs}`)
       .then((r) => r.json())
-      .then((d) => setPastCheckins(d.status === "ok" ? d.checkins : []))
-      .catch(() => setPastCheckins([]))
-      .finally(() => setPastLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewDate]);
+      .then((d) => setSecondaryCheckins(d.status === "ok" ? d.checkins : []))
+      .catch(() => setSecondaryCheckins([]))
+      .finally(() => setSecondaryLoading(false));
+  }, [viewMode, viewDate, viewWeekday]);
+
+  async function cancelSecondaryCheckin(id: string) {
+    setCancelingSecondaryId(id);
+    try {
+      await fetch(`/api/admin/checkins/${id}`, { method: "DELETE" });
+      setSecondaryCheckins((prev) => (prev ? prev.filter((c) => c.id !== id) : prev));
+    } finally {
+      setCancelingSecondaryId(null);
+    }
+  }
 
   function insertDividerAfter(studentId: string) {
     setDividers((prev) => [...prev, { id: crypto.randomUUID(), afterStudentId: studentId, label: "" }]);
@@ -1285,28 +1299,87 @@ export default function AdminClient({
             </span>
             <div className="mt-1 flex items-baseline gap-2">
               <span className={`text-2xl font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
-                {viewDate === todayStr ? "오늘 출석" : `${viewDate.slice(5).replace("-", "/")} 출석`}
+                {viewMode === "today"
+                  ? "오늘 출석"
+                  : viewMode === "date"
+                    ? `${viewDate.slice(5).replace("-", "/")} 출석`
+                    : `${WEEKDAY_FULL[viewWeekday]}요일 출석`}
               </span>
               <div className="flex items-baseline gap-1">
                 <span
                   className={`font-mono text-4xl font-black tracking-tight ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`}
                 >
-                  {viewDate === todayStr ? todayCheckins.length : (pastCheckins?.length ?? 0)}
+                  {viewMode === "today" ? todayCheckins.length : (secondaryCheckins?.length ?? 0)}
                 </span>
                 <span className={`text-sm font-medium ${isDark ? "text-gray-400" : "text-slate-500"}`}>명</span>
               </div>
             </div>
           </div>
-          <input
-            type="date"
-            value={viewDate}
-            max={todayStr}
-            onChange={(e) => setViewDate(e.target.value || todayStr)}
-            className={`h-9 shrink-0 rounded-lg px-2.5 text-xs font-semibold outline-none ${
-              isDark ? "bg-[#181b25] text-[#c3c5d9]" : "border border-slate-200 bg-white text-slate-600"
-            }`}
-          />
+          <div className="flex shrink-0 items-center gap-1.5">
+            {viewMode === "date" && (
+              <input
+                type="date"
+                value={viewDate}
+                max={todayStr}
+                onChange={(e) => setViewDate(e.target.value || todayStr)}
+                className={`h-9 rounded-lg px-2.5 text-xs font-semibold outline-none ${
+                  isDark ? "bg-[#181b25] text-[#c3c5d9]" : "border border-slate-200 bg-white text-slate-600"
+                }`}
+              />
+            )}
+            <div
+              className={`flex h-9 items-center gap-0.5 rounded-lg p-0.5 ${
+                isDark ? "bg-[#181b25]" : "border border-slate-200 bg-white"
+              }`}
+            >
+              {([
+                { key: "today" as const, label: "오늘" },
+                { key: "date" as const, label: "날짜" },
+                { key: "weekday" as const, label: "요일" },
+              ]).map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setViewMode(m.key)}
+                  className={`rounded-md px-2 py-1 text-xs font-bold transition-colors ${
+                    viewMode === m.key
+                      ? isDark
+                        ? "bg-[#0052ff] text-white"
+                        : "bg-blue-600 text-white"
+                      : isDark
+                        ? "text-gray-400"
+                        : "text-slate-500"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
+
+        {viewMode === "weekday" && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {WEEKDAY_FULL.map((w, i) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() => setViewWeekday(i)}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                  viewWeekday === i
+                    ? isDark
+                      ? "bg-[#0052ff] text-white"
+                      : "bg-blue-600 text-white"
+                    : isDark
+                      ? "bg-[#181b25] text-gray-400"
+                      : "border border-slate-200 bg-white text-slate-500"
+                }`}
+              >
+                {w}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="relative w-full">
           <div
@@ -1414,23 +1487,23 @@ export default function AdminClient({
       </div>
 
       <div className="mt-1 flex flex-col gap-1 pb-6">
-        {viewDate !== todayStr ? (
-          pastLoading ? (
+        {viewMode !== "today" ? (
+          secondaryLoading ? (
             <p className={`py-8 text-center text-sm ${isDark ? "text-gray-500" : "text-slate-400"}`}>
               불러오는 중...
             </p>
-          ) : (pastCheckins ?? []).length === 0 ? (
+          ) : (secondaryCheckins ?? []).length === 0 ? (
             <div
               className={`my-2 flex flex-col items-center justify-center rounded-2xl p-8 text-center ${
                 isDark ? "bg-[#0a0e17]" : "border border-slate-200 bg-white"
               }`}
             >
               <p className={`text-sm ${isDark ? "text-gray-400" : "text-slate-500"}`}>
-                이 날짜엔 출석 기록이 없어요
+                {viewMode === "date" ? "이 날짜엔 출석 기록이 없어요" : "이 요일엔 출석 기록이 없어요"}
               </p>
             </div>
           ) : (
-            (pastCheckins ?? []).map((c) => (
+            (secondaryCheckins ?? []).map((c) => (
               <div
                 key={c.id}
                 className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 ${
@@ -1439,7 +1512,14 @@ export default function AdminClient({
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span className={`font-mono text-xs font-bold ${isDark ? "text-gray-500" : "text-slate-400"}`}>
-                    {new Date(c.checkedInAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}
+                    {viewMode === "weekday"
+                      ? new Date(c.checkedInAt).toLocaleString("ko-KR", {
+                          month: "2-digit",
+                          day: "2-digit",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : new Date(c.checkedInAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}
                   </span>
                   <div
                     className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarColor(c.studentId).bg} ${avatarColor(c.studentId).text}`}
@@ -1453,6 +1533,17 @@ export default function AdminClient({
                     {c.phoneLast4}
                   </span>
                 </div>
+                <button
+                  type="button"
+                  title="체크인 취소"
+                  disabled={cancelingSecondaryId === c.id}
+                  onClick={() => cancelSecondaryCheckin(c.id)}
+                  className={`flex shrink-0 items-center justify-center p-1 transition-colors disabled:opacity-40 ${
+                    isDark ? "text-[#434656] hover:text-rose-400" : "text-slate-300 hover:text-rose-500"
+                  }`}
+                >
+                  <X className="size-4" />
+                </button>
               </div>
             ))
           )
