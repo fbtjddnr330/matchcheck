@@ -246,7 +246,7 @@ export default function AdminClient({
   const [pastLoading, setPastLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"home" | "roster" | "settings">("home");
   const [theme, setTheme] = useState<"light" | "dark">("dark");
-  const [rosterFilter, setRosterFilter] = useState<"all" | "active" | "paused">("all");
+  const [rosterFilter, setRosterFilter] = useState<"all" | "active" | "paused">("active");
   const [editClassId, setEditClassId] = useState("");
   const [editLevel, setEditLevel] = useState("");
   const [checkinMode, setCheckinMode] = useState(academy.checkin_mode);
@@ -1204,7 +1204,7 @@ export default function AdminClient({
   const dateTimeLabel = `${nowTick.getMonth() + 1}월 ${nowTick.getDate()}일 (${WEEKDAY_SHORT[nowTick.getDay()]}) ${String(nowTick.getHours()).padStart(2, "0")}:${String(nowTick.getMinutes()).padStart(2, "0")}`;
 
   const rosterRows = [...list]
-    .filter((s) => rosterFilter === "all" || s.status === rosterFilter)
+    .filter((s) => homeSearch || rosterFilter === "all" || s.status === rosterFilter)
     .filter((s) => matchesHomeSearch(s))
     .sort((a, b) => a.name.localeCompare(b.name, "ko"));
 
@@ -1688,10 +1688,12 @@ export default function AdminClient({
       <div className="flex items-center justify-between gap-2 pt-4 pb-2">
         <div className="flex items-baseline gap-1.5">
           <span className={`text-2xl font-extrabold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
-            전체
+            {rosterFilter === "all" ? "전체" : rosterFilter === "active" ? "재원" : "휴원"}
           </span>
           <span className={`text-2xl font-extrabold ${isDark ? "text-blue-400" : "text-blue-600"}`}>
-            {list.length}
+            {rosterFilter === "all"
+              ? list.length
+              : list.filter((s) => s.status === rosterFilter).length}
           </span>
           <span className={`text-xs font-medium ${isDark ? "text-gray-400" : "text-slate-500"}`}>명</span>
         </div>
