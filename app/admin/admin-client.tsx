@@ -492,16 +492,22 @@ export default function AdminClient({
       }
       setRosterSheetUrl(sheetUrlInput.trim());
       setSheetResult(
-        `${sheetTabName ? `"${sheetTabName}" 탭 기준 · ` : ""}추가 ${data.added}명 · 업데이트 ${data.updated}명 · 변경 없음 ${data.unchanged}명`
+        `${sheetTabName ? `"${sheetTabName}" 탭 기준 · ` : ""}추가 ${data.added}명 · 업데이트 ${data.updated}명 · 휴원 처리 ${data.paused}명 · 재원 복귀 ${data.reactivated}명 · 변경 없음 ${data.unchanged}명`
       );
       const updatedNameById = new Map<string, string>(
         (data.updatedStudents ?? []).map((s: { id: string; name: string }) => [s.id, s.name])
       );
+      const pausedIds = new Set<string>(data.pausedIds ?? []);
+      const reactivatedIds = new Set<string>(data.reactivatedIds ?? []);
       setList((prev) =>
         [
-          ...prev.map((s) =>
-            updatedNameById.has(s.id) ? { ...s, name: updatedNameById.get(s.id)! } : s
-          ),
+          ...prev.map((s) => {
+            const next = { ...s };
+            if (updatedNameById.has(s.id)) next.name = updatedNameById.get(s.id)!;
+            if (pausedIds.has(s.id)) next.status = "paused";
+            if (reactivatedIds.has(s.id)) next.status = "active";
+            return next;
+          }),
           ...(data.insertedStudents ?? []).map(
             (s: { id: string; name: string; phone_last4: string; phone_full: string }) => ({
               id: s.id,

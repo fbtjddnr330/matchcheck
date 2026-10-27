@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
 
   const { data: existing, error: existingError } = await supabase
     .from("students")
-    .select("id, name, phone_full")
+    .select("id, name, phone_full, status")
     .eq("academy_id", academy.id);
 
   if (existingError) {
@@ -62,6 +62,7 @@ export async function POST(req: NextRequest) {
   const existingByPhone = new Map(
     (existing ?? []).filter((s) => s.phone_full).map((s) => [s.phone_full, s])
   );
+  const incomingPhones = new Set(incoming.map((s) => s.phone_full));
 
   const toInsert = incoming
     .filter((s) => !existingByPhone.has(s.phone_full))
@@ -96,6 +97,22 @@ export async function POST(req: NextRequest) {
     updatedStudents.push({ id: match.id, name: s.name });
   }
 
+  // 이번 달 탭에 없는 기존 원생은 완전히 지우지 않고 휴원 처리 (출결 기록은 유지,
+  // 나중에 다시 명단에 나타나면 아래에서 자동으로 재원 처리됨)
+  const toPauseIds = (existing ?? [])
+    .filter((s) => s.status === "active" && s.phone_full && !incomingPhones.has(s.phone_full))
+    .map((s) => s.id);
+  const toReactivateIds = (existing ?? [])
+    .filter((s) => s.status === "paused" && s.phone_full && incomingPhones.has(s.phone_full))
+    .map((s) => s.id);
+
+  if (toPauseIds.length > 0) {
+    await supabase.from("students").update({ status: "paused" }).in("id", toPauseIds);
+  }
+  if (toReactivateIds.length > 0) {
+    await supabase.from("students").update({ status: "active" }).in("id", toReactivateIds);
+  }
+
   const { count } = await supabase
     .from("students")
     .select("id", { count: "exact", head: true })
@@ -117,7 +134,11 @@ export async function POST(req: NextRequest) {
     added: toInsert.length,
     updated: toUpdate.length,
     unchanged: incoming.length - toInsert.length - toUpdate.length,
+    paused: toPauseIds.length,
+    reactivated: toReactivateIds.length,
     insertedStudents,
     updatedStudents,
+    pausedIds: toPauseIds,
+    reactivatedIds: toReactivateIds,
   });
 }
