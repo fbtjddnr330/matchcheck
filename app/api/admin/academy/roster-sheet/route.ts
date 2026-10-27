@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabaseServer } from "@/lib/supabase-server";
 import { getAcademyForUser } from "@/lib/academy-auth";
-import { parseRosterBuffer } from "@/lib/parse-roster";
-import { DEFAULT_TAB_PATTERN, buildGvizCsvUrl, extractSpreadsheetId, formatTabName } from "@/lib/google-sheet";
+import { DEFAULT_TAB_PATTERN, extractSpreadsheetId, formatTabName } from "@/lib/google-sheet";
+import { fetchSheetValues, SheetAccessError } from "@/lib/google-sheets-api";
 
 export async function POST(req: NextRequest) {
   const { url, tabPattern } = await req.json();
@@ -32,21 +32,9 @@ export async function POST(req: NextRequest) {
 
   const pattern = typeof tabPattern === "string" && tabPattern.trim() ? tabPattern : DEFAULT_TAB_PATTERN;
   const tabName = formatTabName(pattern, new Date());
-  const csvUrl = buildGvizCsvUrl(spreadsheetId, tabName);
-
-  let res: Response;
-  try {
-    res = await fetch(csvUrl, { signal: AbortSignal.timeout(10_000) });
-  } catch {
-    return NextResponse.json({ status: "fetch_error" }, { status: 502 });
-  }
-  if (!res.ok) {
-    return NextResponse.json({ status: "tab_not_found", tabName }, { status: 404 });
-  }
 
   try {
-    const buf = await res.arrayBuffer();
-    const { headers, rows } = parseRosterBuffer(buf, true);
+    const { headers, rows } = await fetchSheetValues(spreadsheetId, tabName);
     return NextResponse.json({
       status: "ok",
       headers,
@@ -55,7 +43,13 @@ export async function POST(req: NextRequest) {
       academyNameCol: result.academy.roster_sheet_name_col,
       academyPhoneCol: result.academy.roster_sheet_phone_col,
     });
-  } catch {
-    return NextResponse.json({ status: "parse_error" }, { status: 400 });
+  } catch (err) {
+    if (err instanceof SheetAccessError) {
+      if (err.code === "no_access") {
+        return NextResponse.json({ status: "no_access" }, { status: 403 });
+      }
+      return NextResponse.json({ status: "tab_not_found", tabName }, { status: 404 });
+    }
+    return NextResponse.json({ status: "fetch_error" }, { status: 502 });
   }
 }

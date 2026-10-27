@@ -180,6 +180,7 @@ export default function AdminClient({
   feedbackSentIds,
   todayWeekday,
   attendanceCounts,
+  googleServiceAccountEmail,
 }: {
   academy: {
     id: string;
@@ -201,6 +202,7 @@ export default function AdminClient({
   feedbackSentIds: string[];
   todayWeekday: number;
   attendanceCounts: Record<string, number>;
+  googleServiceAccountEmail: string | null;
 }) {
   const router = useRouter();
   const [list, setList] = useState(students);
@@ -250,6 +252,7 @@ export default function AdminClient({
   const [sheetSyncing, setSheetSyncing] = useState(false);
   const [sheetError, setSheetError] = useState<string | null>(null);
   const [sheetResult, setSheetResult] = useState<string | null>(null);
+  const [sheetEmailCopied, setSheetEmailCopied] = useState(false);
 
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [history, setHistory] = useState<Record<string, StudentHistory>>({});
@@ -432,8 +435,12 @@ export default function AdminClient({
         setSheetError("구글시트 링크가 아닌 것 같아요. 주소창의 시트 URL을 그대로 붙여넣어주세요");
         return;
       }
+      if (data.status === "no_access") {
+        setSheetError("시트에 접근할 수 없어요. 아래 이메일을 시트에 '뷰어'로 공유했는지 확인해주세요");
+        return;
+      }
       if (data.status !== "ok") {
-        setSheetError("시트를 불러올 수 없어요. 공유 설정이 '링크가 있는 모든 사용자 - 뷰어'인지 확인해주세요");
+        setSheetError("시트를 불러올 수 없어요. 잠시 후 다시 시도해주세요");
         return;
       }
       setSheetHeaders(data.headers);
@@ -2367,12 +2374,37 @@ export default function AdminClient({
             <SheetDescription>
               {rosterSheetUrl
                 ? "연결된 시트에서 이번 달 탭을 다시 가져와요."
-                : "시트 공유 설정을 '링크가 있는 모든 사용자 - 뷰어'로 바꾸고, 주소창의 시트 링크를 그대로 붙여넣어주세요."}
+                : "시트는 비공개로 두고, 아래 전용 계정에만 '뷰어'로 공유해주세요."}
             </SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-4 px-4 pb-4">
             {sheetHeaders.length === 0 && !sheetResult && (
               <>
+                {!rosterSheetUrl && googleServiceAccountEmail && (
+                  <div className="flex flex-col gap-1.5 rounded-xl border bg-muted/40 p-3">
+                    <Label className="text-xs text-muted-foreground">
+                      이 이메일을 시트 공유에 뷰어로 추가해주세요
+                    </Label>
+                    <div className="flex items-center gap-2">
+                      <code className="flex-1 truncate text-xs font-medium text-foreground">
+                        {googleServiceAccountEmail}
+                      </code>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 shrink-0 rounded-full px-2.5 text-xs"
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(googleServiceAccountEmail);
+                          setSheetEmailCopied(true);
+                          setTimeout(() => setSheetEmailCopied(false), 1500);
+                        }}
+                      >
+                        {sheetEmailCopied ? "복사됨" : "복사"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 <div className="flex flex-col gap-1.5">
                   <Label>구글시트 링크</Label>
                   <Input

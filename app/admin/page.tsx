@@ -197,6 +197,7 @@ export default async function AdminPage() {
       feedbackSentIds={feedbackSentIds}
       todayWeekday={todayWeekday}
       attendanceCounts={attendanceCounts}
+      googleServiceAccountEmail={process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? null}
     />
   );
 }
