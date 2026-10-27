@@ -5,6 +5,7 @@ import { getAcademyForUser } from "@/lib/academy-auth";
 import { DEFAULT_TAB_PATTERN } from "@/lib/google-sheet";
 
 type IncomingStudent = { name: string; phone: string };
+type ExistingRow = { id: string; name: string; phone_full: string | null; status: string };
 
 function last4(phone: string) {
   return phone.replace(/\D/g, "").slice(-4);
@@ -59,25 +60,57 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ status: "error" }, { status: 500 });
   }
 
-  const existingByPhone = new Map(
-    (existing ?? []).filter((s) => s.phone_full).map((s) => [s.phone_full, s])
-  );
-  const incomingPhones = new Set(incoming.map((s) => s.phone_full));
+  // Group by phone (not a 1:1 Map) so siblings sharing a household phone number
+  // are each tracked as their own row instead of collapsing onto a single match.
+  const incomingByPhone = new Map<string, typeof incoming>();
+  for (const s of incoming) {
+    const list = incomingByPhone.get(s.phone_full) ?? [];
+    list.push(s);
+    incomingByPhone.set(s.phone_full, list);
+  }
+  const existingByPhone = new Map<string, ExistingRow[]>();
+  for (const s of (existing ?? []) as ExistingRow[]) {
+    if (!s.phone_full) continue;
+    const list = existingByPhone.get(s.phone_full) ?? [];
+    list.push(s);
+    existingByPhone.set(s.phone_full, list);
+  }
 
-  const toInsert = incoming
-    .filter((s) => !existingByPhone.has(s.phone_full))
-    .map((s) => ({
-      academy_id: academy.id,
-      name: s.name,
-      phone_last4: s.phone_last4,
-      phone_full: s.phone_full,
-      status: "active",
-    }));
+  const consumedExistingIds = new Set<string>();
+  const toInsert: { academy_id: string; name: string; phone_last4: string; phone_full: string; status: string }[] =
+    [];
+  const toUpdate: { id: string; name: string }[] = [];
 
-  const toUpdate = incoming.filter((s) => {
-    const match = existingByPhone.get(s.phone_full);
-    return match && match.name !== s.name;
-  });
+  for (const [phone, incomingGroup] of incomingByPhone) {
+    const remaining = [...(existingByPhone.get(phone) ?? [])];
+    const unmatched: typeof incoming = [];
+
+    for (const inc of incomingGroup) {
+      const exactIdx = remaining.findIndex((e) => e.name === inc.name);
+      if (exactIdx !== -1) {
+        consumedExistingIds.add(remaining[exactIdx].id);
+        remaining.splice(exactIdx, 1);
+      } else {
+        unmatched.push(inc);
+      }
+    }
+
+    for (const inc of unmatched) {
+      const match = remaining.shift();
+      if (match) {
+        consumedExistingIds.add(match.id);
+        toUpdate.push({ id: match.id, name: inc.name });
+      } else {
+        toInsert.push({
+          academy_id: academy.id,
+          name: inc.name,
+          phone_last4: inc.phone_last4,
+          phone_full: inc.phone_full,
+          status: "active",
+        });
+      }
+    }
+  }
 
   let insertedStudents: { id: string; name: string; phone_last4: string; phone_full: string }[] =
     [];
@@ -90,20 +123,17 @@ export async function POST(req: NextRequest) {
     insertedStudents = data ?? [];
   }
 
-  const updatedStudents: { id: string; name: string }[] = [];
-  for (const s of toUpdate) {
-    const match = existingByPhone.get(s.phone_full)!;
-    await supabase.from("students").update({ name: s.name }).eq("id", match.id);
-    updatedStudents.push({ id: match.id, name: s.name });
+  for (const u of toUpdate) {
+    await supabase.from("students").update({ name: u.name }).eq("id", u.id);
   }
 
   // 이번 달 탭에 없는 기존 원생은 완전히 지우지 않고 휴원 처리 (출결 기록은 유지,
   // 나중에 다시 명단에 나타나면 아래에서 자동으로 재원 처리됨)
   const toPauseIds = (existing ?? [])
-    .filter((s) => s.status === "active" && s.phone_full && !incomingPhones.has(s.phone_full))
+    .filter((s) => s.status === "active" && !consumedExistingIds.has(s.id))
     .map((s) => s.id);
   const toReactivateIds = (existing ?? [])
-    .filter((s) => s.status === "paused" && s.phone_full && incomingPhones.has(s.phone_full))
+    .filter((s) => s.status === "paused" && consumedExistingIds.has(s.id))
     .map((s) => s.id);
 
   if (toPauseIds.length > 0) {
@@ -140,7 +170,7 @@ export async function POST(req: NextRequest) {
     paused: toPauseIds.length,
     reactivated: toReactivateIds.length,
     insertedStudents,
-    updatedStudents,
+    updatedStudents: toUpdate,
     pausedIds: toPauseIds,
     reactivatedIds: toReactivateIds,
   });
