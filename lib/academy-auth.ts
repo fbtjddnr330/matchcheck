@@ -15,6 +15,9 @@ export type Academy = {
   example_messages: string | null;
   created_at: string;
   plan: string;
+  roster_sheet_url: string | null;
+  roster_sheet_name_col: number | null;
+  roster_sheet_phone_col: number | null;
 };
 
 export async function getAcademyForUser(

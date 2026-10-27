@@ -7,6 +7,7 @@ import {
   Check,
   ClipboardList,
   Copy,
+  FileSpreadsheet,
   LogOut,
   MessageCircle,
   Moon,
@@ -188,6 +189,7 @@ export default function AdminClient({
     example_messages: string | null;
     role: "owner" | "staff";
     plan: string;
+    roster_sheet_url: string | null;
   };
   students: Student[];
   checkedInTodayIds: string[];
@@ -230,6 +232,18 @@ export default function AdminClient({
   const [uploadResult, setUploadResult] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+
+  const [sheetSyncOpen, setSheetSyncOpen] = useState(false);
+  const [rosterSheetUrl, setRosterSheetUrl] = useState(academy.roster_sheet_url);
+  const [sheetUrlInput, setSheetUrlInput] = useState(academy.roster_sheet_url ?? "");
+  const [sheetHeaders, setSheetHeaders] = useState<string[]>([]);
+  const [sheetRows, setSheetRows] = useState<string[][]>([]);
+  const [sheetNameCol, setSheetNameCol] = useState(0);
+  const [sheetPhoneCol, setSheetPhoneCol] = useState(1);
+  const [sheetFetching, setSheetFetching] = useState(false);
+  const [sheetSyncing, setSheetSyncing] = useState(false);
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  const [sheetResult, setSheetResult] = useState<string | null>(null);
 
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [history, setHistory] = useState<Record<string, StudentHistory>>({});
@@ -381,6 +395,107 @@ export default function AdminClient({
     setUploadColumnTargets({});
     setUploadResult(null);
     setUploadError(null);
+  }
+
+  function resetSheetSyncState() {
+    setSheetHeaders([]);
+    setSheetRows([]);
+    setSheetError(null);
+    setSheetResult(null);
+  }
+
+  async function fetchRosterSheet(urlOverride?: string) {
+    const url = (urlOverride ?? sheetUrlInput).trim();
+    if (!url) return;
+    setSheetFetching(true);
+    setSheetError(null);
+    setSheetResult(null);
+    try {
+      const res = await fetch("/api/admin/academy/roster-sheet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      const data = await res.json();
+      if (data.status !== "ok") {
+        setSheetError("시트를 불러올 수 없어요. 링크가 'CSV로 게시'된 공개 링크인지 확인해주세요");
+        return;
+      }
+      setSheetHeaders(data.headers);
+      setSheetRows(data.rows);
+      const nameCol =
+        typeof data.academyNameCol === "number" && data.academyNameCol < data.headers.length
+          ? data.academyNameCol
+          : 0;
+      const phoneCol =
+        typeof data.academyPhoneCol === "number" && data.academyPhoneCol < data.headers.length
+          ? data.academyPhoneCol
+          : 1;
+      setSheetNameCol(nameCol);
+      setSheetPhoneCol(phoneCol);
+    } catch {
+      setSheetError("시트를 불러올 수 없어요. 잠시 후 다시 시도해주세요");
+    } finally {
+      setSheetFetching(false);
+    }
+  }
+
+  async function confirmSheetSync() {
+    setSheetSyncing(true);
+    setSheetError(null);
+    try {
+      const payload = sheetRows
+        .map((r) => ({
+          name: r[sheetNameCol]?.toString().trim() ?? "",
+          phone: r[sheetPhoneCol]?.toString().trim() ?? "",
+        }))
+        .filter((s) => s.name && s.phone.replace(/\D/g, "").length >= 4);
+
+      const res = await fetch("/api/admin/academy/roster-sheet/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: sheetUrlInput.trim(),
+          nameCol: sheetNameCol,
+          phoneCol: sheetPhoneCol,
+          students: payload,
+        }),
+      });
+      const data = await res.json();
+      if (data.status !== "ok") {
+        setSheetError("동기화에 실패했어요. 다시 시도해주세요");
+        return;
+      }
+      setRosterSheetUrl(sheetUrlInput.trim());
+      setSheetResult(
+        `추가 ${data.added}명 · 업데이트 ${data.updated}명 · 변경 없음 ${data.unchanged}명`
+      );
+      const updatedNameById = new Map<string, string>(
+        (data.updatedStudents ?? []).map((s: { id: string; name: string }) => [s.id, s.name])
+      );
+      setList((prev) =>
+        [
+          ...prev.map((s) =>
+            updatedNameById.has(s.id) ? { ...s, name: updatedNameById.get(s.id)! } : s
+          ),
+          ...(data.insertedStudents ?? []).map(
+            (s: { id: string; name: string; phone_last4: string; phone_full: string }) => ({
+              id: s.id,
+              name: s.name,
+              phone_last4: s.phone_last4,
+              phone_full: s.phone_full,
+              status: "active",
+              classIds: [],
+              custom_fields: {},
+            })
+          ),
+        ].sort((a, b) => a.name.localeCompare(b.name))
+      );
+    } catch {
+      setSheetError("동기화에 실패했어요. 다시 시도해주세요");
+    } finally {
+      setSheetSyncing(false);
+    }
   }
 
   function columnTargetLabel(target: string) {
@@ -1352,6 +1467,20 @@ export default function AdminClient({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            onClick={() => {
+              setSheetSyncOpen(true);
+              resetSheetSyncState();
+              if (rosterSheetUrl) fetchRosterSheet(rosterSheetUrl);
+            }}
+            className={`flex h-9 items-center gap-1 rounded-lg px-3 text-xs font-bold transition-colors ${
+              isDark ? "bg-[#181b25] text-[#c3c5d9] hover:text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            <FileSpreadsheet className="size-4" />
+            시트 동기화
+          </button>
+          <button
+            type="button"
             onClick={() => setUploadOpen(true)}
             className={`flex h-9 items-center gap-1 rounded-lg px-3 text-xs font-bold transition-colors ${
               isDark ? "bg-[#181b25] text-[#c3c5d9] hover:text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -2203,6 +2332,155 @@ export default function AdminClient({
 
             {uploadError && (
               <p className="text-xs text-destructive">{uploadError}</p>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet
+        open={sheetSyncOpen}
+        onOpenChange={(open) => {
+          setSheetSyncOpen(open);
+          if (!open) resetSheetSyncState();
+        }}
+      >
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>구글시트 동기화</SheetTitle>
+            <SheetDescription>
+              {rosterSheetUrl
+                ? "연결된 시트에서 최신 명단을 다시 가져와요."
+                : "구글시트를 '파일 > 공유 > 웹에 게시 → CSV' 링크로 공개한 뒤 붙여넣어주세요."}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-4 px-4 pb-4">
+            {sheetHeaders.length === 0 && !sheetResult && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <Label>CSV 게시 링크</Label>
+                  <Input
+                    value={sheetUrlInput}
+                    onChange={(e) => setSheetUrlInput(e.target.value)}
+                    placeholder="https://docs.google.com/.../pub?output=csv"
+                  />
+                </div>
+                {sheetError && (
+                  <p className="text-xs text-destructive">{sheetError}</p>
+                )}
+                <Button
+                  onClick={() => fetchRosterSheet()}
+                  disabled={sheetFetching || !sheetUrlInput.trim()}
+                  className="h-11 rounded-full"
+                >
+                  {sheetFetching ? "불러오는 중..." : "시트 불러오기"}
+                </Button>
+              </>
+            )}
+
+            {sheetHeaders.length > 0 && !sheetResult && (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  어떤 컬럼이 이름이고 전화번호인지 확인해주세요.
+                </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <Label>이름 컬럼</Label>
+                    <Select
+                      value={String(sheetNameCol)}
+                      onValueChange={(v) => setSheetNameCol(Number(v))}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue>{sheetHeaders[sheetNameCol]}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {sheetHeaders.map((h, i) => (
+                          <SelectItem key={i} value={String(i)}>
+                            {h}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label>전화번호 컬럼</Label>
+                    <Select
+                      value={String(sheetPhoneCol)}
+                      onValueChange={(v) => setSheetPhoneCol(Number(v))}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue>{sheetHeaders[sheetPhoneCol]}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {sheetHeaders.map((h, i) => (
+                          <SelectItem key={i} value={String(i)}>
+                            {h}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="overflow-hidden rounded-xl border">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>이름</TableHead>
+                        <TableHead className="text-right">전화번호</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {sheetRows.slice(0, 3).map((r, i) => (
+                        <TableRow key={i}>
+                          <TableCell>{r[sheetNameCol]}</TableCell>
+                          <TableCell className="text-right text-muted-foreground">
+                            {r[sheetPhoneCol]}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                <p className="text-xs text-muted-foreground">
+                  총 {sheetRows.length}명 확인됨 · 기존 명단과 전화번호로 비교해서 반영돼요
+                </p>
+
+                {sheetError && (
+                  <p className="text-xs text-destructive">{sheetError}</p>
+                )}
+
+                <div className="flex gap-2">
+                  <Button
+                    onClick={resetSheetSyncState}
+                    disabled={sheetSyncing}
+                    variant="outline"
+                    className="h-11 rounded-full"
+                  >
+                    다시 불러오기
+                  </Button>
+                  <Button
+                    onClick={confirmSheetSync}
+                    disabled={sheetSyncing}
+                    className="h-11 flex-1 rounded-full bg-blue-600 text-white hover:bg-blue-600/90"
+                  >
+                    {sheetSyncing ? "동기화하는 중..." : "동기화하기"}
+                  </Button>
+                </div>
+              </>
+            )}
+
+            {sheetResult && (
+              <>
+                <p className="text-sm text-foreground">{sheetResult}</p>
+                <Button
+                  onClick={() => setSheetSyncOpen(false)}
+                  className="h-11 rounded-full"
+                >
+                  닫기
+                </Button>
+              </>
             )}
           </div>
         </SheetContent>
