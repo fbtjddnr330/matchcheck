@@ -606,9 +606,11 @@ export default function KioskPage() {
               <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-[#dfe2ef] sm:text-4xl">
                 전화번호 뒷 4자리를 눌러주세요
               </h1>
-              <p className="text-base font-medium text-[#c3c5d9] sm:text-lg">
-                학부모 또는 관원 등록 전화번호 뒷자리 입력
-              </p>
+            </div>
+
+            <div className="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm font-bold text-rose-400">
+              <span className="text-lg">⚠️</span>
+              <span>신중하게! 실수로 누르면 -100 포인트</span>
             </div>
 
             <div className="mx-auto grid w-full max-w-md grid-cols-4 gap-3 pt-2 sm:gap-5">
@@ -677,9 +679,10 @@ export default function KioskPage() {
                     눌러주세요
                   </span>
                 </h1>
-                <p className="pt-1 text-lg font-normal text-slate-400 xl:text-xl">
-                  등록된 원생 또는 학부모님의 휴대폰 뒷번호 4자리
-                </p>
+                <div className="mt-1 inline-flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-lg font-bold text-rose-400 xl:text-xl">
+                  <span className="text-2xl">⚠️</span>
+                  <span>신중하게 눌러주세요! 실수로 누르면 -100 포인트</span>
+                </div>
               </div>
 
               <div>
