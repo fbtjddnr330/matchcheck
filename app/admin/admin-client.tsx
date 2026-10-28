@@ -2502,7 +2502,13 @@ export default function AdminClient({
                         <span
                           title="오늘 여러 번 출석 체크됨"
                           className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                            isDark ? "bg-amber-950/80 text-amber-400" : "border border-amber-200/80 bg-amber-50 text-amber-700"
+                            checkinOrdinal === 1
+                              ? isDark
+                                ? "bg-[#262a34] text-[#c3c5d9]"
+                                : "border border-slate-200 bg-slate-100 text-slate-600"
+                              : isDark
+                                ? "bg-amber-950/80 text-amber-400"
+                                : "border border-amber-200/80 bg-amber-50 text-amber-700"
                           }`}
                         >
                           {checkinOrdinal}회차
