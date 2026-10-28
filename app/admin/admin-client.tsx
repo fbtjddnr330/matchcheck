@@ -1223,11 +1223,19 @@ export default function AdminClient({
       });
       const data = await res.json();
       if (data.status !== "ok") return;
-      setSecondaryCheckins((prev) =>
-        (prev ?? [])
-          .map((c) => (c.id === checkinId ? { ...c, checkedInAt } : c))
-          .sort((a, b) => b.checkedInAt.localeCompare(a.checkedInAt))
-      );
+      if (viewMode === "today") {
+        setTodayCheckins((prev) =>
+          prev
+            .map((c) => (c.id === checkinId ? { ...c, checkedInAt } : c))
+            .sort((a, b) => b.checkedInAt.localeCompare(a.checkedInAt))
+        );
+      } else {
+        setSecondaryCheckins((prev) =>
+          (prev ?? [])
+            .map((c) => (c.id === checkinId ? { ...c, checkedInAt } : c))
+            .sort((a, b) => b.checkedInAt.localeCompare(a.checkedInAt))
+        );
+      }
     } finally {
       setDragSaving(false);
       setDraggingCheckinId(null);
@@ -2490,7 +2498,30 @@ export default function AdminClient({
           </div>
         ) : (
           <>
-            {quickAddOpen && quickAddStudent ? (
+            {draggingCheckinId ? (
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOverGapId("top");
+                }}
+                onDragLeave={() => setDragOverGapId(null)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  moveCheckinTo(draggingCheckinId, null, homePresent[0]?.checkin.checkedInAt ?? null);
+                }}
+                className={`my-1 flex h-8 w-full items-center justify-center rounded-lg border border-dashed text-xs font-bold transition-colors ${
+                  dragOverGapId === "top"
+                    ? isDark
+                      ? "border-emerald-400 bg-emerald-500/10 text-emerald-300"
+                      : "border-emerald-500 bg-emerald-50 text-emerald-600"
+                    : isDark
+                      ? "border-[#434656]/60 text-gray-500"
+                      : "border-slate-300 text-slate-400"
+                }`}
+              >
+                여기로 이동
+              </div>
+            ) : quickAddOpen && quickAddStudent ? (
               <button
                 type="button"
                 onClick={() => insertQuickCheckinAt(null, homePresent[0]?.checkin.checkedInAt ?? null)}
@@ -2561,8 +2592,16 @@ export default function AdminClient({
                     </div>
                   ))}
                 <div
+                  draggable={!dragSaving}
+                  onDragStart={() => setDraggingCheckinId(checkin.id)}
+                  onDragEnd={() => {
+                    setDraggingCheckinId(null);
+                    setDragOverGapId(null);
+                  }}
                   onClick={() => startEditStudent(s)}
                   className={`group relative flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 transition-all ${
+                    draggingCheckinId === checkin.id ? "opacity-40" : ""
+                  } ${
                     isFirst
                       ? isDark
                         ? "bg-[#181b25] shadow-sm"
@@ -2580,6 +2619,7 @@ export default function AdminClient({
                     />
                   )}
                   <div className="flex min-w-0 items-center gap-3">
+                    <GripVertical className={`size-4 shrink-0 cursor-grab ${isDark ? "text-[#434656]" : "text-slate-300"}`} />
                     <span
                       className={`font-mono text-xs font-bold ${
                         isFirst ? (isDark ? "text-[#b7c4ff]" : "text-blue-600") : isDark ? "text-gray-500" : "text-slate-400"
@@ -2706,7 +2746,30 @@ export default function AdminClient({
                     </div>
                   ))}
 
-                {quickAddOpen && quickAddStudent ? (
+                {draggingCheckinId && draggingCheckinId !== checkin.id ? (
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOverGapId(checkin.id);
+                    }}
+                    onDragLeave={() => setDragOverGapId(null)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      moveCheckinTo(draggingCheckinId, checkin.checkedInAt, homePresent[i + 1]?.checkin.checkedInAt ?? null);
+                    }}
+                    className={`my-1 flex h-8 w-full items-center justify-center rounded-lg border border-dashed text-xs font-bold transition-colors ${
+                      dragOverGapId === checkin.id
+                        ? isDark
+                          ? "border-emerald-400 bg-emerald-500/10 text-emerald-300"
+                          : "border-emerald-500 bg-emerald-50 text-emerald-600"
+                        : isDark
+                          ? "border-[#434656]/60 text-gray-500"
+                          : "border-slate-300 text-slate-400"
+                    }`}
+                  >
+                    여기로 이동
+                  </div>
+                ) : draggingCheckinId === checkin.id ? null : quickAddOpen && quickAddStudent ? (
                   <button
                     type="button"
                     onClick={() => insertQuickCheckinAt(checkin.checkedInAt, homePresent[i + 1]?.checkin.checkedInAt ?? null)}
