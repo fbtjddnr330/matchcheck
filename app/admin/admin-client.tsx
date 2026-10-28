@@ -342,6 +342,7 @@ export default function AdminClient({
 
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [backfillOpen, setBackfillOpen] = useState(false);
+  const [historyMonthFilter, setHistoryMonthFilter] = useState<string | null>(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddQuery, setQuickAddQuery] = useState("");
   const [quickAddStudent, setQuickAddStudent] = useState<Student | null>(null);
@@ -989,6 +990,7 @@ export default function AdminClient({
     setBackfillDate("");
     setBackfillTime("");
     setBackfillError(null);
+    setHistoryMonthFilter(null);
     fetch(`/api/admin/students/${student.id}/checkins`)
       .then((r) => r.json())
       .then((d) => {
@@ -3457,9 +3459,32 @@ export default function AdminClient({
                 })()}
 
               <div className="flex flex-col gap-1.5">
-                <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
-                  전체 출결 내역
-                </Label>
+                <div className="flex items-center justify-between">
+                  <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
+                    전체 출결 내역
+                  </Label>
+                  {history[activeStudent.id] && history[activeStudent.id].monthly.length > 1 && (
+                    <Select
+                      value={historyMonthFilter ?? history[activeStudent.id].monthly[0].month}
+                      onValueChange={(v) => setHistoryMonthFilter(v as string)}
+                    >
+                      <SelectTrigger
+                        className={`h-7 w-28 text-xs ${
+                          isDark ? "border-[#333b4e] bg-[#0d111a] text-white" : "border-slate-200 bg-white text-slate-900"
+                        }`}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {history[activeStudent.id].monthly.map((m) => (
+                          <SelectItem key={m.month} value={m.month}>
+                            {m.month.replace("-", "년 ")}월
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
                 {history[activeStudent.id] ? (
                   history[activeStudent.id].monthly.length === 0 ? (
                     <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
@@ -3467,37 +3492,39 @@ export default function AdminClient({
                     </p>
                   ) : (
                     <div
-                      className={`flex max-h-40 flex-col gap-1 overflow-y-auto rounded-xl p-2 ${
+                      className={`flex flex-col gap-1.5 rounded-xl p-3 ${
                         isDark ? "bg-[#0d111a]" : "border border-slate-200 bg-slate-50"
                       }`}
                     >
-                      <div className={`flex items-center justify-between px-1 pb-1 text-xs font-semibold ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`}>
+                      <div className={`flex items-center justify-between text-xs font-semibold ${isDark ? "text-[#b7c4ff]" : "text-blue-600"}`}>
                         <span>총 출석</span>
                         <span>{history[activeStudent.id].total}회</span>
                       </div>
-                      {history[activeStudent.id].monthly.map((m) => {
+                      {(() => {
+                        const selectedMonth = historyMonthFilter ?? history[activeStudent.id].monthly[0].month;
+                        const m = history[activeStudent.id].monthly.find((mo) => mo.month === selectedMonth);
                         const days = history[activeStudent.id].checkedInAt
-                          .filter((iso) => iso.slice(0, 7) === m.month)
+                          .filter((iso) => iso.slice(0, 7) === selectedMonth)
                           .map(kstDayOfMonth)
                           .sort((a, b) => a - b);
                         return (
-                          <div key={m.month} className="rounded-lg px-2 py-1.5">
+                          <div>
                             <div
-                              className={`flex items-center justify-between text-sm ${
+                              className={`flex items-center justify-between text-sm font-semibold ${
                                 isDark ? "text-white" : "text-slate-900"
                               }`}
                             >
-                              <span>{m.month.replace("-", "년 ")}월</span>
-                              <span className={isDark ? "text-[#8d90a2]" : "text-slate-500"}>{m.count}회</span>
+                              <span>{selectedMonth.replace("-", "년 ")}월</span>
+                              <span className={isDark ? "text-[#8d90a2]" : "text-slate-500"}>{m?.count ?? 0}회</span>
                             </div>
                             <p
-                              className={`mt-0.5 overflow-x-auto whitespace-nowrap text-[11px] ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}
+                              className={`mt-1 overflow-x-auto whitespace-nowrap text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}
                             >
-                              {days.map((d) => `${d}일`).join(", ")}
+                              {days.length > 0 ? days.map((d) => `${d}일`).join(", ") : "출석 기록 없음"}
                             </p>
                           </div>
                         );
-                      })}
+                      })()}
                     </div>
                   )
                 ) : (
