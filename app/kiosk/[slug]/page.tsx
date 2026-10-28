@@ -100,9 +100,11 @@ function ChosungPicker({
 
           <div className="text-center">
             <h1 className="text-2xl font-extrabold text-white">이름 초성 선택</h1>
-            <p className="mt-1 text-sm text-[#8d90a2]">
-              자음을 누르면 학생 명단이 나타납니다
-            </p>
+          </div>
+
+          <div className="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm font-bold text-rose-400">
+            <span className="text-lg">⚠️</span>
+            <span>신중하게! 실수로 누르면 -100 포인트</span>
           </div>
 
           <div className="grid w-full grid-cols-4 gap-2.5 sm:gap-3.5">
@@ -663,25 +665,25 @@ export default function KioskPage() {
         {checkinMode === "phone_last4" && (
           <div className="hidden w-full landscape:grid landscape:h-full landscape:grid-cols-12 landscape:items-stretch landscape:gap-16">
             {/* Left: headline + PIN slots + helper card */}
-            <section className="landscape:col-span-5 flex flex-col justify-center gap-8 text-left">
+            <section className="landscape:col-span-5 flex flex-col justify-center gap-7 text-left">
               <div className="space-y-4">
-                <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-blue-400">
-                  <span className="size-1.5 animate-pulse rounded-full bg-blue-400" />
+                <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-4 py-2 text-sm font-semibold tracking-wide text-blue-400">
+                  <span className="size-2 animate-pulse rounded-full bg-blue-400" />
                   <span>{academyName ?? "매치체크 키오스크"}</span>
                 </div>
-                <h1 className="flex flex-col gap-1 text-3xl font-bold leading-normal tracking-normal text-white xl:text-4xl">
+                <h1 className="flex flex-col gap-1 text-4xl font-bold leading-normal tracking-normal text-white xl:text-5xl">
                   <span>전화번호 뒷 4자리를</span>
                   <span className="bg-gradient-to-r from-blue-400 via-blue-200 to-white bg-clip-text text-transparent">
                     눌러주세요
                   </span>
                 </h1>
-                <p className="pt-1 text-base font-normal text-slate-400">
+                <p className="pt-1 text-lg font-normal text-slate-400 xl:text-xl">
                   등록된 원생 또는 학부모님의 휴대폰 뒷번호 4자리
                 </p>
               </div>
 
               <div>
-                <div className="grid max-w-[440px] grid-cols-4 gap-3.5">
+                <div className="grid max-w-[520px] grid-cols-4 gap-4">
                   {[0, 1, 2, 3].map((i) => {
                     const filled = Boolean(digits[i]);
                     const active = i === digits.length;
@@ -697,27 +699,27 @@ export default function KioskPage() {
                         }`}
                       >
                         {filled ? (
-                          <span className="text-4xl font-black tracking-tighter text-white drop-shadow-md">
+                          <span className="text-5xl font-black tracking-tighter text-white drop-shadow-md">
                             {digits[i]}
                           </span>
                         ) : active ? (
-                          <span className="h-1.5 w-5 animate-pulse rounded-full bg-blue-400 shadow-[0_0_10px_#60a5fa]" />
+                          <span className="h-2 w-6 animate-pulse rounded-full bg-blue-400 shadow-[0_0_10px_#60a5fa]" />
                         ) : (
-                          <span className="size-2.5 rounded-full bg-slate-700/90" />
+                          <span className="size-3 rounded-full bg-slate-700/90" />
                         )}
                       </div>
                     );
                   })}
                 </div>
-                <div className="mt-4 flex items-center gap-2 text-sm font-medium text-slate-400">
-                  <span className="size-2 rounded-full bg-blue-500 shadow-[0_0_6px_#3b82f6]" />
+                <div className="mt-4 flex items-center gap-2 text-base font-medium text-slate-400">
+                  <span className="size-2.5 rounded-full bg-blue-500 shadow-[0_0_6px_#3b82f6]" />
                   <span>4자리를 입력하면 자동으로 출결이 체크됩니다</span>
                 </div>
               </div>
 
-              <div className="flex max-w-[440px] items-center gap-4 rounded-2xl border border-slate-700/50 bg-gradient-to-r from-[#1b2337]/90 via-[#182035]/80 to-slate-900/70 p-4 shadow-lg backdrop-blur-sm">
-                <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/20 text-blue-400 shadow-inner">
-                  <svg className="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="flex max-w-[520px] items-center gap-5 rounded-2xl border border-slate-700/50 bg-gradient-to-r from-[#1b2337]/90 via-[#182035]/80 to-slate-900/70 p-5 shadow-lg backdrop-blur-sm">
+                <div className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/20 text-blue-400 shadow-inner">
+                  <svg className="size-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
                       d="M13 10V3L4 14h7v7l9-11h-7z"
                       strokeLinecap="round"
@@ -727,13 +729,13 @@ export default function KioskPage() {
                   </svg>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-sm font-bold tracking-tight text-white">
+                  <div className="flex items-center gap-2 text-lg font-bold tracking-tight text-white">
                     <span>1초 자동 안심 등·하원</span>
-                    <span className="rounded border border-emerald-500/30 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
+                    <span className="rounded border border-emerald-500/30 bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-400">
                       실시간 전송
                     </span>
                   </div>
-                  <div className="mt-0.5 truncate text-xs leading-normal text-slate-400">
+                  <div className="mt-1 truncate text-base leading-normal text-slate-400">
                     입력 즉시 학부모님 스마트폰으로 알림톡 발송
                   </div>
                 </div>
@@ -742,14 +744,14 @@ export default function KioskPage() {
 
             {/* Right: glass keypad panel */}
             <section className="landscape:col-span-7 flex h-full flex-col items-center justify-center">
-              <div className="flex h-full max-h-[600px] min-h-[420px] w-full max-w-[620px] flex-col justify-between rounded-[32px] border border-slate-800/80 bg-slate-950/60 p-6 shadow-2xl backdrop-blur-xl">
-                <div className="grid h-full grid-cols-3 gap-4">
+              <div className="flex h-full w-full flex-col justify-center rounded-[32px] border border-slate-800/80 bg-slate-950/60 p-6 shadow-2xl backdrop-blur-xl xl:p-8">
+                <div className="grid h-full auto-rows-fr grid-cols-3 gap-4 xl:gap-6">
                   {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
                     <button
                       key={d}
                       onClick={() => pushDigit(d)}
                       disabled={loading || !!modal}
-                      className="flex items-center justify-center rounded-2xl border border-slate-700/60 bg-gradient-to-b from-[#212b45] to-[#182035] text-4xl font-extrabold text-white shadow-lg transition-all duration-100 active:scale-95 active:from-[#283556] active:to-[#1e2842] disabled:opacity-40"
+                      className="flex items-center justify-center rounded-2xl border border-slate-700/60 bg-gradient-to-b from-[#212b45] to-[#182035] text-4xl font-extrabold text-white shadow-lg transition-all duration-100 active:scale-95 active:from-[#283556] active:to-[#1e2842] disabled:opacity-40 xl:text-5xl"
                     >
                       <span className="leading-none tabular-nums">{d}</span>
                     </button>
@@ -757,9 +759,9 @@ export default function KioskPage() {
                   <button
                     onClick={backspace}
                     disabled={loading || !!modal}
-                    className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-amber-500/30 bg-gradient-to-b from-[#2a2338] to-[#1f1a2c] text-amber-400 shadow-md transition-all duration-100 active:scale-95 disabled:opacity-40"
+                    className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-amber-500/30 bg-gradient-to-b from-[#2a2338] to-[#1f1a2c] text-amber-400 shadow-md transition-all duration-100 active:scale-95 disabled:opacity-40"
                   >
-                    <svg className="size-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="size-8 xl:size-9" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
                         d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414-6.414a2 2 0 011.414-.586H19a2 2 0 012 2v10a2 2 0 01-2 2h-9.172a2 2 0 01-1.414-.586L3 12z"
                         strokeLinecap="round"
@@ -767,22 +769,22 @@ export default function KioskPage() {
                         strokeWidth="2.2"
                       />
                     </svg>
-                    <span className="text-xs font-bold tracking-wider text-slate-300">지움</span>
+                    <span className="text-sm font-bold tracking-wider text-slate-300 xl:text-base">지움</span>
                   </button>
                   <button
                     onClick={() => pushDigit("0")}
                     disabled={loading || !!modal}
-                    className="flex items-center justify-center rounded-2xl border border-slate-700/60 bg-gradient-to-b from-[#212b45] to-[#182035] text-4xl font-extrabold text-white shadow-lg transition-all duration-100 active:scale-95 active:from-[#283556] active:to-[#1e2842] disabled:opacity-40"
+                    className="flex items-center justify-center rounded-2xl border border-slate-700/60 bg-gradient-to-b from-[#212b45] to-[#182035] text-4xl font-extrabold text-white shadow-lg transition-all duration-100 active:scale-95 active:from-[#283556] active:to-[#1e2842] disabled:opacity-40 xl:text-5xl"
                   >
                     <span className="leading-none tabular-nums">0</span>
                   </button>
                   <button
                     onClick={submitNow}
                     disabled={loading || !!modal || digits.length !== 4}
-                    className="flex items-center justify-center gap-2 rounded-2xl border border-blue-400/50 bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] text-2xl font-black text-white shadow-[0_10px_28px_rgba(37,99,235,0.45)] transition-all duration-100 active:scale-95 disabled:opacity-40"
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-blue-400/50 bg-gradient-to-br from-[#2563eb] via-[#1d4ed8] to-[#1e40af] text-2xl font-black text-white shadow-[0_10px_28px_rgba(37,99,235,0.45)] transition-all duration-100 active:scale-95 disabled:opacity-40 xl:text-3xl"
                   >
                     <span className="tracking-tight">출석</span>
-                    <svg className="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="size-6 xl:size-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
                         d="M13 7l5 5m0 0l-5 5m5-5H6"
                         strokeLinecap="round"
