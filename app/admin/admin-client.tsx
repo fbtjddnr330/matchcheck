@@ -181,6 +181,22 @@ function kstDayOfMonth(iso: string): number {
   return Number(KST_DAY_FORMATTER.format(new Date(iso)));
 }
 
+const KST_RECENT_CHECKIN_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Seoul",
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+  weekday: "short",
+});
+const WEEKDAY_KO: Record<string, string> = { Sun: "일", Mon: "월", Tue: "화", Wed: "수", Thu: "목", Fri: "금", Sat: "토" };
+function formatRecentCheckin(iso: string): string {
+  const parts = KST_RECENT_CHECKIN_FORMATTER.formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("month")}월 ${get("day")}일 (${WEEKDAY_KO[get("weekday")] ?? ""}) ${get("hour")}:${get("minute")}`;
+}
+
 function computeGapTimestamp(newerTs: string | null, olderTs: string | null): string {
   let targetMs: number;
   if (newerTs && olderTs) targetMs = (new Date(newerTs).getTime() + new Date(olderTs).getTime()) / 2;
@@ -311,6 +327,7 @@ export default function AdminClient({
   const [sheetEmailCopied, setSheetEmailCopied] = useState(false);
 
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
+  const [phoneEditOpen, setPhoneEditOpen] = useState(false);
   const [backfillOpen, setBackfillOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddQuery, setQuickAddQuery] = useState("");
@@ -881,6 +898,7 @@ export default function AdminClient({
     const level = student.custom_fields?.["급수"];
     setEditLevel(typeof level === "string" ? level : "");
     setEditError(false);
+    setPhoneEditOpen(false);
     setBackfillOpen(false);
     setBackfillDate("");
     setBackfillTime("");
@@ -2828,113 +2846,329 @@ export default function AdminClient({
 
       <Sheet open={!!activeStudent} onOpenChange={(open) => !open && setActiveStudent(null)}>
         <SheetContent
-          side="bottom"
-          className={`mx-auto max-w-lg rounded-t-2xl ${
+          side="right"
+          showCloseButton={false}
+          className={`w-full gap-0 sm:max-w-md ${
             isDark ? "border-[#293244] bg-[#131823] text-white" : "border-slate-200 bg-white text-slate-900"
           }`}
         >
-          <SheetHeader className="text-left">
-            <SheetTitle className={`text-xl font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
-              원생 정보 수정
-            </SheetTitle>
-            {activeStudent && (
-              <span
-                className={`inline-flex w-fit items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-sm font-semibold ${
-                  isDark ? "border-blue-500/20 bg-blue-500/10 text-blue-400" : "border-blue-100 bg-blue-50 text-blue-700"
+          {activeStudent && (
+            <>
+              <div
+                className={`flex items-center justify-between border-b px-4 py-3.5 ${
+                  isDark ? "border-[#293244]" : "border-slate-200"
                 }`}
               >
-                {activeStudent.name}
-                {(editClassId || editLevel) &&
-                  ` (${[classes.find((c) => c.id === editClassId)?.name, editLevel].filter(Boolean).join(" · ")})`}
-              </span>
-            )}
-          </SheetHeader>
-          {activeStudent && (
-            <div className="flex flex-col gap-4 px-4 pb-4">
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
-                    학부모 전화번호
-                  </Label>
-                  <span className={`text-xs font-medium ${isDark ? "text-blue-400" : "text-blue-600"}`}>
-                    키오스크 번호 자동 연동
-                  </span>
-                </div>
-                <Input
-                  value={editPhone}
-                  onChange={(e) => setEditPhone(formatPhone(e.target.value))}
-                  placeholder="010-0000-0000"
-                  className={
-                    isDark
-                      ? "border-[#333b4e] bg-[#0d111a] text-white placeholder:text-[#8d90a2]"
-                      : "border-slate-200 bg-slate-100 text-slate-900 placeholder:text-slate-400"
-                  }
-                />
-                {editError && (
-                  <p className="text-xs text-rose-500">전화번호(4자리 이상)를 확인해주세요</p>
-                )}
-                <p className={`pl-0.5 text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
-                  뒷 4자리가 키오스크 출석 번호로 자동 연동됩니다.
-                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveStudent(null)}
+                  className={isDark ? "text-[#c3c5d9] hover:text-white" : "text-slate-500 hover:text-slate-900"}
+                >
+                  <X className="size-5" />
+                </button>
+                <span className={`text-base font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                  원생 상세 관리
+                </span>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <button
+                        type="button"
+                        className={isDark ? "text-[#c3c5d9] hover:text-white" : "text-slate-500 hover:text-slate-900"}
+                      >
+                        <MoreVertical className="size-5" />
+                      </button>
+                    }
+                  />
+                  <DropdownMenuContent align="end">
+                    {canUseAiFeedback(academy) ? (
+                      <DropdownMenuItem onClick={() => openComposer(activeStudent, "regular_feedback")}>
+                        <Sparkles className="size-4" />
+                        메시지 작성
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem disabled>표시할 메뉴가 없어요</DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
-                    반 / 클래스
-                  </Label>
-                  <Select
-                    value={editClassId || "none"}
-                    onValueChange={(v) => setEditClassId(v === "none" ? "" : (v as string))}
-                  >
-                    <SelectTrigger
-                      className={`w-full ${
-                        isDark ? "border-[#333b4e] bg-[#0d111a] text-white" : "border-slate-200 bg-slate-100 text-slate-900"
+
+              <div className="flex flex-col gap-4 overflow-y-auto px-4 py-4">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className={`text-2xl font-extrabold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
+                        {activeStudent.name}
+                      </span>
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-bold ${
+                          isDark ? "bg-[#262a34] text-[#c3c5d9]" : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        #{activeStudent.phone_last4}
+                      </span>
+                    </div>
+                    <span
+                      className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
+                        activeStudent.status === "paused"
+                          ? isDark
+                            ? "bg-[#31353f] text-[#c3c5d9]"
+                            : "bg-slate-100 text-slate-600"
+                          : isDark
+                            ? "bg-emerald-500/10 text-emerald-400"
+                            : "bg-emerald-50 text-emerald-700"
                       }`}
                     >
-                      <SelectValue placeholder="미배정">
-                        {editClassId ? classes.find((c) => c.id === editClassId)?.name : "미배정"}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">미배정</SelectItem>
-                      {classes.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                      <span
+                        className={`size-1.5 rounded-full ${
+                          activeStudent.status === "paused" ? "bg-slate-400" : "bg-emerald-400"
+                        }`}
+                      />
+                      {activeStudent.status === "paused" ? "휴원생" : "재원생"}
+                    </span>
+                  </div>
+                  <p className={`mt-1 text-sm ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}>
+                    {[classes.find((c) => c.id === editClassId)?.name, editLevel].filter(Boolean).join(" · ") ||
+                      "반 미배정"}
+                  </p>
                 </div>
+
                 <div className="flex flex-col gap-1.5">
-                  <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
-                    레벨 / 급수
-                  </Label>
-                  <Select
-                    value={editLevel || "none"}
-                    onValueChange={(v) => setEditLevel(v === "none" ? "" : (v as string))}
-                  >
-                    <SelectTrigger
-                      className={`w-full ${
-                        isDark ? "border-[#333b4e] bg-[#0d111a] text-white" : "border-slate-200 bg-slate-100 text-slate-900"
-                      }`}
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`text-xs font-bold tracking-wide uppercase ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}
                     >
-                      <SelectValue placeholder="미지정">{editLevel || "미지정"}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">미지정</SelectItem>
-                      {(fieldDefs.find((f) => f.key === "급수")?.options ?? []).map((o) => (
-                        <SelectItem key={o} value={o}>
-                          {o}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                      기본 정보
+                    </span>
+                    <span className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
+                      키오스크 출석 번호 연동됨
+                    </span>
+                  </div>
+                  <div
+                    className={`flex flex-col gap-3 rounded-xl p-3 ${
+                      isDark ? "bg-[#0d111a]" : "border border-slate-200 bg-slate-50"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
+                          학부모 전화번호
+                        </Label>
+                        <span className={`text-xs font-medium ${isDark ? "text-blue-400" : "text-blue-600"}`}>
+                          키오스크 뒤 4자리 매칭
+                        </span>
+                      </div>
+                      {phoneEditOpen ? (
+                        <div className="mt-1.5 flex flex-col gap-1.5">
+                          <Input
+                            autoFocus
+                            value={editPhone}
+                            onChange={(e) => setEditPhone(formatPhone(e.target.value))}
+                            placeholder="010-0000-0000"
+                            className={
+                              isDark
+                                ? "border-[#333b4e] bg-[#0d111a] text-white placeholder:text-[#8d90a2]"
+                                : "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400"
+                            }
+                          />
+                          {editError && (
+                            <p className="text-xs text-rose-500">전화번호(4자리 이상)를 확인해주세요</p>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="mt-1.5 flex items-center justify-between">
+                          <div className={`flex items-baseline gap-1.5 font-mono text-lg font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                            {editPhone.split("-").map((part, i, arr) =>
+                              i === arr.length - 1 ? (
+                                <span
+                                  key={i}
+                                  className={`rounded-md px-1.5 ${
+                                    isDark ? "bg-blue-500/20 text-blue-400" : "bg-blue-100 text-blue-700"
+                                  }`}
+                                >
+                                  {part}
+                                </span>
+                              ) : (
+                                <span key={i}>{part}</span>
+                              )
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setPhoneEditOpen(true)}
+                            className={`text-xs font-semibold ${isDark ? "text-blue-400 hover:text-blue-300" : "text-blue-600 hover:text-blue-700"}`}
+                          >
+                            수정
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="flex flex-col gap-1.5">
+                        <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
+                          소속 반
+                        </Label>
+                        <Select
+                          value={editClassId || "none"}
+                          onValueChange={(v) => setEditClassId(v === "none" ? "" : (v as string))}
+                        >
+                          <SelectTrigger
+                            className={`w-full ${
+                              isDark ? "border-[#333b4e] bg-[#0d111a] text-white" : "border-slate-200 bg-white text-slate-900"
+                            }`}
+                          >
+                            <SelectValue placeholder="미배정">
+                              {editClassId ? classes.find((c) => c.id === editClassId)?.name : "미배정"}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">미배정</SelectItem>
+                            {classes.map((c) => (
+                              <SelectItem key={c.id} value={c.id}>
+                                {c.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
+                          수련 레벨
+                        </Label>
+                        <Select
+                          value={editLevel || "none"}
+                          onValueChange={(v) => setEditLevel(v === "none" ? "" : (v as string))}
+                        >
+                          <SelectTrigger
+                            className={`w-full ${
+                              isDark ? "border-[#333b4e] bg-[#0d111a] text-white" : "border-slate-200 bg-white text-slate-900"
+                            }`}
+                          >
+                            <SelectValue placeholder="미지정">{editLevel || "미지정"}</SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">미지정</SelectItem>
+                            {(fieldDefs.find((f) => f.key === "급수")?.options ?? []).map((o) => (
+                              <SelectItem key={o} value={o}>
+                                {o}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
+
+                {(() => {
+                  const h = history[activeStudent.id];
+                  const currentMonthKey = new Date().toISOString().slice(0, 7);
+                  const thisMonthCount = h?.monthly.find((m) => m.month === currentMonthKey)?.count ?? 0;
+                  const mostRecent = h?.checkedInAt[0];
+                  return (
+                    <div className="flex flex-col gap-1.5">
+                      <span
+                        className={`text-xs font-bold tracking-wide uppercase ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}
+                      >
+                        {Number(currentMonthKey.split("-")[1])}월 출결 기록
+                      </span>
+                      <div
+                        className={`flex flex-col gap-3 rounded-xl p-3 ${
+                          isDark ? "bg-[#0d111a]" : "border border-slate-200 bg-slate-50"
+                        }`}
+                      >
+                        {h ? (
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}>이번 달 출석</p>
+                              <p className={`text-xl font-extrabold ${isDark ? "text-white" : "text-slate-900"}`}>
+                                {thisMonthCount}회
+                                <span className={`ml-1 text-sm font-medium ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}>
+                                  / 총 {h.total}회
+                                </span>
+                              </p>
+                            </div>
+                            <div>
+                              <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}>최근 출석 확인</p>
+                              <p className={`text-sm font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>
+                                {mostRecent ? formatRecentCheckin(mostRecent) : "없음"}
+                              </p>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>불러오는 중...</p>
+                        )}
+
+                        {!backfillOpen ? (
+                          <button
+                            type="button"
+                            onClick={() => setBackfillOpen(true)}
+                            className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
+                              isDark ? "bg-[#1c1f29] text-[#c3c5d9] hover:text-white" : "bg-white text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            <Plus className="size-3.5" />
+                            지난 출결 수동 등록
+                          </button>
+                        ) : (
+                          <div className="flex flex-col gap-2">
+                            <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
+                              관리자가 직접 추가하는 출석은 학부모님께 알림톡이 가지 않아요.
+                            </p>
+                            <div className="grid grid-cols-2 gap-2">
+                              <Input
+                                type="date"
+                                value={backfillDate}
+                                max={todayKstDateString()}
+                                onChange={(e) => setBackfillDate(e.target.value)}
+                                className={
+                                  isDark
+                                    ? "border-[#333b4e] bg-[#0d111a] text-white"
+                                    : "border-slate-200 bg-white text-slate-900"
+                                }
+                              />
+                              <Input
+                                type="time"
+                                value={backfillTime}
+                                onChange={(e) => setBackfillTime(e.target.value)}
+                                className={
+                                  isDark
+                                    ? "border-[#333b4e] bg-[#0d111a] text-white"
+                                    : "border-slate-200 bg-white text-slate-900"
+                                }
+                              />
+                            </div>
+                            {backfillError && <p className="text-xs text-rose-500">{backfillError}</p>}
+                            <div className="flex gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setBackfillOpen(false)}
+                                disabled={backfillSaving}
+                                className="flex-1"
+                              >
+                                취소
+                              </Button>
+                              <Button
+                                type="button"
+                                onClick={addBackfillCheckin}
+                                disabled={backfillSaving || !backfillDate || !backfillTime}
+                                className={`flex-1 text-white ${isDark ? "bg-[#0052ff]" : "bg-blue-600 hover:bg-blue-700"}`}
+                              >
+                                {backfillSaving ? "추가하는 중..." : "추가하기"}
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
 
               <div className="flex flex-col gap-1.5">
                 <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
-                  월별 출결 기록
+                  전체 출결 내역
                 </Label>
                 {history[activeStudent.id] ? (
                   history[activeStudent.id].monthly.length === 0 ? (
@@ -2981,89 +3215,6 @@ export default function AdminClient({
                 )}
               </div>
 
-              <div className="flex flex-col gap-2">
-                {!backfillOpen ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setBackfillOpen(true)}
-                    className="justify-start gap-1.5"
-                  >
-                    <Plus className="size-4" />
-                    지난 날짜 출석 추가
-                  </Button>
-                ) : (
-                  <div
-                    className={`flex flex-col gap-2 rounded-xl p-3 ${
-                      isDark ? "bg-[#0d111a]" : "border border-slate-200 bg-slate-50"
-                    }`}
-                  >
-                    <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
-                      관리자가 직접 추가하는 출석은 학부모님께 알림톡이 가지 않아요.
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <Input
-                        type="date"
-                        value={backfillDate}
-                        max={todayKstDateString()}
-                        onChange={(e) => setBackfillDate(e.target.value)}
-                        className={
-                          isDark
-                            ? "border-[#333b4e] bg-[#0d111a] text-white"
-                            : "border-slate-200 bg-white text-slate-900"
-                        }
-                      />
-                      <Input
-                        type="time"
-                        value={backfillTime}
-                        onChange={(e) => setBackfillTime(e.target.value)}
-                        className={
-                          isDark
-                            ? "border-[#333b4e] bg-[#0d111a] text-white"
-                            : "border-slate-200 bg-white text-slate-900"
-                        }
-                      />
-                    </div>
-                    {backfillError && <p className="text-xs text-rose-500">{backfillError}</p>}
-                    <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setBackfillOpen(false)}
-                        disabled={backfillSaving}
-                        className="flex-1"
-                      >
-                        취소
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={addBackfillCheckin}
-                        disabled={backfillSaving || !backfillDate || !backfillTime}
-                        className={`flex-1 text-white ${isDark ? "bg-[#0052ff]" : "bg-blue-600 hover:bg-blue-700"}`}
-                      >
-                        {backfillSaving ? "추가하는 중..." : "추가하기"}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {canUseAiFeedback(academy) && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => activeStudent && openComposer(activeStudent, "regular_feedback")}
-                  className={
-                    isDark
-                      ? "justify-start gap-1.5 text-[#b7c4ff] hover:bg-[#1c2333] hover:text-white"
-                      : "justify-start gap-1.5 text-blue-600 hover:bg-blue-50"
-                  }
-                >
-                  <Sparkles className="size-4" />
-                  메시지 작성
-                </Button>
-              )}
-
               <Button
                 onClick={saveStudentEdit}
                 disabled={editSaving}
@@ -3107,7 +3258,8 @@ export default function AdminClient({
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
-            </div>
+              </div>
+            </>
           )}
         </SheetContent>
       </Sheet>
