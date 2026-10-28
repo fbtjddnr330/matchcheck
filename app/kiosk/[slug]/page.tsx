@@ -188,9 +188,10 @@ function ChosungPicker({
                   눌러주세요
                 </span>
               </h1>
-              <p className="pt-1 text-xl font-normal text-slate-400 xl:text-2xl">
-                내 이름 첫 글자의 초성을 골라주세요
-              </p>
+              <div className="mt-1 inline-flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-lg font-bold text-rose-400 xl:text-xl">
+                <span className="text-2xl">⚠️</span>
+                <span>신중하게 눌러주세요! 실수로 누르면 -100 포인트</span>
+              </div>
             </div>
 
             <div className="flex max-w-[560px] items-center gap-5 rounded-2xl border border-slate-700/50 bg-gradient-to-r from-[#1b2337]/90 via-[#182035]/80 to-slate-900/70 p-5 shadow-lg backdrop-blur-sm">
