@@ -1060,6 +1060,35 @@ export default function AdminClient({
     }
   }
 
+  useEffect(() => {
+    if (!draggingCheckinId) return;
+    const EDGE = 120;
+    const MAX_SPEED = 18;
+    let clientY = -1;
+    let rafId: number;
+
+    function onDragOver(e: DragEvent) {
+      clientY = e.clientY;
+    }
+    function tick() {
+      if (clientY >= 0) {
+        const h = window.innerHeight;
+        if (clientY < EDGE) {
+          window.scrollBy(0, -MAX_SPEED * (1 - clientY / EDGE));
+        } else if (clientY > h - EDGE) {
+          window.scrollBy(0, MAX_SPEED * (1 - (h - clientY) / EDGE));
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+    window.addEventListener("dragover", onDragOver);
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      window.removeEventListener("dragover", onDragOver);
+      cancelAnimationFrame(rafId);
+    };
+  }, [draggingCheckinId]);
+
   async function moveCheckinTo(
     checkinId: string,
     newerTs: string | null,
