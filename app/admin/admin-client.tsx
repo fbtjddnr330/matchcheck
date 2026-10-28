@@ -1492,6 +1492,17 @@ export default function AdminClient({
     .filter((s) => !checkedToday.has(s.id))
     .sort((a, b) => a.name.localeCompare(b.name, "ko"));
 
+  const sortedDividers = dividers
+    .map((d) => ({ divider: d, index: homePresent.findIndex((p) => p.student.id === d.afterStudentId) }))
+    .filter((x) => x.index !== -1)
+    .sort((a, b) => a.index - b.index);
+  const segmentCountById = new Map<string, number>();
+  sortedDividers.forEach(({ divider, index }, i) => {
+    const start = index + 1;
+    const end = i + 1 < sortedDividers.length ? sortedDividers[i + 1].index + 1 : homePresent.length;
+    segmentCountById.set(divider.id, Math.max(0, end - start));
+  });
+
   const homeSearch = query.trim().toLowerCase();
   const matchesHomeSearch = (s: Student) =>
     !homeSearch || s.name.toLowerCase().includes(homeSearch) || s.phone_last4.includes(homeSearch);
@@ -2441,6 +2452,13 @@ export default function AdminClient({
                           isDark ? "text-gray-400 placeholder:text-gray-600" : "text-slate-500 placeholder:text-slate-400"
                         }`}
                       />
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          isDark ? "bg-[#0052ff]/20 text-[#b7c4ff]" : "bg-blue-50 text-blue-600"
+                        }`}
+                      >
+                        {segmentCountById.get(d.id) ?? 0}명
+                      </span>
                       <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
                       <button
                         type="button"
