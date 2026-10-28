@@ -2512,6 +2512,17 @@ export default function AdminClient({
               isDark ? "text-white placeholder:text-gray-500" : "text-slate-900 placeholder:text-slate-400"
             }`}
           />
+          {query.trim() && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className={`ml-1 flex size-6 shrink-0 items-center justify-center rounded-full ${
+                isDark ? "bg-[#31353f] text-gray-300" : "bg-slate-100 text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
         </div>
         <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
           {(
