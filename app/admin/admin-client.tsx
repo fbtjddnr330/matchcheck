@@ -1147,18 +1147,26 @@ export default function AdminClient({
         setQuickAddError("추가하지 못했어요. 다시 시도해주세요");
         return;
       }
-      setSecondaryCheckins((prev) =>
-        [
-          ...(prev ?? []),
-          {
-            id: data.checkinId,
-            studentId: quickAddStudent.id,
-            studentName: quickAddStudent.name,
-            phoneLast4: quickAddStudent.phone_last4,
-            checkedInAt,
-          },
-        ].sort((a, b) => b.checkedInAt.localeCompare(a.checkedInAt))
-      );
+      if (viewMode === "today") {
+        setTodayCheckins((prev) => [
+          { id: data.checkinId, studentId: quickAddStudent.id, studentName: quickAddStudent.name, checkedInAt },
+          ...prev,
+        ]);
+        setCheckedToday((prev) => new Set(prev).add(quickAddStudent.id));
+      } else {
+        setSecondaryCheckins((prev) =>
+          [
+            ...(prev ?? []),
+            {
+              id: data.checkinId,
+              studentId: quickAddStudent.id,
+              studentName: quickAddStudent.name,
+              phoneLast4: quickAddStudent.phone_last4,
+              checkedInAt,
+            },
+          ].sort((a, b) => b.checkedInAt.localeCompare(a.checkedInAt))
+        );
+      }
       setQuickAddOpen(false);
       setQuickAddStudent(null);
       setQuickAddQuery("");
@@ -1854,19 +1862,35 @@ export default function AdminClient({
                         {s.phone_last4}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      disabled={manualCheckinId === s.id}
-                      onClick={() => {
-                        manualCheckin(s);
-                        setQuery("");
-                      }}
-                      className={`rounded-md px-2.5 py-1 text-xs font-semibold shadow-sm transition-all active:scale-95 disabled:opacity-50 ${
-                        isDark ? "bg-[#0052ff] text-white" : "bg-blue-600 text-white hover:bg-blue-700"
-                      }`}
-                    >
-                      즉시 출석
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickAddOpen(true);
+                          setQuickAddStudent(s);
+                          setQuickAddQuery("");
+                          setQuery("");
+                        }}
+                        className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-all active:scale-95 ${
+                          isDark ? "bg-[#262a34] text-[#c3c5d9] hover:text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        }`}
+                      >
+                        여기서 추가
+                      </button>
+                      <button
+                        type="button"
+                        disabled={manualCheckinId === s.id}
+                        onClick={() => {
+                          manualCheckin(s);
+                          setQuery("");
+                        }}
+                        className={`rounded-md px-2.5 py-1 text-xs font-semibold shadow-sm transition-all active:scale-95 disabled:opacity-50 ${
+                          isDark ? "bg-[#0052ff] text-white" : "bg-blue-600 text-white hover:bg-blue-700"
+                        }`}
+                      >
+                        즉시 출석
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
@@ -1942,7 +1966,7 @@ export default function AdminClient({
         </div>
       </div>
 
-      {viewMode !== "today" && (
+      {
         <div
           className={`sticky z-20 mt-3 pb-1 ${isDark ? "bg-[#0f131c]" : "bg-slate-50"}`}
           style={{ top: "calc(3.5rem + env(safe-area-inset-top))" }}
@@ -2068,7 +2092,7 @@ export default function AdminClient({
             </div>
           )}
         </div>
-      )}
+      }
 
       <div className="mt-1 flex flex-col gap-1 pb-6">
         {viewMode !== "today" ? (
@@ -2464,7 +2488,22 @@ export default function AdminClient({
           </div>
         ) : (
           <>
-            {homePresent.length > 0 &&
+            {quickAddOpen && quickAddStudent ? (
+              <button
+                type="button"
+                onClick={() => insertQuickCheckinAt(null, homePresent[0]?.checkin.checkedInAt ?? null)}
+                disabled={quickAddSaving}
+                className={`my-1 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed text-xs font-bold transition-colors disabled:opacity-40 ${
+                  isDark
+                    ? "border-[#0052ff]/40 text-[#b7c4ff] hover:bg-[#0052ff]/10"
+                    : "border-blue-300 text-blue-600 hover:bg-blue-50"
+                }`}
+              >
+                <Plus className="size-3.5" />
+                {quickAddStudent.name} 여기에 추가
+              </button>
+            ) : (
+              homePresent.length > 0 &&
               !dividers.some((d) => d.afterCheckinId === homePresent[0].checkin.id && d.position === "before") && (
                 <button
                   type="button"
@@ -2481,7 +2520,8 @@ export default function AdminClient({
                     <Plus className="size-2.5" />
                   </span>
                 </button>
-              )}
+              )
+            )}
             {homePresent.map(({ student: s, checkin, checkinCount, checkinOrdinal }, i) => {
             const isExpanded = expandedCheckinId === checkin.id;
             const isFirst = i === 0;
@@ -2664,23 +2704,39 @@ export default function AdminClient({
                     </div>
                   ))}
 
-                <button
-                  type="button"
-                  title="여기에 구분선 추가"
-                  onClick={() => insertDividerAfter(checkin.id)}
-                  className="group/add relative h-2.5 w-full"
-                >
-                  <span
-                    className={`absolute inset-x-1 top-1/2 h-px -translate-y-1/2 transition-colors ${
-                      isDark ? "group-hover/add:bg-[#434656]/60" : "group-hover/add:bg-slate-300"
+                {quickAddOpen && quickAddStudent ? (
+                  <button
+                    type="button"
+                    onClick={() => insertQuickCheckinAt(checkin.checkedInAt, homePresent[i + 1]?.checkin.checkedInAt ?? null)}
+                    disabled={quickAddSaving}
+                    className={`my-1 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed text-xs font-bold transition-colors disabled:opacity-40 ${
+                      isDark
+                        ? "border-[#0052ff]/40 text-[#b7c4ff] hover:bg-[#0052ff]/10"
+                        : "border-blue-300 text-blue-600 hover:bg-blue-50"
                     }`}
-                  />
-                  <span
-                    className={`absolute top-1/2 left-1/2 flex size-4 -translate-x-1/2 -translate-y-1/2 scale-0 items-center justify-center rounded-full bg-[#0052ff] text-white opacity-0 transition-all group-hover/add:scale-100 group-hover/add:opacity-100`}
                   >
-                    <Plus className="size-2.5" />
-                  </span>
-                </button>
+                    <Plus className="size-3.5" />
+                    {quickAddStudent.name} 여기에 추가
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    title="여기에 구분선 추가"
+                    onClick={() => insertDividerAfter(checkin.id)}
+                    className="group/add relative h-2.5 w-full"
+                  >
+                    <span
+                      className={`absolute inset-x-1 top-1/2 h-px -translate-y-1/2 transition-colors ${
+                        isDark ? "group-hover/add:bg-[#434656]/60" : "group-hover/add:bg-slate-300"
+                      }`}
+                    />
+                    <span
+                      className={`absolute top-1/2 left-1/2 flex size-4 -translate-x-1/2 -translate-y-1/2 scale-0 items-center justify-center rounded-full bg-[#0052ff] text-white opacity-0 transition-all group-hover/add:scale-100 group-hover/add:opacity-100`}
+                    >
+                      <Plus className="size-2.5" />
+                    </span>
+                  </button>
+                )}
               </div>
             );
             })}
