@@ -3092,12 +3092,15 @@ export default function AdminClient({
                               <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}>이번 달 출석</p>
                               <p className={`text-xl font-extrabold ${isDark ? "text-white" : "text-slate-900"}`}>
                                 {thisMonthCount}회
-                                <span className={`ml-1 text-sm font-medium ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}>
-                                  / 총 {h.total}회
-                                </span>
                               </p>
                             </div>
                             <div>
+                              <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}>총 출석</p>
+                              <p className={`text-xl font-extrabold ${isDark ? "text-white" : "text-slate-900"}`}>
+                                {h.total}회
+                              </p>
+                            </div>
+                            <div className="col-span-2">
                               <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}>최근 출석 확인</p>
                               <p className={`text-sm font-semibold ${isDark ? "text-white" : "text-slate-900"}`}>
                                 {mostRecent ? formatRecentCheckin(mostRecent) : "없음"}
