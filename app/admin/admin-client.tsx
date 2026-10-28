@@ -39,6 +39,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import {
   Table,
   TableBody,
@@ -2957,9 +2958,28 @@ export default function AdminClient({
                   >
                     <div>
                       <div className="flex items-center justify-between">
-                        <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
-                          학부모 전화번호
-                        </Label>
+                        <div className="flex items-center gap-1">
+                          <Label className={`text-sm font-medium ${isDark ? "text-[#c3c5d9]" : "text-slate-700"}`}>
+                            학부모 전화번호
+                          </Label>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <button
+                                  type="button"
+                                  className={`flex size-3.5 items-center justify-center rounded-full border text-[9px] font-bold ${
+                                    isDark
+                                      ? "border-[#8d90a2] text-[#8d90a2] hover:border-white hover:text-white"
+                                      : "border-slate-400 text-slate-400 hover:border-slate-600 hover:text-slate-600"
+                                  }`}
+                                >
+                                  ?
+                                </button>
+                              }
+                            />
+                            <TooltipContent>구글시트 명단 동기화로 관리돼요</TooltipContent>
+                          </Tooltip>
+                        </div>
                         <span className={`text-xs font-medium ${isDark ? "text-blue-400" : "text-blue-600"}`}>
                           키오스크 뒤 4자리 매칭
                         </span>
@@ -2982,9 +3002,6 @@ export default function AdminClient({
                           )
                         )}
                       </div>
-                      <p className={`mt-1 text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
-                        구글시트 명단 동기화로 관리돼요
-                      </p>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
