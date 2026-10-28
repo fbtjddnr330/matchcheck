@@ -1372,7 +1372,12 @@ export default function AdminClient({
     !homeSearch || s.name.toLowerCase().includes(homeSearch) || s.phone_last4.includes(homeSearch);
   const searchMatches = homeSearch ? homeWaiting.filter((s) => matchesHomeSearch(s)) : [];
 
-  const secondaryList = secondaryCheckins ?? [];
+  const secondaryList = (secondaryCheckins ?? []).filter(
+    (c) =>
+      !homeSearch ||
+      c.studentName.toLowerCase().includes(homeSearch) ||
+      c.phoneLast4.includes(homeSearch)
+  );
   const sortedSecondaryDividers = secondaryDividers
     .map((d) => ({ divider: d, index: secondaryList.findIndex((c) => c.id === d.afterCheckinId) }))
     .filter((x) => x.index !== -1)
@@ -1581,7 +1586,7 @@ export default function AdminClient({
               </button>
             )}
           </div>
-          {homeSearch && (
+          {homeSearch && viewMode === "today" && (
             <div
               className={`absolute top-14 left-0 z-40 flex max-h-56 w-full flex-col gap-1 overflow-y-auto rounded-xl p-2 shadow-2xl ${
                 isDark ? "bg-[#262a34]" : "border border-slate-200 bg-white"
@@ -1795,6 +1800,16 @@ export default function AdminClient({
             >
               <p className={`text-sm ${isDark ? "text-gray-400" : "text-slate-500"}`}>
                 {viewMode === "date" ? "이 날짜엔 출석 기록이 없어요" : "이 요일엔 출석 기록이 없어요"}
+              </p>
+            </div>
+          ) : secondaryList.length === 0 ? (
+            <div
+              className={`my-2 flex flex-col items-center justify-center rounded-2xl p-8 text-center ${
+                isDark ? "bg-[#0a0e17]" : "border border-slate-200 bg-white"
+              }`}
+            >
+              <p className={`text-sm ${isDark ? "text-gray-400" : "text-slate-500"}`}>
+                검색과 일치하는 출석 기록이 없어요
               </p>
             </div>
           ) : (
