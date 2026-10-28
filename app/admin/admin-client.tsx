@@ -214,7 +214,7 @@ function avatarColor(id: string) {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
-type Divider = { id: string; afterStudentId: string | null; label: string };
+type Divider = { id: string; afterCheckinId: string | null; label: string };
 
 type TeamMember = {
   id: string;
@@ -270,7 +270,7 @@ export default function AdminClient({
   const [phone, setPhone] = useState("");
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
-  const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
+  const [expandedCheckinId, setExpandedCheckinId] = useState<string | null>(null);
   const [dividers, setDividers] = useState<Divider[]>([]);
   const todayStr = todayKstDateString();
   const WEEKDAY_FULL = ["일", "월", "화", "수", "목", "금", "토"];
@@ -789,8 +789,24 @@ export default function AdminClient({
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(dividerStorageKey());
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (raw) setDividers(JSON.parse(raw));
+      if (raw) {
+        const parsed: { id: string; label: string; afterStudentId?: string | null; afterCheckinId?: string | null }[] =
+          JSON.parse(raw);
+        // Migrate legacy entries keyed by student id (pre student-dedup-bug fix) to checkin id.
+        const migrated: Divider[] = parsed.map((d) =>
+          d.afterCheckinId !== undefined
+            ? { id: d.id, afterCheckinId: d.afterCheckinId, label: d.label }
+            : {
+                id: d.id,
+                afterCheckinId: d.afterStudentId
+                  ? (todayCheckins.find((c) => c.studentId === d.afterStudentId)?.id ?? null)
+                  : null,
+                label: d.label,
+              }
+        );
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setDividers(migrated);
+      }
     } catch {
       // ignore malformed/missing storage
     }
@@ -884,8 +900,8 @@ export default function AdminClient({
     setSecondaryDividers((prev) => prev.map((d) => (d.id === id ? { ...d, label } : d)));
   }
 
-  function insertDividerAfter(studentId: string | null) {
-    setDividers((prev) => [...prev, { id: crypto.randomUUID(), afterStudentId: studentId, label: "" }]);
+  function insertDividerAfter(checkinId: string | null) {
+    setDividers((prev) => [...prev, { id: crypto.randomUUID(), afterCheckinId: checkinId, label: "" }]);
   }
   function removeDivider(id: string) {
     setDividers((prev) => prev.filter((d) => d.id !== id));
@@ -1480,17 +1496,15 @@ export default function AdminClient({
     else checkinsByStudent.set(c.studentId, [c.checkedInAt]);
   }
 
-  const homePresent = list
-    .filter((s) => checkedToday.has(s.id))
-    .map((s) => {
-      const times = checkinsByStudent.get(s.id) ?? [];
-      return { student: s, checkedInAt: times[0] ?? null, checkinCount: times.length };
+  const homePresent = todayCheckins
+    .map((c) => {
+      const student = list.find((s) => s.id === c.studentId);
+      if (!student) return null;
+      const checkinCount = (checkinsByStudent.get(c.studentId) ?? []).length;
+      return { student, checkin: c, checkinCount };
     })
-    .sort((a, b) => {
-      const ta = a.checkedInAt ? new Date(a.checkedInAt).getTime() : 0;
-      const tb = b.checkedInAt ? new Date(b.checkedInAt).getTime() : 0;
-      return tb - ta;
-    });
+    .filter((x): x is { student: Student; checkin: Checkin; checkinCount: number } => x !== null)
+    .sort((a, b) => new Date(b.checkin.checkedInAt).getTime() - new Date(a.checkin.checkedInAt).getTime());
   const homeWaiting = [...list]
     .filter((s) => !checkedToday.has(s.id))
     .sort((a, b) => a.name.localeCompare(b.name, "ko"));
@@ -1498,9 +1512,9 @@ export default function AdminClient({
   const sortedDividers = dividers
     .map((d) => ({
       divider: d,
-      index: d.afterStudentId === null ? -1 : homePresent.findIndex((p) => p.student.id === d.afterStudentId),
+      index: d.afterCheckinId === null ? -1 : homePresent.findIndex((p) => p.checkin.id === d.afterCheckinId),
     }))
-    .filter((x) => x.divider.afterStudentId === null || x.index !== -1)
+    .filter((x) => x.divider.afterCheckinId === null || x.index !== -1)
     .sort((a, b) => a.index - b.index);
   const segmentCountById = new Map<string, number>();
   sortedDividers.forEach(({ divider, index }, i) => {
@@ -2376,7 +2390,7 @@ export default function AdminClient({
         ) : (
           <>
             {(() => {
-              const topDivider = sortedDividers.find((x) => x.divider.afterStudentId === null)?.divider;
+              const topDivider = sortedDividers.find((x) => x.divider.afterCheckinId === null)?.divider;
               return topDivider ? (
                 <div className="group/divider relative my-1.5 flex items-center gap-2 px-1">
                   <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
@@ -2423,12 +2437,11 @@ export default function AdminClient({
                 </button>
               );
             })()}
-            {homePresent.map(({ student: s, checkedInAt, checkinCount }, i) => {
-            const isExpanded = expandedStudentId === s.id;
-            const checkin = todayCheckins.find((c) => c.studentId === s.id);
+            {homePresent.map(({ student: s, checkin, checkinCount }, i) => {
+            const isExpanded = expandedCheckinId === checkin.id;
             const isFirst = i === 0;
             return (
-              <div key={s.id} className="flex flex-col">
+              <div key={checkin.id} className="flex flex-col">
                 <div
                   onClick={() => startEditStudent(s)}
                   className={`group relative flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 transition-all ${
@@ -2454,9 +2467,7 @@ export default function AdminClient({
                         isFirst ? (isDark ? "text-[#b7c4ff]" : "text-blue-600") : isDark ? "text-gray-500" : "text-slate-400"
                       }`}
                     >
-                      {checkedInAt
-                        ? new Date(checkedInAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
-                        : ""}
+                      {new Date(checkin.checkedInAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}
                     </span>
                     <div
                       className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${avatarColor(s.id).bg} ${avatarColor(s.id).text}`}
@@ -2496,7 +2507,7 @@ export default function AdminClient({
                       title="출결 취소"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setExpandedStudentId(isExpanded ? null : s.id);
+                        setExpandedCheckinId(isExpanded ? null : checkin.id);
                       }}
                       className={`flex items-center justify-center p-1 transition-colors ${
                         isDark ? "text-[#434656] hover:text-rose-400" : "text-slate-300 hover:text-rose-500"
@@ -2522,7 +2533,7 @@ export default function AdminClient({
                       <AlertDialogTrigger
                         render={
                           <button
-                            disabled={!checkin || cancelingCheckinId === checkin.id}
+                            disabled={cancelingCheckinId === checkin.id}
                             className="font-semibold text-rose-500 hover:underline disabled:opacity-50"
                           >
                             체크인 취소
@@ -2538,7 +2549,7 @@ export default function AdminClient({
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                           <AlertDialogCancel>닫기</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => checkin && cancelCheckin(checkin)}>
+                          <AlertDialogAction onClick={() => cancelCheckin(checkin)}>
                             체크인 취소
                           </AlertDialogAction>
                         </AlertDialogFooter>
@@ -2548,7 +2559,7 @@ export default function AdminClient({
                 )}
 
                 {dividers
-                  .filter((d) => d.afterStudentId === s.id)
+                  .filter((d) => d.afterCheckinId === checkin.id)
                   .map((d) => (
                     <div key={d.id} className="group/divider relative my-1.5 flex items-center gap-2 px-1">
                       <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
@@ -2582,7 +2593,7 @@ export default function AdminClient({
                 <button
                   type="button"
                   title="여기에 구분선 추가"
-                  onClick={() => insertDividerAfter(s.id)}
+                  onClick={() => insertDividerAfter(checkin.id)}
                   className="group/add relative h-2.5 w-full"
                 >
                   <span
