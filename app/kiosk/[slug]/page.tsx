@@ -250,9 +250,9 @@ function ChosungPicker({
         <button
           onClick={reset}
           disabled={disabled}
-          className="flex items-center gap-1.5 rounded-xl bg-[#262a34] px-4 py-2.5 text-sm font-bold text-[#c3c5d9] shadow-sm transition-all active:scale-95 active:bg-[#31353f] active:text-white disabled:opacity-40"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-500/30 bg-[#262a34] px-5 py-4 text-lg font-bold text-amber-400 shadow-md transition-all active:scale-95 active:bg-[#31353f] disabled:opacity-40"
         >
-          <span className="text-lg leading-none">←</span>
+          <span className="text-2xl leading-none">←</span>
           초성 다시 선택
         </button>
       </div>
