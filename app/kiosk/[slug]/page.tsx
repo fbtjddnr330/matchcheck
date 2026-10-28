@@ -35,12 +35,14 @@ function ChosungPicker({
   academyName,
   todaySummary,
   onPendingStudent,
+  onOpenStatus,
   disabled,
 }: {
   roster: Student[];
   academyName: string | null;
   todaySummary: { count: number; lastName: string | null } | null;
   onPendingStudent: (student: Student) => void;
+  onOpenStatus: () => void;
   disabled: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -98,16 +100,19 @@ function ChosungPicker({
                 {c}
               </button>
             ))}
-            <div className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl border border-emerald-500/20 bg-[#262a34] shadow-md">
-              <span className="flex items-center gap-1 text-[9px] font-bold tracking-wide text-emerald-400 uppercase">
-                <span className="size-1 animate-pulse rounded-full bg-emerald-400" />
+            <button
+              onClick={onOpenStatus}
+              className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl border border-amber-500/20 bg-[#262a34] shadow-md transition-all duration-100 active:scale-95 active:bg-[#31353f]"
+            >
+              <span className="flex items-center gap-1 text-[9px] font-bold tracking-wide text-amber-400 uppercase">
+                <span className="size-1 animate-pulse rounded-full bg-amber-400" />
                 실시간
               </span>
               <span className="text-2xl leading-none font-black text-white sm:text-3xl">
                 {todaySummary?.count ?? 0}
               </span>
               <span className="text-[11px] font-bold leading-none text-[#c3c5d9]">명 출석</span>
-            </div>
+            </button>
             <button
               onClick={() => setViewAll(true)}
               disabled={disabled}
@@ -222,16 +227,19 @@ function ChosungPicker({
                     {c}
                   </button>
                 ))}
-                <div className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-[#19291f] to-[#132019] shadow-md">
-                  <span className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-emerald-400 uppercase xl:text-sm">
-                    <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+                <button
+                  onClick={onOpenStatus}
+                  className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-amber-500/30 bg-gradient-to-b from-[#2a2338] to-[#1f1a2c] shadow-md transition-all duration-100 active:scale-95"
+                >
+                  <span className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-amber-400 uppercase xl:text-sm">
+                    <span className="size-1.5 animate-pulse rounded-full bg-amber-400" />
                     실시간
                   </span>
                   <span className="text-4xl leading-none font-black text-white xl:text-5xl">
                     {todaySummary?.count ?? 0}
                   </span>
                   <span className="text-sm font-bold tracking-wider text-slate-300 xl:text-base">명 출석</span>
-                </div>
+                </button>
                 <button
                   onClick={() => setViewAll(true)}
                   disabled={disabled}
@@ -325,6 +333,10 @@ export default function KioskPage() {
   const [todaySummary, setTodaySummary] = useState<{ count: number; lastName: string | null } | null>(
     null
   );
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [statusList, setStatusList] = useState<
+    { checkedInAt: string; name: string }[] | null
+  >(null);
   const autoSubmitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -372,11 +384,12 @@ export default function KioskPage() {
     fetch(`/api/kiosk/${slug}/today`)
       .then((r) => r.json())
       .then((d) => {
-        const checkins: { name: string }[] = d.checkins ?? [];
+        const checkins: { checkedInAt: string; name: string }[] = d.checkins ?? [];
         setTodaySummary({
           count: checkins.length,
           lastName: checkins.length > 0 ? checkins[checkins.length - 1].name : null,
         });
+        setStatusList([...checkins].reverse());
       })
       .catch(() => {});
   }
@@ -388,6 +401,14 @@ export default function KioskPage() {
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkinMode, slug]);
+
+  useEffect(() => {
+    if (!statusOpen) return;
+    loadTodaySummary();
+    const t = setInterval(loadTodaySummary, 10_000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusOpen]);
 
   function flashToast(next: Toast) {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -773,6 +794,7 @@ export default function KioskPage() {
                 onPendingStudent={(student) =>
                   setModal({ type: "confirm_single", student, last4: "" })
                 }
+                onOpenStatus={() => setStatusOpen(true)}
                 disabled={loading}
               />
             )}
@@ -850,6 +872,52 @@ export default function KioskPage() {
           </div>
         )}
       </div>
+
+      {statusOpen && (
+        <div className="fixed inset-0 z-40 flex flex-col bg-[#0a0e17] p-6 sm:p-10">
+          <div className="flex w-full items-center justify-between pb-6">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-semibold tracking-wide text-amber-400 uppercase">
+                <span className="size-2 animate-pulse rounded-full bg-amber-400" />
+                실시간 출석 현황
+              </div>
+              <div className="mt-1 text-5xl font-black text-white sm:text-6xl">
+                오늘 {todaySummary?.count ?? 0}명 출석
+              </div>
+            </div>
+            <button
+              onClick={() => setStatusOpen(false)}
+              className="flex h-16 items-center gap-2 rounded-2xl bg-[#262a34] px-6 text-xl font-bold text-[#c3c5d9] shadow-sm transition-all active:scale-95 active:bg-[#31353f] active:text-white"
+            >
+              <span className="text-2xl leading-none">✕</span>
+              닫기
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto rounded-3xl border border-[#232736] bg-[#131722] p-4 sm:p-6">
+            {statusList === null ? (
+              <p className="py-10 text-center text-base text-[#8d90a2]">불러오는 중...</p>
+            ) : statusList.length === 0 ? (
+              <p className="py-10 text-center text-base text-[#8d90a2]">
+                아직 오늘 출석한 원생이 없어요
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {statusList.map((c, i) => (
+                  <div
+                    key={`${c.name}-${c.checkedInAt}-${i}`}
+                    className="flex items-center justify-between rounded-xl bg-[#1c1f29] px-4 py-3.5"
+                  >
+                    <span className="truncate text-lg font-bold text-white">{c.name}</span>
+                    <span className="shrink-0 font-mono text-sm font-semibold text-[#8d90a2]">
+                      {formatTime(c.checkedInAt)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {modal && (
         <div
