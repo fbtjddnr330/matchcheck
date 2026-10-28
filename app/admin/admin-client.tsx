@@ -290,6 +290,13 @@ export default function AdminClient({
 
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
   const [backfillOpen, setBackfillOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [quickAddQuery, setQuickAddQuery] = useState("");
+  const [quickAddStudent, setQuickAddStudent] = useState<Student | null>(null);
+  const [quickAddDate, setQuickAddDate] = useState("");
+  const [quickAddTime, setQuickAddTime] = useState("");
+  const [quickAddSaving, setQuickAddSaving] = useState(false);
+  const [quickAddError, setQuickAddError] = useState<string | null>(null);
   const [backfillDate, setBackfillDate] = useState("");
   const [backfillTime, setBackfillTime] = useState("");
   const [backfillSaving, setBackfillSaving] = useState(false);
@@ -752,9 +759,15 @@ export default function AdminClient({
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setQuickAddOpen(false);
+    setQuickAddStudent(null);
+    setQuickAddQuery("");
+    setQuickAddDate("");
+    setQuickAddTime("");
+    setQuickAddError(null);
     try {
       const raw = window.localStorage.getItem(secondaryDividerStorageKey());
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSecondaryDividers(raw ? JSON.parse(raw) : []);
     } catch {
       setSecondaryDividers([]);
@@ -979,6 +992,46 @@ export default function AdminClient({
       setBackfillError("추가하지 못했어요. 다시 시도해주세요");
     } finally {
       setBackfillSaving(false);
+    }
+  }
+
+  async function addQuickCheckin() {
+    if (!quickAddStudent || !quickAddDate || !quickAddTime) return;
+    setQuickAddSaving(true);
+    setQuickAddError(null);
+    try {
+      const checkedInAt = kstWallClockToIso(quickAddDate, quickAddTime);
+      const res = await fetch(`/api/admin/students/${quickAddStudent.id}/checkins`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ checkedInAt }),
+      });
+      const data = await res.json();
+      if (data.status !== "single") {
+        setQuickAddError("추가하지 못했어요. 날짜/시간을 확인해주세요");
+        return;
+      }
+      setSecondaryCheckins((prev) =>
+        [
+          ...(prev ?? []),
+          {
+            id: data.checkinId,
+            studentId: quickAddStudent.id,
+            studentName: quickAddStudent.name,
+            phoneLast4: quickAddStudent.phone_last4,
+            checkedInAt,
+          },
+        ].sort((a, b) => b.checkedInAt.localeCompare(a.checkedInAt))
+      );
+      setQuickAddOpen(false);
+      setQuickAddQuery("");
+      setQuickAddStudent(null);
+      setQuickAddDate("");
+      setQuickAddTime("");
+    } catch {
+      setQuickAddError("추가하지 못했어요. 다시 시도해주세요");
+    } finally {
+      setQuickAddSaving(false);
     }
   }
 
@@ -1587,6 +1640,148 @@ export default function AdminClient({
           />
         </div>
       </div>
+
+      {viewMode !== "today" && (
+        <div className="mt-3">
+          {!quickAddOpen ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQuickAddOpen(true);
+                if (viewMode === "date") setQuickAddDate(viewDate);
+              }}
+              className={`flex h-9 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-colors ${
+                isDark ? "bg-[#181b25] text-[#c3c5d9] hover:text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              <Plus className="size-4" />
+              빠진 출석 여기서 바로 추가
+            </button>
+          ) : (
+            <div
+              className={`flex flex-col gap-2 rounded-xl p-3 ${
+                isDark ? "bg-[#181b25]" : "border border-slate-200 bg-white"
+              }`}
+            >
+              {quickAddStudent ? (
+                <div
+                  className={`flex items-center justify-between rounded-lg px-3 py-2 ${
+                    isDark ? "bg-[#0d111a]" : "bg-slate-50"
+                  }`}
+                >
+                  <span className={`text-sm font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
+                    {quickAddStudent.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickAddStudent(null);
+                      setQuickAddQuery("");
+                    }}
+                    className={isDark ? "text-[#8d90a2] hover:text-white" : "text-slate-400 hover:text-slate-900"}
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="relative">
+                  <Input
+                    value={quickAddQuery}
+                    onChange={(e) => setQuickAddQuery(e.target.value)}
+                    placeholder="학생 이름 또는 뒷번호 검색"
+                    className={
+                      isDark
+                        ? "border-[#333b4e] bg-[#0d111a] text-white placeholder:text-[#8d90a2]"
+                        : "border-slate-200 bg-white text-slate-900"
+                    }
+                  />
+                  {quickAddQuery.trim() && (
+                    <div
+                      className={`absolute z-10 mt-1 flex max-h-48 w-full flex-col gap-0.5 overflow-y-auto rounded-xl p-1 shadow-lg ${
+                        isDark ? "bg-[#0d111a]" : "border border-slate-200 bg-white"
+                      }`}
+                    >
+                      {list
+                        .filter(
+                          (s) =>
+                            s.name.toLowerCase().includes(quickAddQuery.trim().toLowerCase()) ||
+                            s.phone_last4.includes(quickAddQuery.trim())
+                        )
+                        .slice(0, 6)
+                        .map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => {
+                              setQuickAddStudent(s);
+                              setQuickAddQuery("");
+                            }}
+                            className={`flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm ${
+                              isDark ? "text-white hover:bg-[#181b25]" : "text-slate-900 hover:bg-slate-50"
+                            }`}
+                          >
+                            <span className="font-bold">{s.name}</span>
+                            <span className={`font-mono text-xs ${isDark ? "text-gray-500" : "text-slate-400"}`}>
+                              {s.phone_last4}
+                            </span>
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  type="date"
+                  value={quickAddDate}
+                  max={todayKstDateString()}
+                  onChange={(e) => setQuickAddDate(e.target.value)}
+                  className={
+                    isDark
+                      ? "border-[#333b4e] bg-[#0d111a] text-white"
+                      : "border-slate-200 bg-white text-slate-900"
+                  }
+                />
+                <Input
+                  type="time"
+                  value={quickAddTime}
+                  onChange={(e) => setQuickAddTime(e.target.value)}
+                  className={
+                    isDark
+                      ? "border-[#333b4e] bg-[#0d111a] text-white"
+                      : "border-slate-200 bg-white text-slate-900"
+                  }
+                />
+              </div>
+              {quickAddError && <p className="text-xs text-rose-500">{quickAddError}</p>}
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setQuickAddOpen(false);
+                    setQuickAddStudent(null);
+                    setQuickAddQuery("");
+                    setQuickAddError(null);
+                  }}
+                  disabled={quickAddSaving}
+                  className="flex-1"
+                >
+                  취소
+                </Button>
+                <Button
+                  type="button"
+                  onClick={addQuickCheckin}
+                  disabled={quickAddSaving || !quickAddStudent || !quickAddDate || !quickAddTime}
+                  className={`flex-1 text-white ${isDark ? "bg-[#0052ff]" : "bg-blue-600 hover:bg-blue-700"}`}
+                >
+                  {quickAddSaving ? "추가하는 중..." : "추가하기"}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="mt-1 flex flex-col gap-1 pb-6">
         {viewMode !== "today" ? (
