@@ -213,7 +213,7 @@ function avatarColor(id: string) {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
-type Divider = { id: string; afterStudentId: string; label: string };
+type Divider = { id: string; afterStudentId: string | null; label: string };
 
 type TeamMember = {
   id: string;
@@ -287,7 +287,9 @@ export default function AdminClient({
   const [reassigningCheckinId, setReassigningCheckinId] = useState<string | null>(null);
   const [reassignQuery, setReassignQuery] = useState("");
   const [reassignSaving, setReassignSaving] = useState(false);
-  const [secondaryDividers, setSecondaryDividers] = useState<{ id: string; afterCheckinId: string; label: string }[]>(
+  const [secondaryDividers, setSecondaryDividers] = useState<
+    { id: string; afterCheckinId: string | null; label: string }[]
+  >(
     []
   );
   const [activeTab, setActiveTab] = useState<"home" | "roster" | "settings">("home");
@@ -868,7 +870,7 @@ export default function AdminClient({
     }
   }
 
-  function insertSecondaryDividerAfter(checkinId: string) {
+  function insertSecondaryDividerAfter(checkinId: string | null) {
     setSecondaryDividers((prev) => [
       ...prev,
       { id: crypto.randomUUID(), afterCheckinId: checkinId, label: "" },
@@ -881,7 +883,7 @@ export default function AdminClient({
     setSecondaryDividers((prev) => prev.map((d) => (d.id === id ? { ...d, label } : d)));
   }
 
-  function insertDividerAfter(studentId: string) {
+  function insertDividerAfter(studentId: string | null) {
     setDividers((prev) => [...prev, { id: crypto.randomUUID(), afterStudentId: studentId, label: "" }]);
   }
   function removeDivider(id: string) {
@@ -1493,8 +1495,11 @@ export default function AdminClient({
     .sort((a, b) => a.name.localeCompare(b.name, "ko"));
 
   const sortedDividers = dividers
-    .map((d) => ({ divider: d, index: homePresent.findIndex((p) => p.student.id === d.afterStudentId) }))
-    .filter((x) => x.index !== -1)
+    .map((d) => ({
+      divider: d,
+      index: d.afterStudentId === null ? -1 : homePresent.findIndex((p) => p.student.id === d.afterStudentId),
+    }))
+    .filter((x) => x.divider.afterStudentId === null || x.index !== -1)
     .sort((a, b) => a.index - b.index);
   const segmentCountById = new Map<string, number>();
   sortedDividers.forEach(({ divider, index }, i) => {
@@ -1521,8 +1526,11 @@ export default function AdminClient({
       c.phoneLast4.includes(homeSearch)
   );
   const sortedSecondaryDividers = secondaryDividers
-    .map((d) => ({ divider: d, index: secondaryList.findIndex((c) => c.id === d.afterCheckinId) }))
-    .filter((x) => x.index !== -1)
+    .map((d) => ({
+      divider: d,
+      index: d.afterCheckinId === null ? -1 : secondaryList.findIndex((c) => c.id === d.afterCheckinId),
+    }))
+    .filter((x) => x.divider.afterCheckinId === null || x.index !== -1)
     .sort((a, b) => a.index - b.index);
   const secondarySegmentCountById = new Map<string, number>();
   sortedSecondaryDividers.forEach(({ divider, index }, i) => {
@@ -2042,6 +2050,56 @@ export default function AdminClient({
                   여기로 이동
                 </div>
               )}
+              {!draggingCheckinId && !(quickAddOpen && quickAddStudent) && (() => {
+                const topSecondaryDivider = sortedSecondaryDividers.find(
+                  (x) => x.divider.afterCheckinId === null
+                )?.divider;
+                return topSecondaryDivider ? (
+                  <div className="group/divider relative my-1.5 flex items-center gap-2 px-1">
+                    <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
+                    <input
+                      value={topSecondaryDivider.label}
+                      onChange={(e) => renameSecondaryDivider(topSecondaryDivider.id, e.target.value)}
+                      placeholder="구간 이름"
+                      className={`w-32 shrink-0 bg-transparent text-center text-[11px] font-semibold outline-none placeholder:font-normal ${
+                        isDark ? "text-gray-400 placeholder:text-gray-600" : "text-slate-500 placeholder:text-slate-400"
+                      }`}
+                    />
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                        isDark ? "bg-[#0052ff]/20 text-[#b7c4ff]" : "bg-blue-50 text-blue-600"
+                      }`}
+                    >
+                      {secondarySegmentCountById.get(topSecondaryDivider.id) ?? 0}명
+                    </span>
+                    <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
+                    <button
+                      type="button"
+                      title="구분선 삭제"
+                      onClick={() => removeSecondaryDivider(topSecondaryDivider.id)}
+                      className="shrink-0 text-rose-400/60 transition-colors hover:text-rose-400"
+                    >
+                      <X className="size-3.5 text-rose-400" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    title="여기에 구분선 추가"
+                    onClick={() => insertSecondaryDividerAfter(null)}
+                    className="group/add relative h-2.5 w-full"
+                  >
+                    <span
+                      className={`absolute inset-x-1 top-1/2 h-px -translate-y-1/2 transition-colors ${
+                        isDark ? "group-hover/add:bg-[#434656]/60" : "group-hover/add:bg-slate-300"
+                      }`}
+                    />
+                    <span className="absolute top-1/2 left-1/2 flex size-4 -translate-x-1/2 -translate-y-1/2 scale-0 items-center justify-center rounded-full bg-[#0052ff] text-white opacity-0 transition-all group-hover/add:scale-100 group-hover/add:opacity-100">
+                      <Plus className="size-2.5" />
+                    </span>
+                  </button>
+                );
+              })()}
               {secondaryList.map((c, i) => (
               <div key={c.id} className="flex flex-col">
                 <div
@@ -2316,19 +2374,54 @@ export default function AdminClient({
           </div>
         ) : (
           <>
-            {sortedDividers.length > 0 && (
-              <div className="relative my-1.5 flex items-center gap-2 px-1">
-                <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
-                <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    isDark ? "bg-[#0052ff]/20 text-[#b7c4ff]" : "bg-blue-50 text-blue-600"
-                  }`}
+            {(() => {
+              const topDivider = sortedDividers.find((x) => x.divider.afterStudentId === null)?.divider;
+              return topDivider ? (
+                <div className="group/divider relative my-1.5 flex items-center gap-2 px-1">
+                  <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
+                  <input
+                    value={topDivider.label}
+                    onChange={(e) => renameDivider(topDivider.id, e.target.value)}
+                    placeholder="구간 이름"
+                    className={`w-40 shrink-0 bg-transparent text-center text-[11px] font-semibold outline-none placeholder:font-normal ${
+                      isDark ? "text-gray-400 placeholder:text-gray-600" : "text-slate-500 placeholder:text-slate-400"
+                    }`}
+                  />
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      isDark ? "bg-[#0052ff]/20 text-[#b7c4ff]" : "bg-blue-50 text-blue-600"
+                    }`}
+                  >
+                    {segmentCountById.get(topDivider.id) ?? 0}명
+                  </span>
+                  <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
+                  <button
+                    type="button"
+                    title="구분선 삭제"
+                    onClick={() => removeDivider(topDivider.id)}
+                    className="shrink-0 text-rose-400/60 transition-colors hover:text-rose-400"
+                  >
+                    <X className="size-3.5 text-rose-400" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  title="여기에 구분선 추가"
+                  onClick={() => insertDividerAfter(null)}
+                  className="group/add relative h-2.5 w-full"
                 >
-                  {sortedDividers[0].index + 1}명
-                </span>
-                <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
-              </div>
-            )}
+                  <span
+                    className={`absolute inset-x-1 top-1/2 h-px -translate-y-1/2 transition-colors ${
+                      isDark ? "group-hover/add:bg-[#434656]/60" : "group-hover/add:bg-slate-300"
+                    }`}
+                  />
+                  <span className="absolute top-1/2 left-1/2 flex size-4 -translate-x-1/2 -translate-y-1/2 scale-0 items-center justify-center rounded-full bg-[#0052ff] text-white opacity-0 transition-all group-hover/add:scale-100 group-hover/add:opacity-100">
+                    <Plus className="size-2.5" />
+                  </span>
+                </button>
+              );
+            })()}
             {homePresent.map(({ student: s, checkedInAt, checkinCount }, i) => {
             const isExpanded = expandedStudentId === s.id;
             const checkin = todayCheckins.find((c) => c.studentId === s.id);
