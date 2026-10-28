@@ -98,14 +98,16 @@ function ChosungPicker({
                 {c}
               </button>
             ))}
-            <button
-              onClick={reset}
-              disabled={disabled}
-              className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl border border-amber-500/20 bg-[#262a34] text-amber-400 shadow-md transition-all duration-100 active:scale-95 active:bg-[#31353f] active:text-amber-300 disabled:opacity-40"
-            >
-              <span className="text-xl leading-none">⌫</span>
-              <span className="text-xs font-bold leading-none text-[#c3c5d9]">지움</span>
-            </button>
+            <div className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl border border-emerald-500/20 bg-[#262a34] shadow-md">
+              <span className="flex items-center gap-1 text-[9px] font-bold tracking-wide text-emerald-400 uppercase">
+                <span className="size-1 animate-pulse rounded-full bg-emerald-400" />
+                실시간
+              </span>
+              <span className="text-2xl leading-none font-black text-white sm:text-3xl">
+                {todaySummary?.count ?? 0}
+              </span>
+              <span className="text-[11px] font-bold leading-none text-[#c3c5d9]">명 출석</span>
+            </div>
             <button
               onClick={() => setViewAll(true)}
               disabled={disabled}
@@ -220,14 +222,16 @@ function ChosungPicker({
                     {c}
                   </button>
                 ))}
-                <button
-                  onClick={reset}
-                  disabled={disabled}
-                  className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-amber-500/30 bg-gradient-to-b from-[#2a2338] to-[#1f1a2c] text-amber-400 shadow-md transition-all duration-100 active:scale-95 disabled:opacity-40"
-                >
-                  <span className="text-3xl leading-none xl:text-4xl">⌫</span>
-                  <span className="text-sm font-bold tracking-wider text-slate-300 xl:text-base">지움</span>
-                </button>
+                <div className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-[#19291f] to-[#132019] shadow-md">
+                  <span className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-emerald-400 uppercase xl:text-sm">
+                    <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+                    실시간
+                  </span>
+                  <span className="text-4xl leading-none font-black text-white xl:text-5xl">
+                    {todaySummary?.count ?? 0}
+                  </span>
+                  <span className="text-sm font-bold tracking-wider text-slate-300 xl:text-base">명 출석</span>
+                </div>
                 <button
                   onClick={() => setViewAll(true)}
                   disabled={disabled}
