@@ -2311,7 +2311,8 @@ export default function AdminClient({
             return (
               <div key={s.id} className="flex flex-col">
                 <div
-                  className={`group relative flex items-center justify-between rounded-xl px-3.5 py-2.5 transition-all ${
+                  onClick={() => startEditStudent(s)}
+                  className={`group relative flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 transition-all ${
                     isFirst
                       ? isDark
                         ? "bg-[#181b25] shadow-sm"
@@ -2374,7 +2375,10 @@ export default function AdminClient({
                     <button
                       type="button"
                       title="출결 취소"
-                      onClick={() => setExpandedStudentId(isExpanded ? null : s.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setExpandedStudentId(isExpanded ? null : s.id);
+                      }}
                       className={`flex items-center justify-center p-1 transition-colors ${
                         isDark ? "text-[#434656] hover:text-rose-400" : "text-slate-300 hover:text-rose-500"
                       }`}
