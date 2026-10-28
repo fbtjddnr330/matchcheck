@@ -176,6 +176,11 @@ const AVATAR_COLORS = [
   { bg: "bg-indigo-500/20", text: "text-indigo-400" },
 ];
 
+const KST_DAY_FORMATTER = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", day: "numeric" });
+function kstDayOfMonth(iso: string): number {
+  return Number(KST_DAY_FORMATTER.format(new Date(iso)));
+}
+
 function computeGapTimestamp(newerTs: string | null, olderTs: string | null): string {
   let targetMs: number;
   if (newerTs && olderTs) targetMs = (new Date(newerTs).getTime() + new Date(olderTs).getTime()) / 2;
@@ -2935,17 +2940,27 @@ export default function AdminClient({
                         <span>총 출석</span>
                         <span>{history[activeStudent.id].total}회</span>
                       </div>
-                      {history[activeStudent.id].monthly.map((m) => (
-                        <div
-                          key={m.month}
-                          className={`flex items-center justify-between rounded-lg px-2 py-1.5 text-sm ${
-                            isDark ? "text-white" : "text-slate-900"
-                          }`}
-                        >
-                          <span>{m.month.replace("-", "년 ")}월</span>
-                          <span className={isDark ? "text-[#8d90a2]" : "text-slate-500"}>{m.count}회</span>
-                        </div>
-                      ))}
+                      {history[activeStudent.id].monthly.map((m) => {
+                        const days = history[activeStudent.id].checkedInAt
+                          .filter((iso) => iso.slice(0, 7) === m.month)
+                          .map(kstDayOfMonth)
+                          .sort((a, b) => a - b);
+                        return (
+                          <div key={m.month} className="rounded-lg px-2 py-1.5">
+                            <div
+                              className={`flex items-center justify-between text-sm ${
+                                isDark ? "text-white" : "text-slate-900"
+                              }`}
+                            >
+                              <span>{m.month.replace("-", "년 ")}월</span>
+                              <span className={isDark ? "text-[#8d90a2]" : "text-slate-500"}>{m.count}회</span>
+                            </div>
+                            <p className={`mt-0.5 text-[11px] ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
+                              {days.map((d) => `${d}일`).join(", ")}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
                   )
                 ) : (
