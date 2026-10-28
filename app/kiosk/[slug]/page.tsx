@@ -30,6 +30,22 @@ function formatTime(iso: string) {
   });
 }
 
+const AVATAR_COLORS = [
+  { bg: "bg-blue-500/20", text: "text-blue-400" },
+  { bg: "bg-purple-500/20", text: "text-purple-400" },
+  { bg: "bg-pink-500/20", text: "text-pink-400" },
+  { bg: "bg-amber-500/20", text: "text-amber-400" },
+  { bg: "bg-emerald-500/20", text: "text-emerald-400" },
+  { bg: "bg-cyan-500/20", text: "text-cyan-400" },
+  { bg: "bg-rose-500/20", text: "text-rose-400" },
+  { bg: "bg-indigo-500/20", text: "text-indigo-400" },
+];
+function avatarColor(name: string) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+}
+
 function ChosungPicker({
   roster,
   academyName,
@@ -106,7 +122,7 @@ function ChosungPicker({
             >
               <span className="flex items-center gap-1 text-[9px] font-bold tracking-wide text-amber-400 uppercase">
                 <span className="size-1 animate-pulse rounded-full bg-amber-400" />
-                실시간
+                오늘
               </span>
               <span className="text-2xl leading-none font-black text-white sm:text-3xl">
                 {todaySummary?.count ?? 0}
@@ -233,7 +249,7 @@ function ChosungPicker({
                 >
                   <span className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-amber-400 uppercase xl:text-sm">
                     <span className="size-1.5 animate-pulse rounded-full bg-amber-400" />
-                    실시간
+                    오늘
                   </span>
                   <span className="text-4xl leading-none font-black text-white xl:text-5xl">
                     {todaySummary?.count ?? 0}
@@ -901,18 +917,39 @@ export default function KioskPage() {
                 아직 오늘 출석한 원생이 없어요
               </p>
             ) : (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                {statusList.map((c, i) => (
-                  <div
-                    key={`${c.name}-${c.checkedInAt}-${i}`}
-                    className="flex items-center justify-between rounded-xl bg-[#1c1f29] px-4 py-3.5"
-                  >
-                    <span className="truncate text-lg font-bold text-white">{c.name}</span>
-                    <span className="shrink-0 font-mono text-sm font-semibold text-[#8d90a2]">
-                      {formatTime(c.checkedInAt)}
-                    </span>
-                  </div>
-                ))}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                {statusList.map((c, i) => {
+                  const color = avatarColor(c.name);
+                  const isFirst = i === 0;
+                  return (
+                    <div
+                      key={`${c.name}-${c.checkedInAt}-${i}`}
+                      className={`relative flex items-center gap-3 overflow-hidden rounded-xl px-4 py-3.5 ${
+                        isFirst ? "bg-[#1b2337] ring-1 ring-amber-400/40" : "bg-[#1c1f29]"
+                      }`}
+                    >
+                      {isFirst && <div className="absolute inset-y-0 left-0 w-1 bg-amber-400" />}
+                      <div
+                        className={`flex size-10 shrink-0 items-center justify-center rounded-full text-base font-bold ${color.bg} ${color.text}`}
+                      >
+                        {c.name[0]}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate text-lg font-bold text-white">{c.name}</span>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-0.5">
+                        {isFirst && (
+                          <span className="rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-400">
+                            방금
+                          </span>
+                        )}
+                        <span className="font-mono text-sm font-semibold text-[#8d90a2]">
+                          {formatTime(c.checkedInAt)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
