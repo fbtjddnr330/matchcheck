@@ -2175,7 +2175,7 @@ export default function AdminClient({
                       <input
                         value={d.label}
                         onChange={(e) => renameSecondaryDivider(d.id, e.target.value)}
-                        placeholder="구간 이름 (예: 4시부)"
+                        placeholder="구간 이름"
                         className={`w-32 shrink-0 bg-transparent text-center text-[11px] font-semibold outline-none placeholder:font-normal ${
                           isDark ? "text-gray-400 placeholder:text-gray-600" : "text-slate-500 placeholder:text-slate-400"
                         }`}
@@ -2315,7 +2315,21 @@ export default function AdminClient({
             </div>
           </div>
         ) : (
-          homePresent.map(({ student: s, checkedInAt, checkinCount }, i) => {
+          <>
+            {sortedDividers.length > 0 && (
+              <div className="relative my-1.5 flex items-center gap-2 px-1">
+                <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                    isDark ? "bg-[#0052ff]/20 text-[#b7c4ff]" : "bg-blue-50 text-blue-600"
+                  }`}
+                >
+                  {sortedDividers[0].index + 1}명
+                </span>
+                <div className={`h-px flex-1 ${isDark ? "bg-[#434656]/60" : "bg-slate-300"}`} />
+              </div>
+            )}
+            {homePresent.map(({ student: s, checkedInAt, checkinCount }, i) => {
             const isExpanded = expandedStudentId === s.id;
             const checkin = todayCheckins.find((c) => c.studentId === s.id);
             const isFirst = i === 0;
@@ -2447,7 +2461,7 @@ export default function AdminClient({
                       <input
                         value={d.label}
                         onChange={(e) => renameDivider(d.id, e.target.value)}
-                        placeholder="구간 이름 (예: 7시반 타임)"
+                        placeholder="구간 이름"
                         className={`w-40 shrink-0 bg-transparent text-center text-[11px] font-semibold outline-none placeholder:font-normal ${
                           isDark ? "text-gray-400 placeholder:text-gray-600" : "text-slate-500 placeholder:text-slate-400"
                         }`}
@@ -2490,7 +2504,8 @@ export default function AdminClient({
                 </button>
               </div>
             );
-          })
+            })}
+          </>
         )}
       </div>
 
