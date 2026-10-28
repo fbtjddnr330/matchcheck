@@ -16,6 +16,7 @@ import {
   Phone,
   Plus,
   GripVertical,
+  Pencil,
   RotateCcw,
   Search,
   Settings2,
@@ -261,6 +262,9 @@ export default function AdminClient({
   const [draggingCheckinId, setDraggingCheckinId] = useState<string | null>(null);
   const [dragOverGapId, setDragOverGapId] = useState<string | null>(null);
   const [dragSaving, setDragSaving] = useState(false);
+  const [reassigningCheckinId, setReassigningCheckinId] = useState<string | null>(null);
+  const [reassignQuery, setReassignQuery] = useState("");
+  const [reassignSaving, setReassignSaving] = useState(false);
   const [secondaryDividers, setSecondaryDividers] = useState<{ id: string; afterCheckinId: string; label: string }[]>(
     []
   );
@@ -777,6 +781,8 @@ export default function AdminClient({
     setQuickAddError(null);
     setDraggingCheckinId(null);
     setDragOverGapId(null);
+    setReassigningCheckinId(null);
+    setReassignQuery("");
     try {
       const raw = window.localStorage.getItem(secondaryDividerStorageKey());
       setSecondaryDividers(raw ? JSON.parse(raw) : []);
@@ -1078,6 +1084,30 @@ export default function AdminClient({
       setDragSaving(false);
       setDraggingCheckinId(null);
       setDragOverGapId(null);
+    }
+  }
+
+  async function reassignCheckinStudent(checkinId: string, student: Student) {
+    setReassignSaving(true);
+    try {
+      const res = await fetch(`/api/admin/checkins/${checkinId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId: student.id }),
+      });
+      const data = await res.json();
+      if (data.status !== "ok") return;
+      setSecondaryCheckins((prev) =>
+        (prev ?? []).map((c) =>
+          c.id === checkinId
+            ? { ...c, studentId: student.id, studentName: student.name, phoneLast4: student.phone_last4 }
+            : c
+        )
+      );
+      setReassigningCheckinId(null);
+      setReassignQuery("");
+    } finally {
+      setReassignSaving(false);
     }
   }
 
@@ -1974,18 +2004,93 @@ export default function AdminClient({
                       {c.phoneLast4}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    title="체크인 취소"
-                    disabled={cancelingSecondaryId === c.id}
-                    onClick={() => cancelSecondaryCheckin(c.id)}
-                    className={`flex shrink-0 items-center justify-center p-1 transition-colors disabled:opacity-40 ${
-                      isDark ? "text-[#434656] hover:text-rose-400" : "text-slate-300 hover:text-rose-500"
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      title="원생 변경"
+                      onClick={() => {
+                        setReassigningCheckinId(reassigningCheckinId === c.id ? null : c.id);
+                        setReassignQuery("");
+                      }}
+                      className={`flex items-center justify-center p-1 transition-colors ${
+                        isDark ? "text-[#434656] hover:text-[#b7c4ff]" : "text-slate-300 hover:text-blue-600"
+                      }`}
+                    >
+                      <Pencil className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      title="체크인 취소"
+                      disabled={cancelingSecondaryId === c.id}
+                      onClick={() => cancelSecondaryCheckin(c.id)}
+                      className={`flex items-center justify-center p-1 transition-colors disabled:opacity-40 ${
+                        isDark ? "text-[#434656] hover:text-rose-400" : "text-slate-300 hover:text-rose-500"
+                      }`}
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {reassigningCheckinId === c.id && (
+                  <div
+                    className={`my-1.5 flex flex-col gap-1.5 rounded-xl p-3 ${
+                      isDark ? "bg-[#181b25]" : "border border-slate-200 bg-white"
                     }`}
                   >
-                    <X className="size-4" />
-                  </button>
-                </div>
+                    <Input
+                      autoFocus
+                      value={reassignQuery}
+                      onChange={(e) => setReassignQuery(e.target.value)}
+                      placeholder="원생 이름 또는 뒷번호 검색"
+                      className={
+                        isDark
+                          ? "border-[#333b4e] bg-[#0d111a] text-white placeholder:text-[#8d90a2]"
+                          : "border-slate-200 bg-white text-slate-900"
+                      }
+                    />
+                    <div className="flex max-h-40 flex-col gap-0.5 overflow-y-auto">
+                      {(reassignQuery.trim()
+                        ? list.filter(
+                            (s) =>
+                              s.name.toLowerCase().includes(reassignQuery.trim().toLowerCase()) ||
+                              s.phone_last4.includes(reassignQuery.trim())
+                          )
+                        : list.filter((s) => s.phone_last4 === c.phoneLast4)
+                      )
+                        .slice(0, 8)
+                        .map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            disabled={reassignSaving}
+                            onClick={() => reassignCheckinStudent(c.id, s)}
+                            className={`flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors disabled:opacity-40 ${
+                              s.id === c.studentId
+                                ? isDark
+                                  ? "bg-[#0052ff]/20 text-[#b7c4ff]"
+                                  : "bg-blue-50 text-blue-600"
+                                : isDark
+                                  ? "text-white hover:bg-[#262a34]"
+                                  : "text-slate-900 hover:bg-slate-50"
+                            }`}
+                          >
+                            <span className="font-bold">{s.name}</span>
+                            <span className={`font-mono text-xs ${isDark ? "text-gray-500" : "text-slate-400"}`}>
+                              {s.phone_last4}
+                            </span>
+                          </button>
+                        ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setReassigningCheckinId(null)}
+                      className={`text-xs font-semibold ${isDark ? "text-[#8d90a2] hover:text-white" : "text-slate-400 hover:text-slate-900"}`}
+                    >
+                      취소
+                    </button>
+                  </div>
+                )}
 
                 {secondaryDividers
                   .filter((d) => d.afterCheckinId === c.id)
