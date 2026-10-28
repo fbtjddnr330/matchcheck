@@ -2955,7 +2955,9 @@ export default function AdminClient({
                               <span>{m.month.replace("-", "년 ")}월</span>
                               <span className={isDark ? "text-[#8d90a2]" : "text-slate-500"}>{m.count}회</span>
                             </div>
-                            <p className={`mt-0.5 text-[11px] ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
+                            <p
+                              className={`mt-0.5 overflow-x-auto whitespace-nowrap text-[11px] ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}
+                            >
                               {days.map((d) => `${d}일`).join(", ")}
                             </p>
                           </div>
