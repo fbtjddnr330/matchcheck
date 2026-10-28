@@ -976,7 +976,7 @@ export default function KioskPage() {
           {modal.type === "confirm_single" ? (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative flex w-full max-w-3xl min-h-[560px] flex-col overflow-hidden rounded-[2.5rem] border border-[#232736] bg-[#181b25] px-10 py-10 shadow-2xl sm:min-h-[620px] sm:px-16"
+              className="relative flex w-full max-w-3xl flex-col overflow-hidden rounded-[2.5rem] border border-[#232736] bg-[#181b25] px-10 py-10 shadow-2xl sm:px-16"
             >
               <div className="pointer-events-none absolute -top-20 -right-20 size-60 rounded-full bg-[#0052ff]/10 blur-3xl" />
               <div className="pointer-events-none absolute -bottom-20 -left-20 size-60 rounded-full bg-[#0052ff]/10 blur-3xl" />
@@ -992,7 +992,7 @@ export default function KioskPage() {
                 </button>
               </div>
 
-              <div className="flex w-full flex-1 flex-col items-center justify-center gap-5 text-center">
+              <div className="flex w-full flex-col items-center gap-5 py-10 text-center">
                 {modal.last4 && (
                   <div className="inline-flex items-center gap-2 rounded-full border border-blue-800/40 bg-blue-950/60 px-4 py-1.5 text-sm font-semibold text-blue-400">
                     <span className="size-2 animate-pulse rounded-full bg-[#b7c4ff]" />
