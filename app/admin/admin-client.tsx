@@ -293,8 +293,6 @@ export default function AdminClient({
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddQuery, setQuickAddQuery] = useState("");
   const [quickAddStudent, setQuickAddStudent] = useState<Student | null>(null);
-  const [quickAddDate, setQuickAddDate] = useState("");
-  const [quickAddTime, setQuickAddTime] = useState("");
   const [quickAddSaving, setQuickAddSaving] = useState(false);
   const [quickAddError, setQuickAddError] = useState<string | null>(null);
   const [backfillDate, setBackfillDate] = useState("");
@@ -763,8 +761,6 @@ export default function AdminClient({
     setQuickAddOpen(false);
     setQuickAddStudent(null);
     setQuickAddQuery("");
-    setQuickAddDate("");
-    setQuickAddTime("");
     setQuickAddError(null);
     try {
       const raw = window.localStorage.getItem(secondaryDividerStorageKey());
@@ -1005,12 +1001,23 @@ export default function AdminClient({
     }
   }
 
-  async function addQuickCheckin() {
-    if (!quickAddStudent || !quickAddDate || !quickAddTime) return;
+  async function insertQuickCheckinAt(newerTs: string | null, olderTs: string | null) {
+    if (!quickAddStudent) return;
     setQuickAddSaving(true);
     setQuickAddError(null);
     try {
-      const checkedInAt = kstWallClockToIso(quickAddDate, quickAddTime);
+      let targetMs: number;
+      if (newerTs && olderTs) {
+        targetMs = (new Date(newerTs).getTime() + new Date(olderTs).getTime()) / 2;
+      } else if (olderTs) {
+        targetMs = new Date(olderTs).getTime() + 60_000;
+      } else if (newerTs) {
+        targetMs = new Date(newerTs).getTime() - 60_000;
+      } else {
+        targetMs = Date.now();
+      }
+      targetMs = Math.min(targetMs, Date.now());
+      const checkedInAt = new Date(targetMs).toISOString();
       const res = await fetch(`/api/admin/students/${quickAddStudent.id}/checkins`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1018,7 +1025,7 @@ export default function AdminClient({
       });
       const data = await res.json();
       if (data.status !== "single") {
-        setQuickAddError("추가하지 못했어요. 날짜/시간을 확인해주세요");
+        setQuickAddError("추가하지 못했어요. 다시 시도해주세요");
         return;
       }
       setSecondaryCheckins((prev) =>
@@ -1034,10 +1041,8 @@ export default function AdminClient({
         ].sort((a, b) => b.checkedInAt.localeCompare(a.checkedInAt))
       );
       setQuickAddOpen(false);
-      setQuickAddQuery("");
       setQuickAddStudent(null);
-      setQuickAddDate("");
-      setQuickAddTime("");
+      setQuickAddQuery("");
     } catch {
       setQuickAddError("추가하지 못했어요. 다시 시도해주세요");
     } finally {
@@ -1656,10 +1661,7 @@ export default function AdminClient({
           {!quickAddOpen ? (
             <button
               type="button"
-              onClick={() => {
-                setQuickAddOpen(true);
-                if (viewMode === "date") setQuickAddDate(viewDate);
-              }}
+              onClick={() => setQuickAddOpen(true)}
               className={`flex h-9 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-bold transition-colors ${
                 isDark ? "bg-[#181b25] text-[#c3c5d9] hover:text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
               }`}
@@ -1740,54 +1742,40 @@ export default function AdminClient({
                   )}
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  type="date"
-                  value={quickAddDate}
-                  max={todayKstDateString()}
-                  onChange={(e) => setQuickAddDate(e.target.value)}
-                  className={
-                    isDark
-                      ? "border-[#333b4e] bg-[#0d111a] text-white"
-                      : "border-slate-200 bg-white text-slate-900"
-                  }
-                />
-                <Input
-                  type="time"
-                  value={quickAddTime}
-                  onChange={(e) => setQuickAddTime(e.target.value)}
-                  className={
-                    isDark
-                      ? "border-[#333b4e] bg-[#0d111a] text-white"
-                      : "border-slate-200 bg-white text-slate-900"
-                  }
-                />
-              </div>
-              {quickAddError && <p className="text-xs text-rose-500">{quickAddError}</p>}
-              <div className="flex gap-2">
+              {quickAddStudent ? (
+                <>
+                  <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}>
+                    아래 목록에서 <strong className={isDark ? "text-white" : "text-slate-900"}>{quickAddStudent.name}</strong>
+                    님이 올 위치를 눌러주세요. 그 자리의 시간으로 자동 계산돼요.
+                  </p>
+                  {quickAddError && <p className="text-xs text-rose-500">{quickAddError}</p>}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setQuickAddOpen(false);
+                      setQuickAddStudent(null);
+                      setQuickAddQuery("");
+                      setQuickAddError(null);
+                    }}
+                    disabled={quickAddSaving}
+                  >
+                    취소
+                  </Button>
+                </>
+              ) : (
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => {
                     setQuickAddOpen(false);
-                    setQuickAddStudent(null);
                     setQuickAddQuery("");
                     setQuickAddError(null);
                   }}
-                  disabled={quickAddSaving}
-                  className="flex-1"
                 >
                   취소
                 </Button>
-                <Button
-                  type="button"
-                  onClick={addQuickCheckin}
-                  disabled={quickAddSaving || !quickAddStudent || !quickAddDate || !quickAddTime}
-                  className={`flex-1 text-white ${isDark ? "bg-[#0052ff]" : "bg-blue-600 hover:bg-blue-700"}`}
-                >
-                  {quickAddSaving ? "추가하는 중..." : "추가하기"}
-                </Button>
-              </div>
+              )}
             </div>
           )}
         </div>
@@ -1810,7 +1798,23 @@ export default function AdminClient({
               </p>
             </div>
           ) : (
-            (secondaryCheckins ?? []).map((c) => (
+            <>
+              {quickAddOpen && quickAddStudent && (
+                <button
+                  type="button"
+                  onClick={() => insertQuickCheckinAt(null, secondaryList[0]?.checkedInAt ?? null)}
+                  disabled={quickAddSaving}
+                  className={`flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed text-xs font-bold transition-colors disabled:opacity-40 ${
+                    isDark
+                      ? "border-[#0052ff]/40 text-[#b7c4ff] hover:bg-[#0052ff]/10"
+                      : "border-blue-300 text-blue-600 hover:bg-blue-50"
+                  }`}
+                >
+                  <Plus className="size-3.5" />
+                  {quickAddStudent.name} 여기에 추가
+                </button>
+              )}
+              {secondaryList.map((c, i) => (
               <div key={c.id} className="flex flex-col">
                 <div
                   className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 ${
@@ -1885,25 +1889,42 @@ export default function AdminClient({
                     </div>
                   ))}
 
-                <button
-                  type="button"
-                  title="여기에 구분선 추가"
-                  onClick={() => insertSecondaryDividerAfter(c.id)}
-                  className="group/add relative h-2.5 w-full"
-                >
-                  <span
-                    className={`absolute inset-x-1 top-1/2 h-px -translate-y-1/2 transition-colors ${
-                      isDark ? "group-hover/add:bg-[#434656]/60" : "group-hover/add:bg-slate-300"
+                {quickAddOpen && quickAddStudent ? (
+                  <button
+                    type="button"
+                    onClick={() => insertQuickCheckinAt(c.checkedInAt, secondaryList[i + 1]?.checkedInAt ?? null)}
+                    disabled={quickAddSaving}
+                    className={`my-1 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed text-xs font-bold transition-colors disabled:opacity-40 ${
+                      isDark
+                        ? "border-[#0052ff]/40 text-[#b7c4ff] hover:bg-[#0052ff]/10"
+                        : "border-blue-300 text-blue-600 hover:bg-blue-50"
                     }`}
-                  />
-                  <span
-                    className="absolute top-1/2 left-1/2 flex size-4 -translate-x-1/2 -translate-y-1/2 scale-0 items-center justify-center rounded-full bg-[#0052ff] text-white opacity-0 transition-all group-hover/add:scale-100 group-hover/add:opacity-100"
                   >
-                    <Plus className="size-2.5" />
-                  </span>
-                </button>
+                    <Plus className="size-3.5" />
+                    {quickAddStudent.name} 여기에 추가
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    title="여기에 구분선 추가"
+                    onClick={() => insertSecondaryDividerAfter(c.id)}
+                    className="group/add relative h-2.5 w-full"
+                  >
+                    <span
+                      className={`absolute inset-x-1 top-1/2 h-px -translate-y-1/2 transition-colors ${
+                        isDark ? "group-hover/add:bg-[#434656]/60" : "group-hover/add:bg-slate-300"
+                      }`}
+                    />
+                    <span
+                      className="absolute top-1/2 left-1/2 flex size-4 -translate-x-1/2 -translate-y-1/2 scale-0 items-center justify-center rounded-full bg-[#0052ff] text-white opacity-0 transition-all group-hover/add:scale-100 group-hover/add:opacity-100"
+                    >
+                      <Plus className="size-2.5" />
+                    </span>
+                  </button>
+                )}
               </div>
-            ))
+              ))}
+            </>
           )
         ) : homePresent.length === 0 ? (
           <div
