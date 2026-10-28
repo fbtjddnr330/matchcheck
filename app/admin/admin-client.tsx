@@ -1496,14 +1496,31 @@ export default function AdminClient({
     else checkinsByStudent.set(c.studentId, [c.checkedInAt]);
   }
 
+  const checkinsByStudentFull = new Map<string, Checkin[]>();
+  for (const c of todayCheckins) {
+    const arr = checkinsByStudentFull.get(c.studentId);
+    if (arr) arr.push(c);
+    else checkinsByStudentFull.set(c.studentId, [c]);
+  }
+  const checkinOrdinalById = new Map<string, number>();
+  for (const studentCheckins of checkinsByStudentFull.values()) {
+    studentCheckins
+      .slice()
+      .sort((a, b) => new Date(a.checkedInAt).getTime() - new Date(b.checkedInAt).getTime())
+      .forEach((c, idx) => checkinOrdinalById.set(c.id, idx + 1));
+  }
+
   const homePresent = todayCheckins
     .map((c) => {
       const student = list.find((s) => s.id === c.studentId);
       if (!student) return null;
       const checkinCount = (checkinsByStudent.get(c.studentId) ?? []).length;
-      return { student, checkin: c, checkinCount };
+      const checkinOrdinal = checkinOrdinalById.get(c.id) ?? 1;
+      return { student, checkin: c, checkinCount, checkinOrdinal };
     })
-    .filter((x): x is { student: Student; checkin: Checkin; checkinCount: number } => x !== null)
+    .filter(
+      (x): x is { student: Student; checkin: Checkin; checkinCount: number; checkinOrdinal: number } => x !== null
+    )
     .sort((a, b) => new Date(b.checkin.checkedInAt).getTime() - new Date(a.checkin.checkedInAt).getTime());
   const homeWaiting = [...list]
     .filter((s) => !checkedToday.has(s.id))
@@ -2437,7 +2454,7 @@ export default function AdminClient({
                 </button>
               );
             })()}
-            {homePresent.map(({ student: s, checkin, checkinCount }, i) => {
+            {homePresent.map(({ student: s, checkin, checkinCount, checkinOrdinal }, i) => {
             const isExpanded = expandedCheckinId === checkin.id;
             const isFirst = i === 0;
             return (
@@ -2488,7 +2505,7 @@ export default function AdminClient({
                             isDark ? "bg-amber-950/80 text-amber-400" : "border border-amber-200/80 bg-amber-50 text-amber-700"
                           }`}
                         >
-                          {checkinCount}회
+                          {checkinOrdinal}회차
                         </span>
                       )}
                     </div>
