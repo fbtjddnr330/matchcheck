@@ -153,38 +153,38 @@ function ChosungPicker({
         </div>
 
         <div className="hidden w-full landscape:grid landscape:h-full landscape:grid-cols-12 landscape:items-stretch landscape:gap-16">
-          <section className="landscape:col-span-5 flex flex-col justify-center gap-8 text-left">
-            <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-blue-400">
-                <span className="size-1.5 animate-pulse rounded-full bg-blue-400" />
+          <section className="landscape:col-span-5 flex flex-col justify-center gap-10 text-left">
+            <div className="space-y-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-4 py-2 text-sm font-semibold tracking-wide text-blue-400">
+                <span className="size-2 animate-pulse rounded-full bg-blue-400" />
                 <span>{academyName ?? "매치체크 키오스크"}</span>
               </div>
-              <h1 className="flex flex-col gap-1 text-3xl font-bold leading-normal tracking-normal text-white xl:text-4xl">
+              <h1 className="flex flex-col gap-1 text-5xl font-bold leading-normal tracking-normal text-white xl:text-6xl">
                 <span>이름 초성을</span>
                 <span className="bg-gradient-to-r from-blue-400 via-blue-200 to-white bg-clip-text text-transparent">
                   눌러주세요
                 </span>
               </h1>
-              <p className="pt-1 text-base font-normal text-slate-400">
+              <p className="pt-1 text-xl font-normal text-slate-400 xl:text-2xl">
                 내 이름 첫 글자의 초성을 골라주세요
               </p>
             </div>
 
-            <div className="flex max-w-[440px] items-center gap-4 rounded-2xl border border-slate-700/50 bg-gradient-to-r from-[#1b2337]/90 via-[#182035]/80 to-slate-900/70 p-4 shadow-lg backdrop-blur-sm">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/20 text-xl font-bold text-blue-400 shadow-inner">
+            <div className="flex max-w-[560px] items-center gap-5 rounded-2xl border border-slate-700/50 bg-gradient-to-r from-[#1b2337]/90 via-[#182035]/80 to-slate-900/70 p-5 shadow-lg backdrop-blur-sm">
+              <div className="flex size-16 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/20 text-3xl font-bold text-blue-400 shadow-inner">
                 ?
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-bold tracking-tight text-white">초성을 누르면</div>
-                <div className="mt-0.5 truncate text-xs leading-normal text-slate-400">
+                <div className="text-lg font-bold tracking-tight text-white">초성을 누르면</div>
+                <div className="mt-1 truncate text-base leading-normal text-slate-400">
                   해당 초성의 원생 이름 목록이 표시됩니다
                 </div>
               </div>
             </div>
 
-            <div className="flex max-w-[440px] items-center gap-4 rounded-2xl border border-slate-700/50 bg-gradient-to-r from-[#1b2337]/90 via-[#182035]/80 to-slate-900/70 p-4 shadow-lg backdrop-blur-sm">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/20 text-blue-400 shadow-inner">
-                <svg className="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="flex max-w-[560px] items-center gap-5 rounded-2xl border border-slate-700/50 bg-gradient-to-r from-[#1b2337]/90 via-[#182035]/80 to-slate-900/70 p-5 shadow-lg backdrop-blur-sm">
+              <div className="flex size-16 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/20 text-blue-400 shadow-inner">
+                <svg className="size-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     d="M13 10V3L4 14h7v7l9-11h-7z"
                     strokeLinecap="round"
@@ -194,13 +194,13 @@ function ChosungPicker({
                 </svg>
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 text-sm font-bold tracking-tight text-white">
+                <div className="flex items-center gap-2 text-lg font-bold tracking-tight text-white">
                   <span>1초 자동 안심 등·하원</span>
-                  <span className="rounded border border-emerald-500/30 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
+                  <span className="rounded border border-emerald-500/30 bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-400">
                     실시간 전송
                   </span>
                 </div>
-                <div className="mt-0.5 truncate text-xs leading-normal text-slate-400">
+                <div className="mt-1 truncate text-base leading-normal text-slate-400">
                   선택 즉시 학부모님 스마트폰으로 알림톡 발송
                 </div>
               </div>
