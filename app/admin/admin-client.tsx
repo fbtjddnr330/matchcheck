@@ -776,13 +776,23 @@ export default function AdminClient({
       setSecondaryCheckins(null);
       return;
     }
+    let ignore = false;
     const qs = viewMode === "date" ? `date=${viewDate}` : `weekday=${viewWeekday}`;
     setSecondaryLoading(true);
     fetch(`/api/admin/checkins?${qs}`)
       .then((r) => r.json())
-      .then((d) => setSecondaryCheckins(d.status === "ok" ? d.checkins : []))
-      .catch(() => setSecondaryCheckins([]))
-      .finally(() => setSecondaryLoading(false));
+      .then((d) => {
+        if (!ignore) setSecondaryCheckins(d.status === "ok" ? d.checkins : []);
+      })
+      .catch(() => {
+        if (!ignore) setSecondaryCheckins([]);
+      })
+      .finally(() => {
+        if (!ignore) setSecondaryLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode, viewDate, viewWeekday]);
 
