@@ -15,6 +15,7 @@ import {
   Palette,
   Phone,
   Plus,
+  GripVertical,
   RotateCcw,
   Search,
   Settings2,
@@ -174,6 +175,15 @@ const AVATAR_COLORS = [
   { bg: "bg-indigo-500/20", text: "text-indigo-400" },
 ];
 
+function computeGapTimestamp(newerTs: string | null, olderTs: string | null): string {
+  let targetMs: number;
+  if (newerTs && olderTs) targetMs = (new Date(newerTs).getTime() + new Date(olderTs).getTime()) / 2;
+  else if (olderTs) targetMs = new Date(olderTs).getTime() + 60_000;
+  else if (newerTs) targetMs = new Date(newerTs).getTime() - 60_000;
+  else targetMs = Date.now();
+  return new Date(Math.min(targetMs, Date.now())).toISOString();
+}
+
 function avatarColor(id: string) {
   let hash = 0;
   for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0;
@@ -248,6 +258,9 @@ export default function AdminClient({
   >(null);
   const [secondaryLoading, setSecondaryLoading] = useState(false);
   const [cancelingSecondaryId, setCancelingSecondaryId] = useState<string | null>(null);
+  const [draggingCheckinId, setDraggingCheckinId] = useState<string | null>(null);
+  const [dragOverGapId, setDragOverGapId] = useState<string | null>(null);
+  const [dragSaving, setDragSaving] = useState(false);
   const [secondaryDividers, setSecondaryDividers] = useState<{ id: string; afterCheckinId: string; label: string }[]>(
     []
   );
@@ -762,6 +775,8 @@ export default function AdminClient({
     setQuickAddStudent(null);
     setQuickAddQuery("");
     setQuickAddError(null);
+    setDraggingCheckinId(null);
+    setDragOverGapId(null);
     try {
       const raw = window.localStorage.getItem(secondaryDividerStorageKey());
       setSecondaryDividers(raw ? JSON.parse(raw) : []);
@@ -1006,18 +1021,7 @@ export default function AdminClient({
     setQuickAddSaving(true);
     setQuickAddError(null);
     try {
-      let targetMs: number;
-      if (newerTs && olderTs) {
-        targetMs = (new Date(newerTs).getTime() + new Date(olderTs).getTime()) / 2;
-      } else if (olderTs) {
-        targetMs = new Date(olderTs).getTime() + 60_000;
-      } else if (newerTs) {
-        targetMs = new Date(newerTs).getTime() - 60_000;
-      } else {
-        targetMs = Date.now();
-      }
-      targetMs = Math.min(targetMs, Date.now());
-      const checkedInAt = new Date(targetMs).toISOString();
+      const checkedInAt = computeGapTimestamp(newerTs, olderTs);
       const res = await fetch(`/api/admin/students/${quickAddStudent.id}/checkins`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1047,6 +1051,33 @@ export default function AdminClient({
       setQuickAddError("추가하지 못했어요. 다시 시도해주세요");
     } finally {
       setQuickAddSaving(false);
+    }
+  }
+
+  async function moveCheckinTo(
+    checkinId: string,
+    newerTs: string | null,
+    olderTs: string | null
+  ) {
+    setDragSaving(true);
+    try {
+      const checkedInAt = computeGapTimestamp(newerTs, olderTs);
+      const res = await fetch(`/api/admin/checkins/${checkinId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ checkedInAt }),
+      });
+      const data = await res.json();
+      if (data.status !== "ok") return;
+      setSecondaryCheckins((prev) =>
+        (prev ?? [])
+          .map((c) => (c.id === checkinId ? { ...c, checkedInAt } : c))
+          .sort((a, b) => b.checkedInAt.localeCompare(a.checkedInAt))
+      );
+    } finally {
+      setDragSaving(false);
+      setDraggingCheckinId(null);
+      setDragOverGapId(null);
     }
   }
 
@@ -1882,14 +1913,45 @@ export default function AdminClient({
                   {quickAddStudent.name} 여기에 추가
                 </button>
               )}
+              {draggingCheckinId && (
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOverGapId("top");
+                  }}
+                  onDragLeave={() => setDragOverGapId(null)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    moveCheckinTo(draggingCheckinId, null, secondaryList[0]?.checkedInAt ?? null);
+                  }}
+                  className={`my-1 flex h-8 w-full items-center justify-center rounded-lg border border-dashed text-xs font-bold transition-colors ${
+                    dragOverGapId === "top"
+                      ? isDark
+                        ? "border-emerald-400 bg-emerald-500/10 text-emerald-300"
+                        : "border-emerald-500 bg-emerald-50 text-emerald-600"
+                      : isDark
+                        ? "border-[#434656]/60 text-gray-500"
+                        : "border-slate-300 text-slate-400"
+                  }`}
+                >
+                  여기로 이동
+                </div>
+              )}
               {secondaryList.map((c, i) => (
               <div key={c.id} className="flex flex-col">
                 <div
+                  draggable={!dragSaving}
+                  onDragStart={() => setDraggingCheckinId(c.id)}
+                  onDragEnd={() => {
+                    setDraggingCheckinId(null);
+                    setDragOverGapId(null);
+                  }}
                   className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 ${
-                    isDark ? "bg-[#181b25]" : "border border-slate-200/80 bg-white"
-                  }`}
+                    draggingCheckinId === c.id ? "opacity-40" : ""
+                  } ${isDark ? "bg-[#181b25]" : "border border-slate-200/80 bg-white"}`}
                 >
                   <div className="flex min-w-0 items-center gap-3">
+                    <GripVertical className={`size-4 shrink-0 cursor-grab ${isDark ? "text-[#434656]" : "text-slate-300"}`} />
                     <span className={`font-mono text-xs font-bold ${isDark ? "text-gray-500" : "text-slate-400"}`}>
                       {viewMode === "weekday"
                         ? new Date(c.checkedInAt).toLocaleString("ko-KR", {
@@ -1957,7 +2019,30 @@ export default function AdminClient({
                     </div>
                   ))}
 
-                {quickAddOpen && quickAddStudent ? (
+                {draggingCheckinId && draggingCheckinId !== c.id ? (
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOverGapId(c.id);
+                    }}
+                    onDragLeave={() => setDragOverGapId(null)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      moveCheckinTo(draggingCheckinId, c.checkedInAt, secondaryList[i + 1]?.checkedInAt ?? null);
+                    }}
+                    className={`my-1 flex h-8 w-full items-center justify-center rounded-lg border border-dashed text-xs font-bold transition-colors ${
+                      dragOverGapId === c.id
+                        ? isDark
+                          ? "border-emerald-400 bg-emerald-500/10 text-emerald-300"
+                          : "border-emerald-500 bg-emerald-50 text-emerald-600"
+                        : isDark
+                          ? "border-[#434656]/60 text-gray-500"
+                          : "border-slate-300 text-slate-400"
+                    }`}
+                  >
+                    여기로 이동
+                  </div>
+                ) : draggingCheckinId === c.id ? null : quickAddOpen && quickAddStudent ? (
                   <button
                     type="button"
                     onClick={() => insertQuickCheckinAt(c.checkedInAt, secondaryList[i + 1]?.checkedInAt ?? null)}
