@@ -320,6 +320,7 @@ export default function AdminClient({
   const [sheetRows, setSheetRows] = useState<string[][]>([]);
   const [sheetNameCol, setSheetNameCol] = useState(0);
   const [sheetPhoneCol, setSheetPhoneCol] = useState(1);
+  const [sheetLevelCol, setSheetLevelCol] = useState(-1);
   const [sheetFetching, setSheetFetching] = useState(false);
   const [sheetSyncing, setSheetSyncing] = useState(false);
   const [sheetError, setSheetError] = useState<string | null>(null);
@@ -539,6 +540,8 @@ export default function AdminClient({
           : 1;
       setSheetNameCol(nameCol);
       setSheetPhoneCol(phoneCol);
+      const guessedLevelCol = (data.headers as string[]).findIndex((h) => h.includes("급수"));
+      setSheetLevelCol(guessedLevelCol);
     } catch {
       setSheetError("시트를 불러올 수 없어요. 잠시 후 다시 시도해주세요");
     } finally {
@@ -554,6 +557,7 @@ export default function AdminClient({
         .map((r) => ({
           name: r[sheetNameCol]?.toString().trim() ?? "",
           phone: r[sheetPhoneCol]?.toString().trim() ?? "",
+          level: sheetLevelCol >= 0 ? r[sheetLevelCol]?.toString().trim() : undefined,
         }))
         .filter((s) => s.name && s.phone.replace(/\D/g, "").length >= 4);
 
@@ -577,8 +581,9 @@ export default function AdminClient({
       setSheetResult(
         `${sheetTabName ? `"${sheetTabName}" 탭 기준 · ` : ""}추가 ${data.added}명 · 업데이트 ${data.updated}명 · 휴원 처리 ${data.paused}명 · 재원 복귀 ${data.reactivated}명 · 변경 없음 ${data.unchanged}명`
       );
-      const updatedNameById = new Map<string, string>(
-        (data.updatedStudents ?? []).map((s: { id: string; name: string }) => [s.id, s.name])
+      type UpdatedStudent = { id: string; name?: string; custom_fields?: Record<string, string | boolean> };
+      const updatedById = new Map<string, UpdatedStudent>(
+        (data.updatedStudents ?? []).map((s: UpdatedStudent) => [s.id, s])
       );
       const pausedIds = new Set<string>(data.pausedIds ?? []);
       const reactivatedIds = new Set<string>(data.reactivatedIds ?? []);
@@ -586,20 +591,28 @@ export default function AdminClient({
         [
           ...prev.map((s) => {
             const next = { ...s };
-            if (updatedNameById.has(s.id)) next.name = updatedNameById.get(s.id)!;
+            const u = updatedById.get(s.id);
+            if (u?.name) next.name = u.name;
+            if (u?.custom_fields) next.custom_fields = u.custom_fields;
             if (pausedIds.has(s.id)) next.status = "paused";
             if (reactivatedIds.has(s.id)) next.status = "active";
             return next;
           }),
           ...(data.insertedStudents ?? []).map(
-            (s: { id: string; name: string; phone_last4: string; phone_full: string }) => ({
+            (s: {
+              id: string;
+              name: string;
+              phone_last4: string;
+              phone_full: string;
+              custom_fields: Record<string, string> | null;
+            }) => ({
               id: s.id,
               name: s.name,
               phone_last4: s.phone_last4,
               phone_full: s.phone_full,
               status: "active",
               classIds: [],
-              custom_fields: {},
+              custom_fields: s.custom_fields ?? {},
             })
           ),
         ].sort((a, b) => a.name.localeCompare(b.name))
@@ -2934,16 +2947,11 @@ export default function AdminClient({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`text-xs font-bold tracking-wide uppercase ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}
-                    >
-                      기본 정보
-                    </span>
-                    <span className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
-                      키오스크 출석 번호 연동됨
-                    </span>
-                  </div>
+                  <span
+                    className={`text-xs font-bold tracking-wide uppercase ${isDark ? "text-[#8d90a2]" : "text-slate-500"}`}
+                  >
+                    기본 정보
+                  </span>
                   <div
                     className={`flex flex-col gap-3 rounded-xl p-3 ${
                       isDark ? "bg-[#0d111a]" : "border border-slate-200 bg-slate-50"
@@ -3742,6 +3750,31 @@ export default function AdminClient({
                       </SelectContent>
                     </Select>
                   </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label>급수 / 레벨 컬럼 (선택)</Label>
+                  <Select
+                    value={String(sheetLevelCol)}
+                    onValueChange={(v) => setSheetLevelCol(Number(v))}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue>
+                        {sheetLevelCol >= 0 ? sheetHeaders[sheetLevelCol] : "사용 안 함"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="-1">사용 안 함</SelectItem>
+                      {sheetHeaders.map((h, i) => (
+                        <SelectItem key={i} value={String(i)}>
+                          {h}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    선택하면 동기화할 때마다 이 컬럼 값으로 학생의 급수를 갱신해요. 출결 기록은 건드리지 않아요.
+                  </p>
                 </div>
 
                 <div className="overflow-hidden rounded-xl border">
