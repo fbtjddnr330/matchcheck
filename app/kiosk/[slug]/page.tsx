@@ -287,15 +287,15 @@ function ChosungPicker({
         </div>
       )}
 
-      <div className="grid w-full grid-cols-2 gap-3">
+      <div className="grid w-full grid-cols-3 gap-2.5">
         {visibleMatches.map((s) => (
           <button
             key={s.id}
             onClick={() => onPendingStudent(s)}
             disabled={disabled}
-            className="relative flex min-h-28 items-center justify-center rounded-2xl bg-[#262a34] px-4 py-6 text-center shadow-md transition-all active:scale-95 active:bg-[#0052ff]/20 disabled:opacity-40"
+            className="relative flex min-h-24 items-center justify-center rounded-2xl bg-[#262a34] px-3 py-5 text-center shadow-md transition-all active:scale-95 active:bg-[#0052ff]/20 disabled:opacity-40"
           >
-            <span className="truncate text-4xl font-black text-[#dfe2ef]">{s.name}</span>
+            <span className="truncate text-3xl font-black text-[#dfe2ef]">{s.name}</span>
           </button>
         ))}
       </div>
@@ -858,34 +858,34 @@ export default function KioskPage() {
           {modal.type === "confirm_single" ? (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative flex w-full max-w-md flex-col items-center overflow-hidden rounded-[2rem] border border-[#232736] bg-[#181b25] px-8 py-10 text-center shadow-2xl sm:px-10"
+              className="relative flex w-full max-w-3xl flex-col items-center overflow-hidden rounded-[2.5rem] border border-[#232736] bg-[#181b25] px-10 py-16 text-center shadow-2xl sm:px-16"
             >
-              <div className="pointer-events-none absolute -top-20 -right-20 size-44 rounded-full bg-[#0052ff]/10 blur-3xl" />
-              <div className="pointer-events-none absolute -bottom-20 -left-20 size-44 rounded-full bg-[#0052ff]/10 blur-3xl" />
+              <div className="pointer-events-none absolute -top-20 -right-20 size-60 rounded-full bg-[#0052ff]/10 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-20 -left-20 size-60 rounded-full bg-[#0052ff]/10 blur-3xl" />
               {modal.last4 && (
-                <div className="mb-8 flex w-full justify-center">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-blue-800/40 bg-blue-950/60 px-4 py-1.5 text-sm font-semibold text-blue-400">
-                    <span className="size-2 animate-pulse rounded-full bg-[#b7c4ff]" />
+                <div className="mb-10 flex w-full justify-center">
+                  <div className="inline-flex items-center gap-2.5 rounded-full border border-blue-800/40 bg-blue-950/60 px-5 py-2 text-lg font-semibold text-blue-400">
+                    <span className="size-2.5 animate-pulse rounded-full bg-[#b7c4ff]" />
                     <span className="tracking-wide">번호 끝자리 {modal.last4}</span>
                   </div>
                 </div>
               )}
-              <div className="mb-10 flex w-full flex-col items-center gap-2.5">
-                <p className="text-[11px] font-bold tracking-[0.14em] text-[#8d90a2] uppercase">
+              <div className="mb-14 flex w-full flex-col items-center gap-4">
+                <p className="text-sm font-bold tracking-[0.14em] text-[#8d90a2] uppercase">
                   확인해주세요
                 </p>
-                <h1 className="text-5xl font-extrabold tracking-[-0.01em] text-white">
+                <h1 className="text-8xl font-extrabold tracking-[-0.01em] text-white">
                   {modal.student.name}
                 </h1>
-                <p className="text-sm font-semibold tracking-wide text-[#8d90a2]">
+                <p className="text-xl font-semibold tracking-wide text-[#8d90a2]">
                   본인이 맞나요?
                 </p>
               </div>
-              <div className="flex w-full flex-col items-center gap-4">
+              <div className="flex w-full flex-col items-center gap-5">
                 <button
                   onClick={() => confirmStudent(modal.student.id, false)}
                   disabled={loading}
-                  className="flex h-24 w-full items-center justify-center gap-3 rounded-2xl bg-[#0052ff] text-3xl font-black text-white shadow-lg shadow-blue-600/30 transition-all active:scale-95 active:bg-blue-600 disabled:opacity-40"
+                  className="flex h-32 w-full items-center justify-center gap-4 rounded-3xl bg-[#0052ff] text-5xl font-black text-white shadow-lg shadow-blue-600/30 transition-all active:scale-95 active:bg-blue-600 disabled:opacity-40"
                 >
                   <span>✓</span>
                   <span>네, 맞아요</span>
@@ -893,7 +893,7 @@ export default function KioskPage() {
                 <button
                   onClick={() => setModal(null)}
                   disabled={loading}
-                  className="flex h-14 w-full items-center justify-center gap-1.5 rounded-2xl bg-[#262a34] text-base font-bold text-[#c3c5d9] shadow-sm transition-all active:scale-95 active:bg-[#31353f] active:text-white disabled:opacity-40"
+                  className="flex h-20 w-full items-center justify-center gap-2 rounded-2xl bg-[#262a34] text-2xl font-bold text-[#c3c5d9] shadow-sm transition-all active:scale-95 active:bg-[#31353f] active:text-white disabled:opacity-40"
                 >
                   <span>←</span>
                   <span>아니요, 다시 입력할게요</span>
