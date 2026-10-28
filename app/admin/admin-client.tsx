@@ -7,6 +7,7 @@ import {
   Check,
   ClipboardList,
   Copy,
+  ExternalLink,
   FileSpreadsheet,
   LogOut,
   MessageCircle,
@@ -2889,16 +2890,31 @@ export default function AdminClient({
               );
             })}
           </div>
-          <button
-            type="button"
-            onClick={copyLink}
-            className={`flex h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-bold shadow-sm transition-all active:scale-[0.98] ${
-              isDark ? "bg-[#0052ff] text-white" : "bg-blue-600 text-white hover:bg-blue-700"
-            }`}
-          >
-            <Copy className="size-[18px]" />
-            {copied ? "복사 완료!" : "키오스크 링크 복사"}
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={copyLink}
+              className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-lg text-sm font-bold shadow-sm transition-all active:scale-[0.98] ${
+                isDark ? "bg-[#0052ff] text-white" : "bg-blue-600 text-white hover:bg-blue-700"
+              }`}
+            >
+              <Copy className="size-[18px]" />
+              {copied ? "복사 완료!" : "키오스크 링크 복사"}
+            </button>
+            <a
+              href={kioskUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`flex h-11 w-28 shrink-0 items-center justify-center gap-1.5 rounded-lg text-sm font-bold shadow-sm transition-all active:scale-[0.98] ${
+                isDark
+                  ? "bg-[#262a34] text-[#b7c4ff] hover:bg-[#2d323f]"
+                  : "bg-blue-50 text-blue-600 hover:bg-blue-100"
+              }`}
+            >
+              <ExternalLink className="size-[18px]" />
+              바로 열기
+            </a>
+          </div>
         </div>
 
         <div
