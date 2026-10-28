@@ -981,7 +981,7 @@ export default function KioskPage() {
               <div className="pointer-events-none absolute -top-20 -right-20 size-60 rounded-full bg-[#0052ff]/10 blur-3xl" />
               <div className="pointer-events-none absolute -bottom-20 -left-20 size-60 rounded-full bg-[#0052ff]/10 blur-3xl" />
 
-              <div className="flex w-full items-center justify-between">
+              <div className="flex w-full">
                 <button
                   onClick={() => setModal(null)}
                   disabled={loading}
@@ -990,9 +990,6 @@ export default function KioskPage() {
                   <span>←</span>
                   <span>다시 입력</span>
                 </button>
-                <p className="text-sm font-bold tracking-[0.14em] text-[#8d90a2] uppercase">
-                  확인해주세요
-                </p>
               </div>
 
               <div className="flex w-full flex-col items-center gap-4 py-14 text-center">
@@ -1002,12 +999,12 @@ export default function KioskPage() {
                     <span className="tracking-wide">번호 끝자리 {modal.last4}</span>
                   </div>
                 )}
-                <h1 className="text-8xl font-extrabold tracking-[-0.01em] text-white">
-                  {modal.student.name}
-                </h1>
                 <p className="text-xl font-semibold tracking-wide text-[#8d90a2]">
                   본인이 맞나요?
                 </p>
+                <h1 className="text-8xl font-extrabold tracking-[-0.01em] text-white">
+                  {modal.student.name}
+                </h1>
               </div>
 
               <button
