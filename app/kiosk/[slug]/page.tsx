@@ -967,7 +967,9 @@ export default function KioskPage() {
 
       {modal && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-[#0a0e17]/90 p-6 backdrop-blur-xl"
+          className={`fixed inset-0 z-40 flex items-center justify-center ${
+            modal.type === "confirm_single" ? "bg-[#181b25]" : "bg-[#0a0e17]/90 p-6 backdrop-blur-xl"
+          }`}
           onClick={() => {
             setModal(null);
             setResetKey((k) => k + 1);
@@ -976,7 +978,7 @@ export default function KioskPage() {
           {modal.type === "confirm_single" ? (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative flex w-full max-w-3xl flex-col overflow-hidden rounded-[2.5rem] border border-[#232736] bg-[#181b25] px-10 py-10 shadow-2xl sm:px-16"
+              className="relative flex h-full w-full flex-col overflow-hidden bg-[#181b25] px-10 py-10 sm:px-16"
             >
               <div className="pointer-events-none absolute -top-20 -right-20 size-60 rounded-full bg-[#0052ff]/10 blur-3xl" />
               <div className="pointer-events-none absolute -bottom-20 -left-20 size-60 rounded-full bg-[#0052ff]/10 blur-3xl" />
@@ -992,29 +994,28 @@ export default function KioskPage() {
                 </button>
               </div>
 
-              <div className="flex w-full flex-col items-center gap-5 py-10 text-center">
+              <div className="flex w-full flex-1 flex-col items-center justify-center gap-[1.1rem] text-center">
                 {modal.last4 && (
-                  <div className="inline-flex items-center gap-2 rounded-full border border-blue-800/40 bg-blue-950/60 px-4 py-1.5 text-sm font-semibold text-blue-400">
+                  <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-blue-800/40 bg-blue-950/60 px-4 py-1.5 text-sm font-semibold text-blue-400">
                     <span className="size-2 animate-pulse rounded-full bg-[#b7c4ff]" />
                     <span className="tracking-wide">번호 끝자리 {modal.last4}</span>
                   </div>
                 )}
-                <p className="text-xl font-semibold tracking-wide text-[#8d90a2]">
+                <p className="text-[1.35rem] font-semibold tracking-wide text-[#8d90a2]">
                   본인이 맞나요?
                 </p>
-                <h1 className="text-8xl font-extrabold tracking-[-0.01em] text-white">
+                <h1 className="text-[5.2rem] leading-[1.05] font-extrabold tracking-[-0.01em] text-white">
                   {modal.student.name}
                 </h1>
+                <button
+                  onClick={() => confirmStudent(modal.student.id, false)}
+                  disabled={loading}
+                  className="mt-[0.9rem] flex h-32 w-full items-center justify-center gap-4 rounded-3xl bg-[#0052ff] text-[2.1rem] font-black text-white shadow-lg shadow-blue-600/30 transition-all active:scale-95 active:bg-blue-600 disabled:opacity-40"
+                >
+                  <span>✓</span>
+                  <span>네, 맞아요</span>
+                </button>
               </div>
-
-              <button
-                onClick={() => confirmStudent(modal.student.id, false)}
-                disabled={loading}
-                className="flex h-32 w-full items-center justify-center gap-4 rounded-3xl bg-[#0052ff] text-5xl font-black text-white shadow-lg shadow-blue-600/30 transition-all active:scale-95 active:bg-blue-600 disabled:opacity-40"
-              >
-                <span>✓</span>
-                <span>네, 맞아요</span>
-              </button>
             </div>
           ) : (
           <div
