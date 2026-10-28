@@ -1504,8 +1504,8 @@ export default function AdminClient({
             >
               {([
                 { key: "today" as const, label: "오늘" },
-                { key: "date" as const, label: "날짜" },
                 { key: "weekday" as const, label: "요일" },
+                { key: "date" as const, label: "날짜" },
               ]).map((m) => (
                 <button
                   key={m.key}
