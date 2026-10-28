@@ -921,27 +921,21 @@ export default function KioskPage() {
                 {statusList.map((c, i) => {
                   const color = avatarColor(c.name);
                   const isFirst = i === 0;
+                  const rank = statusList.length - i;
                   return (
                     <div
                       key={`${c.name}-${c.checkedInAt}-${i}`}
-                      className={`relative flex items-center gap-3 overflow-visible rounded-xl px-4 py-3.5 ${
+                      className={`relative flex items-center gap-3 overflow-hidden rounded-xl px-4 py-3.5 ${
                         isFirst ? "bg-[#1b2337] ring-1 ring-amber-400/40" : "bg-[#1c1f29]"
                       }`}
                     >
                       {isFirst && <div className="absolute inset-y-0 left-0 w-1 rounded-l-xl bg-amber-400" />}
                       <div
-                        className={`absolute -top-2 -left-2 flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold ${
-                          isFirst
-                            ? "border-amber-400 bg-amber-400 text-[#1a1304]"
-                            : "border-[#333b4e] bg-[#0f131c] text-[#8d90a2]"
+                        className={`flex size-10 shrink-0 items-center justify-center rounded-full text-base font-bold ${
+                          isFirst ? "bg-amber-400 text-[#1a1304]" : `${color.bg} ${color.text}`
                         }`}
                       >
-                        {i + 1}
-                      </div>
-                      <div
-                        className={`flex size-10 shrink-0 items-center justify-center rounded-full text-base font-bold ${color.bg} ${color.text}`}
-                      >
-                        {c.name[0]}
+                        {rank}
                       </div>
                       <div className="min-w-0 flex-1">
                         <span className="block truncate text-lg font-bold text-white">{c.name}</span>
