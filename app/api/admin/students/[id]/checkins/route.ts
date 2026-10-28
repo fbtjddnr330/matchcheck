@@ -5,10 +5,15 @@ import { getAcademyForUser } from "@/lib/academy-auth";
 import { performCheckin } from "@/lib/checkin";
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const body = await req.json().catch(() => ({}));
+  const checkedInAt = typeof body.checkedInAt === "string" ? body.checkedInAt : undefined;
+  if (checkedInAt && (Number.isNaN(Date.parse(checkedInAt)) || new Date(checkedInAt) > new Date())) {
+    return NextResponse.json({ status: "invalid" }, { status: 400 });
+  }
 
   const auth = await supabaseServer();
   const {
@@ -36,13 +41,9 @@ export async function POST(
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
 
-  const checkinResult = await performCheckin(
-    supabase,
-    academy.id,
-    student,
-    true,
-    academy.notifications_enabled === true
-  );
+  // Admin-side manual check-ins (today's quick-add or a backfilled past date)
+  // never notify — only an actual kiosk tap should trigger the parent alimtalk.
+  const checkinResult = await performCheckin(supabase, academy.id, student, true, false, checkedInAt);
 
   return NextResponse.json(checkinResult);
 }

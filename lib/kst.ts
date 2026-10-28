@@ -23,6 +23,13 @@ export function kstDateRangeIso(dateStr: string) {
   return { startIso: new Date(startUtc).toISOString(), endIso: new Date(endUtc).toISOString() };
 }
 
+export function kstWallClockToIso(dateStr: string, timeStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const [hh, mm] = timeStr.split(":").map(Number);
+  const utcMs = Date.UTC(y, m - 1, d, hh, mm) - 9 * 60 * 60 * 1000;
+  return new Date(utcMs).toISOString();
+}
+
 export function formatKstDateTime(isoString: string) {
   const kst = new Date(new Date(isoString).getTime() + 9 * 60 * 60 * 1000);
   const pad = (n: number) => String(n).padStart(2, "0");

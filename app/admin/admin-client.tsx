@@ -31,7 +31,7 @@ import { supabaseBrowser } from "@/lib/supabase-browser";
 import { parseRosterFile } from "@/lib/parse-roster";
 import { DEFAULT_TAB_PATTERN, formatTabName } from "@/lib/google-sheet";
 import { formatPhone } from "@/lib/phone";
-import { todayKstDateString } from "@/lib/kst";
+import { todayKstDateString, kstWallClockToIso } from "@/lib/kst";
 import { canManageTeam, canUseAiFeedback } from "@/lib/entitlements";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -289,6 +289,11 @@ export default function AdminClient({
   const [sheetEmailCopied, setSheetEmailCopied] = useState(false);
 
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
+  const [backfillOpen, setBackfillOpen] = useState(false);
+  const [backfillDate, setBackfillDate] = useState("");
+  const [backfillTime, setBackfillTime] = useState("");
+  const [backfillSaving, setBackfillSaving] = useState(false);
+  const [backfillError, setBackfillError] = useState<string | null>(null);
   const [history, setHistory] = useState<Record<string, StudentHistory>>({});
   const [editPhone, setEditPhone] = useState("");
   const [editSaving, setEditSaving] = useState(false);
@@ -831,6 +836,10 @@ export default function AdminClient({
     const level = student.custom_fields?.["급수"];
     setEditLevel(typeof level === "string" ? level : "");
     setEditError(false);
+    setBackfillOpen(false);
+    setBackfillDate("");
+    setBackfillTime("");
+    setBackfillError(null);
     fetch(`/api/admin/students/${student.id}/checkins`)
       .then((r) => r.json())
       .then((d) => {
@@ -927,6 +936,49 @@ export default function AdminClient({
       }
     } finally {
       setManualCheckinId(null);
+    }
+  }
+
+  async function addBackfillCheckin() {
+    if (!activeStudent || !backfillDate || !backfillTime) return;
+    setBackfillSaving(true);
+    setBackfillError(null);
+    try {
+      const checkedInAt = kstWallClockToIso(backfillDate, backfillTime);
+      const res = await fetch(`/api/admin/students/${activeStudent.id}/checkins`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ checkedInAt }),
+      });
+      const data = await res.json();
+      if (data.status !== "single") {
+        setBackfillError("추가하지 못했어요. 날짜/시간을 확인해주세요");
+        return;
+      }
+      setHistory((prev) => {
+        const h = prev[activeStudent.id];
+        if (!h) return prev;
+        const month = checkedInAt.slice(0, 7);
+        const hasMonth = h.monthly.some((m) => m.month === month);
+        return {
+          ...prev,
+          [activeStudent.id]: {
+            total: h.total + 1,
+            checkedInAt: [...h.checkedInAt, checkedInAt].sort().reverse(),
+            monthly: (hasMonth
+              ? h.monthly.map((m) => (m.month === month ? { ...m, count: m.count + 1 } : m))
+              : [...h.monthly, { month, count: 1 }]
+            ).sort((a, b) => b.month.localeCompare(a.month)),
+          },
+        };
+      });
+      setBackfillOpen(false);
+      setBackfillDate("");
+      setBackfillTime("");
+    } catch {
+      setBackfillError("추가하지 못했어요. 다시 시도해주세요");
+    } finally {
+      setBackfillSaving(false);
     }
   }
 
@@ -2385,6 +2437,73 @@ export default function AdminClient({
                   )
                 ) : (
                   <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>불러오는 중...</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {!backfillOpen ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setBackfillOpen(true)}
+                    className="justify-start gap-1.5"
+                  >
+                    <Plus className="size-4" />
+                    지난 날짜 출석 추가
+                  </Button>
+                ) : (
+                  <div
+                    className={`flex flex-col gap-2 rounded-xl p-3 ${
+                      isDark ? "bg-[#0d111a]" : "border border-slate-200 bg-slate-50"
+                    }`}
+                  >
+                    <p className={`text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
+                      관리자가 직접 추가하는 출석은 학부모님께 알림톡이 가지 않아요.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input
+                        type="date"
+                        value={backfillDate}
+                        max={todayKstDateString()}
+                        onChange={(e) => setBackfillDate(e.target.value)}
+                        className={
+                          isDark
+                            ? "border-[#333b4e] bg-[#0d111a] text-white"
+                            : "border-slate-200 bg-white text-slate-900"
+                        }
+                      />
+                      <Input
+                        type="time"
+                        value={backfillTime}
+                        onChange={(e) => setBackfillTime(e.target.value)}
+                        className={
+                          isDark
+                            ? "border-[#333b4e] bg-[#0d111a] text-white"
+                            : "border-slate-200 bg-white text-slate-900"
+                        }
+                      />
+                    </div>
+                    {backfillError && <p className="text-xs text-rose-500">{backfillError}</p>}
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setBackfillOpen(false)}
+                        disabled={backfillSaving}
+                        className="flex-1"
+                      >
+                        취소
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={addBackfillCheckin}
+                        disabled={backfillSaving || !backfillDate || !backfillTime}
+                        className={`flex-1 text-white ${isDark ? "bg-[#0052ff]" : "bg-blue-600 hover:bg-blue-700"}`}
+                      >
+                        {backfillSaving ? "추가하는 중..." : "추가하기"}
+                      </Button>
+                    </div>
+                  </div>
                 )}
               </div>
 

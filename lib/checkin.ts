@@ -10,7 +10,8 @@ export async function performCheckin(
   academyId: string,
   student: Student,
   force: boolean,
-  notificationsEnabled: boolean
+  notificationsEnabled: boolean,
+  checkedInAtOverride?: string
 ) {
   const publicStudent = { id: student.id, name: student.name };
 
@@ -26,9 +27,15 @@ export async function performCheckin(
     }
   }
 
+  const insertRow: { student_id: string; academy_id: string; checked_in_at?: string } = {
+    student_id: student.id,
+    academy_id: academyId,
+  };
+  if (checkedInAtOverride) insertRow.checked_in_at = checkedInAtOverride;
+
   const { data: checkin } = await supabase
     .from("checkins")
-    .insert({ student_id: student.id, academy_id: academyId })
+    .insert(insertRow)
     .select("id, checked_in_at")
     .single();
 
