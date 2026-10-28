@@ -328,7 +328,6 @@ export default function AdminClient({
   const [sheetEmailCopied, setSheetEmailCopied] = useState(false);
 
   const [activeStudent, setActiveStudent] = useState<Student | null>(null);
-  const [phoneEditOpen, setPhoneEditOpen] = useState(false);
   const [backfillOpen, setBackfillOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddQuery, setQuickAddQuery] = useState("");
@@ -911,7 +910,6 @@ export default function AdminClient({
     const level = student.custom_fields?.["급수"];
     setEditLevel(typeof level === "string" ? level : "");
     setEditError(false);
-    setPhoneEditOpen(false);
     setBackfillOpen(false);
     setBackfillDate("");
     setBackfillTime("");
@@ -2966,50 +2964,27 @@ export default function AdminClient({
                           키오스크 뒤 4자리 매칭
                         </span>
                       </div>
-                      {phoneEditOpen ? (
-                        <div className="mt-1.5 flex flex-col gap-1.5">
-                          <Input
-                            autoFocus
-                            value={editPhone}
-                            onChange={(e) => setEditPhone(formatPhone(e.target.value))}
-                            placeholder="010-0000-0000"
-                            className={
-                              isDark
-                                ? "border-[#333b4e] bg-[#0d111a] text-white placeholder:text-[#8d90a2]"
-                                : "border-slate-200 bg-white text-slate-900 placeholder:text-slate-400"
-                            }
-                          />
-                          {editError && (
-                            <p className="text-xs text-rose-500">전화번호(4자리 이상)를 확인해주세요</p>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="mt-1.5 flex items-center justify-between">
-                          <div className={`flex items-baseline gap-1.5 font-mono text-lg font-bold ${isDark ? "text-white" : "text-slate-900"}`}>
-                            {editPhone.split("-").map((part, i, arr) =>
-                              i === arr.length - 1 ? (
-                                <span
-                                  key={i}
-                                  className={`rounded-md px-1.5 ${
-                                    isDark ? "bg-blue-500/20 text-blue-400" : "bg-blue-100 text-blue-700"
-                                  }`}
-                                >
-                                  {part}
-                                </span>
-                              ) : (
-                                <span key={i}>{part}</span>
-                              )
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setPhoneEditOpen(true)}
-                            className={`text-xs font-semibold ${isDark ? "text-blue-400 hover:text-blue-300" : "text-blue-600 hover:text-blue-700"}`}
-                          >
-                            수정
-                          </button>
-                        </div>
-                      )}
+                      <div className="mt-1.5 flex items-baseline gap-1.5 font-mono text-lg font-bold">
+                        {editPhone.split("-").map((part, i, arr) =>
+                          i === arr.length - 1 ? (
+                            <span
+                              key={i}
+                              className={`rounded-md px-1.5 ${
+                                isDark ? "bg-blue-500/20 text-blue-400" : "bg-blue-100 text-blue-700"
+                              }`}
+                            >
+                              {part}
+                            </span>
+                          ) : (
+                            <span key={i} className={isDark ? "text-white" : "text-slate-900"}>
+                              {part}
+                            </span>
+                          )
+                        )}
+                      </div>
+                      <p className={`mt-1 text-xs ${isDark ? "text-[#8d90a2]" : "text-slate-400"}`}>
+                        구글시트 명단 동기화로 관리돼요
+                      </p>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
