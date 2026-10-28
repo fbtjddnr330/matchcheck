@@ -1372,6 +1372,12 @@ export default function AdminClient({
     !homeSearch || s.name.toLowerCase().includes(homeSearch) || s.phone_last4.includes(homeSearch);
   const searchMatches = homeSearch ? homeWaiting.filter((s) => matchesHomeSearch(s)) : [];
 
+  const presentStudentIds = new Set((secondaryCheckins ?? []).map((c) => c.studentId));
+  const secondaryAbsentMatches =
+    homeSearch && viewMode !== "today"
+      ? list.filter((s) => matchesHomeSearch(s) && !presentStudentIds.has(s.id))
+      : [];
+
   const secondaryList = (secondaryCheckins ?? []).filter(
     (c) =>
       !homeSearch ||
@@ -1633,6 +1639,50 @@ export default function AdminClient({
                   </div>
                 ))
               )}
+            </div>
+          )}
+          {homeSearch && viewMode !== "today" && secondaryAbsentMatches.length > 0 && (
+            <div
+              className={`absolute top-14 left-0 z-40 flex max-h-56 w-full flex-col gap-1 overflow-y-auto rounded-xl p-2 shadow-2xl ${
+                isDark ? "bg-[#262a34]" : "border border-slate-200 bg-white"
+              }`}
+            >
+              <div
+                className={`px-2 py-1 text-xs font-semibold uppercase ${isDark ? "text-gray-400" : "text-slate-400"}`}
+              >
+                이 목록엔 없는 원생
+              </div>
+              {secondaryAbsentMatches.map((s) => (
+                <div
+                  key={s.id}
+                  className={`flex items-center justify-between rounded-lg p-2 transition-colors ${
+                    isDark ? "hover:bg-[#31353f]" : "border border-transparent hover:border-slate-200 hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`text-sm font-semibold ${isDark ? "text-white" : "text-slate-800"}`}>
+                      {s.name}
+                    </span>
+                    <span className={`font-mono text-xs ${isDark ? "text-gray-400" : "text-slate-400"}`}>
+                      {s.phone_last4}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickAddOpen(true);
+                      setQuickAddStudent(s);
+                      setQuickAddQuery("");
+                      setQuery("");
+                    }}
+                    className={`rounded-md px-2.5 py-1 text-xs font-semibold shadow-sm transition-all active:scale-95 ${
+                      isDark ? "bg-[#0052ff] text-white" : "bg-blue-600 text-white hover:bg-blue-700"
+                    }`}
+                  >
+                    출석 추가
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>

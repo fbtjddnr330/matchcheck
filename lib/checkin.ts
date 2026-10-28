@@ -33,11 +33,15 @@ export async function performCheckin(
   };
   if (checkedInAtOverride) insertRow.checked_in_at = checkedInAtOverride;
 
-  const { data: checkin } = await supabase
+  const { data: checkin, error: insertError } = await supabase
     .from("checkins")
     .insert(insertRow)
     .select("id, checked_in_at")
     .single();
+
+  if (insertError || !checkin) {
+    return { status: "error" as const, student: publicStudent };
+  }
 
   if (notificationsEnabled && student.phone_full && checkin?.id) {
     const to = student.phone_full;
