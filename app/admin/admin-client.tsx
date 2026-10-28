@@ -1712,7 +1712,10 @@ export default function AdminClient({
       </div>
 
       {viewMode !== "today" && (
-        <div className="mt-3">
+        <div
+          className={`sticky z-20 mt-3 pb-1 ${isDark ? "bg-[#0f131c]" : "bg-slate-50"}`}
+          style={{ top: "calc(3.5rem + env(safe-area-inset-top))" }}
+        >
           {!quickAddOpen ? (
             <button
               type="button"
