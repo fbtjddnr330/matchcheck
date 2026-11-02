@@ -190,7 +190,7 @@ function ChosungPicker({
                   눌러주세요
                 </span>
               </h1>
-              <div className="mt-1 inline-flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-lg font-bold text-rose-400 xl:text-xl">
+              <div className="mt-1 inline-flex items-center gap-2.5 whitespace-nowrap rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-lg font-bold text-rose-400 xl:text-xl">
                 <span className="text-2xl">⚠️</span>
                 <span>신중하게 눌러주세요! 실수로 누르면 -100 포인트</span>
               </div>
@@ -679,7 +679,7 @@ export default function KioskPage() {
                     눌러주세요
                   </span>
                 </h1>
-                <div className="mt-1 inline-flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-lg font-bold text-rose-400 xl:text-xl">
+                <div className="mt-1 inline-flex items-center gap-2.5 whitespace-nowrap rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-lg font-bold text-rose-400 xl:text-xl">
                   <span className="text-2xl">⚠️</span>
                   <span>신중하게 눌러주세요! 실수로 누르면 -100 포인트</span>
                 </div>
@@ -1020,7 +1020,11 @@ export default function KioskPage() {
           ) : (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex w-full max-w-lg flex-col items-center gap-5 rounded-2xl border border-[#434656]/40 bg-[#1c1f29] p-6 text-center shadow-2xl sm:p-8"
+            className={
+              modal.type === "multiple"
+                ? "flex w-full max-w-lg flex-col items-center gap-5 rounded-2xl border border-[#434656]/40 bg-[#1c1f29] p-6 text-center shadow-2xl sm:p-8"
+                : "flex w-full max-w-2xl flex-col items-center gap-8 rounded-[2.5rem] border border-[#434656]/40 bg-[#1c1f29] p-10 text-center shadow-2xl sm:p-14"
+            }
           >
             {modal.type === "multiple" ? (
               <>
@@ -1067,10 +1071,10 @@ export default function KioskPage() {
               </>
             ) : (
               <>
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-500/15 text-3xl">
+                <div className="flex h-24 w-24 items-center justify-center rounded-full bg-amber-500/15 text-5xl">
                   🤔
                 </div>
-                <h2 className="text-xl font-bold text-[#dfe2ef]">
+                <h2 className="text-3xl font-bold leading-snug text-[#dfe2ef] sm:text-4xl">
                   {modal.student.name}
                   <span className="text-[#8d90a2]">님, </span>
                   오늘 이미
@@ -1079,21 +1083,21 @@ export default function KioskPage() {
                   <br />
                   <span className="text-[#8d90a2]">또 출석하시겠어요?</span>
                 </h2>
-                <div className="flex gap-3">
+                <div className="flex gap-4">
                   <button
                     onClick={() => {
                       setModal(null);
                       setResetKey((k) => k + 1);
                     }}
                     disabled={loading}
-                    className="rounded-2xl bg-[#262a34] px-6 py-3.5 text-base font-semibold text-[#c3c5d9] shadow-sm transition-all active:scale-95 active:bg-[#31353f]"
+                    className="rounded-2xl bg-[#262a34] px-8 py-5 text-xl font-semibold text-[#c3c5d9] shadow-sm transition-all active:scale-95 active:bg-[#31353f]"
                   >
                     아니요
                   </button>
                   <button
                     onClick={() => confirmStudent(modal.student.id, true)}
                     disabled={loading}
-                    className="rounded-2xl bg-emerald-500 px-6 py-3.5 text-base font-semibold text-white shadow-[0_4px_16px_-4px_rgba(16,185,129,0.4)] transition-all active:scale-95 active:bg-emerald-600"
+                    className="rounded-2xl bg-emerald-500 px-8 py-5 text-xl font-semibold text-white shadow-[0_4px_16px_-4px_rgba(16,185,129,0.4)] transition-all active:scale-95 active:bg-emerald-600"
                   >
                     네, 출석할게요
                   </button>
