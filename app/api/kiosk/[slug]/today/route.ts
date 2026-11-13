@@ -21,7 +21,7 @@ export async function GET(
 
   const { data: checkins } = await supabase
     .from("checkins")
-    .select("checked_in_at, notification_status, notification_error, students(name)")
+    .select("student_id, checked_in_at, notification_status, notification_error, students(name)")
     .eq("academy_id", academy.id)
     .gte("checked_in_at", startOfTodayKstIso())
     .order("checked_in_at", { ascending: true });
@@ -29,6 +29,7 @@ export async function GET(
   return NextResponse.json({
     status: "ok",
     checkins: (checkins ?? []).map((c) => ({
+      studentId: c.student_id,
       checkedInAt: c.checked_in_at,
       name: (c.students as unknown as { name: string } | null)?.name ?? "알 수 없음",
       notificationStatus: c.notification_status,

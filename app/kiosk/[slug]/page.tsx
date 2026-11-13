@@ -46,6 +46,13 @@ function avatarColor(name: string) {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
+const ORDINAL_BADGE_DARK_COLORS = [
+  "bg-[#262a34] text-[#c3c5d9]",
+  "bg-amber-950/80 text-amber-400",
+  "bg-orange-950/80 text-orange-400",
+  "bg-rose-950/80 text-rose-400",
+];
+
 function ChosungPicker({
   roster,
   academyName,
@@ -354,7 +361,7 @@ export default function KioskPage() {
   );
   const [statusOpen, setStatusOpen] = useState(false);
   const [statusList, setStatusList] = useState<
-    { checkedInAt: string; name: string }[] | null
+    { checkedInAt: string; name: string; studentId: string; ordinal: number; countToday: number }[] | null
   >(null);
   const autoSubmitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -403,12 +410,24 @@ export default function KioskPage() {
     fetch(`/api/kiosk/${slug}/today`)
       .then((r) => r.json())
       .then((d) => {
-        const checkins: { checkedInAt: string; name: string }[] = d.checkins ?? [];
+        const checkins: { checkedInAt: string; name: string; studentId: string }[] = d.checkins ?? [];
         setTodaySummary({
           count: checkins.length,
           lastName: checkins.length > 0 ? checkins[checkins.length - 1].name : null,
         });
-        setStatusList([...checkins].reverse());
+        // checkins arrives sorted ascending by time; derive each student's
+        // ordinal (1회차/2회차...) from that order before reversing for display.
+        const countByStudent = new Map<string, number>();
+        for (const c of checkins) {
+          countByStudent.set(c.studentId, (countByStudent.get(c.studentId) ?? 0) + 1);
+        }
+        const seenByStudent = new Map<string, number>();
+        const withOrdinal = checkins.map((c) => {
+          const ordinal = (seenByStudent.get(c.studentId) ?? 0) + 1;
+          seenByStudent.set(c.studentId, ordinal);
+          return { ...c, ordinal, countToday: countByStudent.get(c.studentId) ?? 1 };
+        });
+        setStatusList(withOrdinal.reverse());
       })
       .catch(() => {});
   }
@@ -943,8 +962,20 @@ export default function KioskPage() {
                       >
                         {rank}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <span className="block truncate text-lg font-bold text-white">{c.name}</span>
+                      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                        <span className="truncate text-lg font-bold text-white">{c.name}</span>
+                        {c.countToday > 1 && (
+                          <span
+                            title="오늘 여러 번 출석 체크됨"
+                            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                              ORDINAL_BADGE_DARK_COLORS[
+                                Math.min(c.ordinal - 1, ORDINAL_BADGE_DARK_COLORS.length - 1)
+                              ]
+                            }`}
+                          >
+                            {c.ordinal}회차
+                          </span>
+                        )}
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-0.5">
                         {isFirst && (
