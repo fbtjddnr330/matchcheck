@@ -2257,6 +2257,19 @@ export default function AdminClient({
                     <span className={`truncate text-base font-extrabold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
                       {c.studentName}
                     </span>
+                    {(() => {
+                      const level = list.find((s) => s.id === c.studentId)?.custom_fields?.["급수"];
+                      return typeof level === "string" && level.trim() ? (
+                        <span
+                          title="급수"
+                          className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold ${
+                            isDark ? "bg-[#31353f] text-[#b7c4ff]" : "bg-blue-50 text-blue-600"
+                          }`}
+                        >
+                          {level.trim()}
+                        </span>
+                      ) : null;
+                    })()}
                     <span className={`font-mono text-xs ${isDark ? "text-gray-500" : "text-slate-400"}`}>
                       {c.phoneLast4}
                     </span>
@@ -2636,6 +2649,16 @@ export default function AdminClient({
                       <span className={`truncate text-base font-extrabold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}>
                         {s.name}
                       </span>
+                      {typeof s.custom_fields?.["급수"] === "string" && (s.custom_fields["급수"] as string).trim() && (
+                        <span
+                          title="급수"
+                          className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold ${
+                            isDark ? "bg-[#31353f] text-[#b7c4ff]" : "bg-blue-50 text-blue-600"
+                          }`}
+                        >
+                          {(s.custom_fields["급수"] as string).trim()}
+                        </span>
+                      )}
                       <span className={`font-mono text-xs ${isDark ? "text-gray-500" : "text-slate-400"}`}>
                         {s.phone_last4}
                       </span>
