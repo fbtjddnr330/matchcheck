@@ -330,7 +330,7 @@ function SendQueueSection({
               disabled={batch !== null || needDraft.length === 0}
               style={{ ...ghostBtn, opacity: batch !== null || needDraft.length === 0 ? 0.5 : 1 }}
             >
-              {batch === "gen" ? `생성 중… ${prog.done}/${prog.total}` : `피드백 생성 ${needDraft.length}`}
+              {batch === "gen" ? `생성 중… ${prog.done}/${prog.total}` : `AI 생성 ${needDraft.length}`}
             </button>
             <button
               onClick={() => setConfirmSend(true)}
@@ -605,7 +605,7 @@ function QueueRow({
         onBlur={() => {
           if ((row.parentMessage ?? "") !== msg) onUpdate(row.cycleId!, { parentMessage: msg });
         }}
-        placeholder="‘피드백 생성’을 누르면 학부모 메시지가 여기 채워져요. 직접 수정 가능."
+        placeholder="‘AI 생성’을 누르면 학부모 메시지가 여기 채워져요. 직접 수정 가능."
         style={ta}
       />
       {err && <p style={{ ...note, color: "#d33" }}>{err}</p>}
@@ -624,7 +624,7 @@ function QueueRow({
       ) : (
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
           <button onClick={generate} disabled={disabled || busy !== null} style={{ ...ghostBtn, opacity: disabled ? 0.5 : 1 }}>
-            {busy === "gen" ? "생성 중…" : hasMsg ? "피드백 다시" : "피드백 생성"}
+            {busy === "gen" ? "생성 중…" : hasMsg ? "다시 생성" : "AI 생성"}
           </button>
           <button
             onClick={() => setConfirmOne(true)}
