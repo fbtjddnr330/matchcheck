@@ -247,8 +247,8 @@ function StudentDetail({
   if (step === 0) {
     return (
       <Screen header={header} nav={<Nav><Primary onClick={() => setStep(1)}>다음 →</Primary><Skip onClick={() => setStep(1)}>건너뛰기</Skip></Nav>}>
-        <VoiceStep q="오늘 아이 어땠나요?" sub="컨디션 · 기분 · 한 말 · 일화 (선택)" value={child} onChange={setChild}
-          examples={["학교에서 친구랑 피구했다며 기분 좋아했어요", "첫눈 온다며 설레하며 등원했어요"]} />
+        <VoiceStep name={task.name} label="아이 이야기" value={child} onChange={setChild}
+          example="학교에서 친구랑 피구했다며 기분 좋아했어요" />
       </Screen>
     );
   }
@@ -259,15 +259,15 @@ function StudentDetail({
         <Skip onClick={() => setStep(0)}>← 이전</Skip>
       </Nav>
     }>
-      <VoiceStep q="수업 어땠나요?" sub="뭘 했고 · 좋았던 점 · 더 볼 점" value={lesson} onChange={setLesson}
-        examples={["2단뛰기 10개 처음 성공, 엇걸어는 더 연습", "엑스자 12개 성공했어요"]} />
+      <VoiceStep name={task.name} label="수업" value={lesson} onChange={setLesson}
+        example="2단뛰기 10개 처음 성공, 엇걸어는 더 연습" />
       {err && <Err>{err}</Err>}
     </Screen>
   );
 }
 
 /* ───── 음성 입력 스텝 (웹 음성인식 + 키보드 폴백) ───── */
-function VoiceStep({ q, sub, value, onChange, examples }: { q: string; sub: string; value: string; onChange: (v: string) => void; examples: string[] }) {
+function VoiceStep({ name, label, value, onChange, example }: { name: string; label: string; value: string; onChange: (v: string) => void; example: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recRef = useRef<any>(null);
@@ -306,19 +306,16 @@ function VoiceStep({ q, sub, value, onChange, examples }: { q: string; sub: stri
   }
 
   return (
-    <div style={{ padding: "14px 20px 6px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-      <h2 style={{ fontSize: 19, fontWeight: 800, letterSpacing: "-0.02em", margin: 0 }}>{q}</h2>
-      <p style={{ fontSize: 12.5, color: C.muted, margin: "5px 0 0" }}>{sub}</p>
-      <button type="button" onClick={toggleMic} style={styles.halo} aria-label="말하기">
+    <div style={{ padding: "28px 22px 6px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+      <h2 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em", margin: 0 }}>{name}</h2>
+      <p style={{ fontSize: 12.5, color: C.muted, margin: "4px 0 0" }}>{label}</p>
+      <button type="button" onClick={toggleMic} style={{ ...styles.halo, margin: "22px 0 0" }} aria-label="말하기">
         <span style={{ ...styles.mic, ...(rec ? { background: "#E5484D", boxShadow: "0 12px 24px -12px #E5484D" } : {}) }}>🎙️</span>
       </button>
-      <div style={styles.talk}>{rec ? "듣는 중… (다시 눌러 멈춤)" : canWebMic ? "눌러서 바로 말하기" : "눌러서 키보드 마이크로 말하기"}</div>
-      <textarea ref={ref} value={value} onChange={(e) => onChange(e.target.value)} placeholder="여기에 말하거나 입력… (키보드 🎤 로 말해도 돼요)" style={styles.textarea} />
+      <div style={styles.talk}>{rec ? "듣는 중… (다시 눌러 멈춤)" : "눌러서 말하기"}</div>
+      <textarea ref={ref} value={value} onChange={(e) => onChange(e.target.value)} placeholder="여기에 말하거나 입력…" style={styles.textarea} />
       {!value && (
-        <>
-          <div style={{ fontSize: 11.5, color: C.muted, fontWeight: 600, margin: "11px 0 6px" }}>이렇게 말해보세요</div>
-          {examples.map((e, i) => <div key={i} style={styles.ex}>&ldquo;{e}&rdquo;</div>)}
-        </>
+        <p style={{ fontSize: 11, color: C.muted, opacity: 0.6, margin: "8px 0 0", fontStyle: "italic" }}>예) {example}</p>
       )}
     </div>
   );
