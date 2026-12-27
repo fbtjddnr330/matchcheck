@@ -242,7 +242,12 @@ function StudentDetail({
     return (
       <Screen header={header} nav={<Nav><Primary onClick={() => setStep(1)}>다음 →</Primary><Skip onClick={() => setStep(1)}>건너뛰기</Skip></Nav>}>
         <VoiceStep q="오늘 아이 어땠나요?" below={nameChip} value={child} onChange={setChild}
-          example="학교에서 친구랑 피구했다며 기분 좋아했어요" />
+          examples={[
+            "\"집에서 연습했어요\" 하며 선생님한테 제일 먼저 자랑했어요",
+            "급수 테스트를 기대하며 설레는 얼굴로 등원했어요",
+            "친구가 성공하니까 같이 손뼉 치며 축하해줬어요",
+            "줄에 자꾸 걸려도 \"한 번만 더요!\" 하며 포기 안 했어요",
+          ]} />
       </Screen>
     );
   }
@@ -254,14 +259,20 @@ function StudentDetail({
       </Nav>
     }>
       <VoiceStep q="수업 어땠나요?" below={nameChip} value={lesson} onChange={setLesson}
-        example="2단뛰기 10개 처음 성공, 엇걸어는 더 연습" />
+        examples={[
+          "2단뛰기 어제보다 세 개 더! 될 때까지 혼자 연습했어요",
+          "쌩쌩이 처음 성공한 순간 \"선생님 저 됐어요!\" 하며 뿌듯해했어요",
+          "엇걸어뛰기는 아직 어려워하지만 자세가 눈에 띄게 안정됐어요",
+          "친구들 앞에서 시범 보이며 자신감이 부쩍 늘었어요",
+        ]} />
       {err && <Err>{err}</Err>}
     </Screen>
   );
 }
 
 /* ───── 음성 입력 스텝 (웹 음성인식 + 키보드 폴백) ───── */
-function VoiceStep({ q, below, value, onChange, example }: { q: string; below?: React.ReactNode; value: string; onChange: (v: string) => void; example: string }) {
+function VoiceStep({ q, below, value, onChange, examples }: { q: string; below?: React.ReactNode; value: string; onChange: (v: string) => void; examples: string[] }) {
+  const [ex] = useState(() => examples[Math.floor(Math.random() * examples.length)] ?? examples[0] ?? "");
   const ref = useRef<HTMLTextAreaElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recRef = useRef<any>(null);
@@ -300,17 +311,22 @@ function VoiceStep({ q, below, value, onChange, example }: { q: string; below?: 
   }
 
   return (
-    <div style={{ padding: "22px 22px 6px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-      <p style={{ fontSize: 13, color: C.muted, fontWeight: 600, margin: 0 }}>{q}</p>
-      {below && <div style={{ marginTop: 8, width: "100%" }}>{below}</div>}
-      <button type="button" onClick={toggleMic} style={{ ...styles.halo, margin: "20px 0 0" }} aria-label="말하기">
-        <span style={{ ...styles.mic, ...(rec ? { background: "#E5484D", boxShadow: "0 12px 24px -12px #E5484D" } : {}) }}>🎙️</span>
-      </button>
-      <div style={styles.talk}>{rec ? "듣는 중… (다시 눌러 멈춤)" : "눌러서 말하기"}</div>
-      <textarea ref={ref} value={value} onChange={(e) => onChange(e.target.value)} placeholder="여기에 말하거나 입력…" style={styles.textarea} />
-      {!value && (
-        <p style={{ fontSize: 11, color: C.muted, opacity: 0.6, margin: "8px 0 0", fontStyle: "italic" }}>예) {example}</p>
-      )}
+    <div style={{ padding: "16px 16px 6px", display: "flex", flexDirection: "column", height: "100%" }}>
+      {below}
+      <div style={{ position: "relative", flex: 1, marginTop: 14, display: "flex", minHeight: 160 }}>
+        <textarea
+          ref={ref}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={q}
+          style={styles.letter}
+        />
+        {rec && (
+          <div style={styles.recBadge}><span style={styles.recDot} />듣는 중</div>
+        )}
+        <button type="button" onClick={toggleMic} style={styles.letterMic} aria-label="말하기">🎙️</button>
+      </div>
+      {!value && <p style={styles.exHint}>예) {ex}</p>}
     </div>
   );
 }
@@ -348,8 +364,8 @@ function NameChip({ name, track, level, studentId, token, onGraded }: {
   const [editing, setEditing] = useState(false);
   return (
     <div style={{ width: "100%" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, flexWrap: "wrap" }}>
-        <span style={{ fontWeight: 800, fontSize: 23, letterSpacing: "-0.02em" }}>{name}</span>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <span style={{ fontWeight: 800, fontSize: 19, letterSpacing: "-0.02em" }}>{name}</span>
         <button type="button" onClick={() => setEditing((v) => !v)} style={styles.gradeChip}>
           {track === "junior" ? "주니어 클럽" : track === "demo" ? "시범단 클럽" : track === "athlete" ? "선수단 클럽" : "클럽?"} {level ? `${level}급` : "급수?"} ✎
         </button>
@@ -479,4 +495,9 @@ const styles: Record<string, React.CSSProperties> = {
   gradeEdit: { marginTop: 10, background: C.surface2, border: `1px solid ${C.line}`, borderRadius: 14, padding: "12px 13px", display: "flex", flexDirection: "column", gap: 6 },
   gradeCancel: { flex: 1, border: `1px solid ${C.line}`, background: "#fff", color: C.ink, fontSize: 13.5, fontWeight: 700, padding: 11, borderRadius: 11, cursor: "pointer" },
   gradeSave: { flex: 1, border: "none", background: C.accent, color: "#fff", fontSize: 13.5, fontWeight: 700, padding: 11, borderRadius: 11, cursor: "pointer" },
+  letter: { width: "100%", flex: 1, border: "1px solid #EEE7D6", background: "#FFFDF8", borderRadius: 16, padding: "16px 16px 58px", font: "inherit", fontSize: 16, lineHeight: 1.85, resize: "none", color: "#2B3545", boxShadow: "inset 0 1px 0 #fff, 0 10px 24px -20px rgba(120,100,40,.35)", boxSizing: "border-box" },
+  recBadge: { position: "absolute", top: 12, right: 14, display: "flex", alignItems: "center", gap: 5, fontSize: 10.5, fontWeight: 700, color: "#E5484D" },
+  recDot: { width: 7, height: 7, borderRadius: "50%", background: "#E5484D" },
+  letterMic: { position: "absolute", right: 12, bottom: 12, width: 48, height: 48, borderRadius: "50%", background: C.accent, color: "#fff", display: "grid", placeItems: "center", fontSize: 20, border: "none", cursor: "pointer", boxShadow: `0 10px 20px -8px ${C.accent}` },
+  exHint: { fontSize: 11, color: C.muted, opacity: 0.6, fontStyle: "italic", textAlign: "center", margin: "8px 0 0" },
 };
