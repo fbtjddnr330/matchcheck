@@ -5,8 +5,8 @@ import { parseLevel, parseTrack, isPassed, type GradeTrack } from "@/lib/grading
 import { buildParentMessage, type SkillProgress } from "@/lib/parent-message";
 
 const TRACK_LABEL: Record<string, string> = {
-  junior: "주니어",
-  demo: "시범단",
+  junior: "주니어 클럽",
+  demo: "시범단 클럽",
 };
 
 export async function POST(req: NextRequest) {

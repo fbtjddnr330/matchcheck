@@ -157,7 +157,7 @@ function StudentSection({
   return (
     <Section title={`학생 정리 · ${rows.length}명`}>
       <p style={{ ...note, margin: "0 0 10px" }}>
-        잘못 들어간 트랙·급수·나이를 바로 고쳐요. 영구 수정은 원본 시트에서.
+        잘못 들어간 클럽·급수·나이를 바로 고쳐요. 영구 수정은 원본 시트에서.
       </p>
       <input
         value={q}
@@ -671,10 +671,10 @@ function GradeEditor({
 
   return (
     <div style={editPanel}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: muted, margin: "2px 0 8px" }}>트랙</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: muted, margin: "2px 0 8px" }}>클럽</div>
       <div style={{ display: "flex", gap: 6 }}>
-        {trk("junior", "주니어")}
-        {trk("demo", "시범단")}
+        {trk("junior", "주니어 클럽")}
+        {trk("demo", "시범단 클럽")}
       </div>
       <div style={editRow}><span>급수</span><MiniStep value={level} onChange={setLevel} min={1} max={10} /></div>
       <div style={editRow}><span>나이</span><MiniStep value={age} onChange={setAge} min={1} max={99} /></div>
@@ -747,7 +747,7 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p style={{ color: muted, fontSize: 13, margin: "4px 0" }}>{children}</p>;
 }
 function trackLabel(t: "junior" | "demo" | null) {
-  return t === "junior" ? "주니어" : t === "demo" ? "시범단" : "트랙?";
+  return t === "junior" ? "주니어 클럽" : t === "demo" ? "시범단 클럽" : "클럽?";
 }
 
 const muted = "#6a7486";

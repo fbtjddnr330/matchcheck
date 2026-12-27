@@ -177,7 +177,7 @@ function StudentDetail({
         <div style={{ padding: "10px 20px 4px" }}>
           <p style={{ fontSize: 12.5, color: C.muted, margin: "0 0 8px" }}>노래 32박자씩 연결 · 기술당 통과 기준 표시</p>
           {task.skills.length === 0 ? (
-            <p style={{ color: C.muted, fontSize: 14, lineHeight: 1.6 }}>트랙/급수가 아직 설정 안 됐어요. 원장님께 알려 주세요.</p>
+            <p style={{ color: C.muted, fontSize: 14, lineHeight: 1.6 }}>클럽/급수가 아직 설정 안 됐어요. 원장님께 알려 주세요.</p>
           ) : (
             <>
               {task.skills.map((s) => {
@@ -313,7 +313,7 @@ function Header({ name, track, level, mode, setMode, step, onBack }: {
         <div style={{ fontWeight: 800, fontSize: 16, flex: 1 }}>
           {name}
           <span style={{ fontSize: 12, color: C.muted, fontWeight: 600, marginLeft: 8 }}>
-            {track === "junior" ? "주니어" : track === "demo" ? "시범단" : "트랙?"} {level ? `${level}급` : ""}
+            {track === "junior" ? "주니어 클럽" : track === "demo" ? "시범단 클럽" : "클럽?"} {level ? `${level}급` : ""}
           </span>
         </div>
       </div>
@@ -358,7 +358,7 @@ function Centered({ emoji, title, sub }: { emoji: string; title: string; sub: st
     </div>
   );
 }
-function trackLabel(t: "junior" | "demo" | null) { return t === "junior" ? "주니어" : t === "demo" ? "시범단" : "트랙?"; }
+function trackLabel(t: "junior" | "demo" | null) { return t === "junior" ? "주니어 클럽" : t === "demo" ? "시범단 클럽" : "클럽?"; }
 
 const modeBtn = (on: boolean): React.CSSProperties => ({
   flex: 1, border: `1px solid ${on ? C.accent : C.line}`, background: on ? C.accent : "#fff",
