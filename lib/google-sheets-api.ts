@@ -17,7 +17,7 @@ async function getAccessToken(): Promise<string> {
   const claim = base64url(
     JSON.stringify({
       iss: email,
-      scope: "https://www.googleapis.com/auth/spreadsheets.readonly",
+      scope: "https://www.googleapis.com/auth/spreadsheets",
       aud: "https://oauth2.googleapis.com/token",
       exp: now + 3600,
       iat: now,
@@ -79,4 +79,43 @@ export async function fetchSheetValues(
     .map((r) => r.map((c) => c?.toString() ?? ""))
     .filter((r) => r.some((c) => c.trim()));
   return { headers, rows };
+}
+
+// 되돌려쓰기용: 필터 없이 원본 행 그대로(시트 행번호 계산 위해). values[0]=1행(헤더).
+export async function fetchSheetRaw(
+  spreadsheetId: string,
+  tabName: string
+): Promise<string[][]> {
+  const token = await getAccessToken();
+  const range = encodeURIComponent(`'${tabName}'`);
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}?valueRenderOption=UNFORMATTED_VALUE`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  if (res.status === 403 || res.status === 404) throw new SheetAccessError("no_access");
+  if (res.status === 400) throw new SheetAccessError("tab_not_found");
+  if (!res.ok) throw new SheetAccessError("fetch_failed");
+  const data = await res.json();
+  const values: unknown[][] = data.values ?? [];
+  return values.map((r) => r.map((c) => (c == null ? "" : c.toString())));
+}
+
+// 셀 하나 쓰기. a1Range 예: "'26년12월'!G5"
+export async function updateSheetCell(
+  spreadsheetId: string,
+  a1Range: string,
+  value: string
+): Promise<void> {
+  const token = await getAccessToken();
+  const range = encodeURIComponent(a1Range);
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}?valueInputOption=USER_ENTERED`,
+    {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ values: [[value]] }),
+    }
+  );
+  if (res.status === 403 || res.status === 404) throw new SheetAccessError("no_access");
+  if (!res.ok) throw new SheetAccessError("fetch_failed");
 }

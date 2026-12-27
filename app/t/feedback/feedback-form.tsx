@@ -42,6 +42,9 @@ export default function FeedbackForm({
           setRows((rs) => rs.map((r) => (r.studentId === selected.studentId ? { ...r, ...patch } : r)));
           setSelectedId(null);
         }}
+        onPatch={(patch) =>
+          setRows((rs) => rs.map((r) => (r.studentId === selected.studentId ? { ...r, ...patch } : r)))
+        }
       />
     );
   }
@@ -130,12 +133,16 @@ function StudentDetail({
   token,
   onBack,
   onSaved,
+  onPatch,
 }: {
   task: TaskStudent;
   token: string;
   onBack: () => void;
   onSaved: (patch: Partial<TaskStudent>) => void;
+  onPatch: (patch: Partial<TaskStudent>) => void;
 }) {
+  const [gtrack, setGtrack] = useState(task.track);
+  const [glevel, setGlevel] = useState(task.level);
   const [mode, setMode] = useState<"monthly" | "grading">("monthly");
   const [step, setStep] = useState(0);
   const [child, setChild] = useState(task.childNote ?? "");
@@ -166,7 +173,22 @@ function StudentDetail({
   }
 
   const header = (
-    <Header name={task.name} track={task.track} level={task.level} mode={mode} setMode={setMode} step={step} onBack={onBack} />
+    <Header
+      name={task.name}
+      track={gtrack}
+      level={glevel}
+      studentId={task.studentId}
+      token={token}
+      onGraded={(t, l) => {
+        setGtrack(t);
+        setGlevel(l);
+        onPatch({ track: t, level: l });
+      }}
+      mode={mode}
+      setMode={setMode}
+      step={step}
+      onBack={onBack}
+    />
   );
 
   if (mode === "grading") {
@@ -302,21 +324,33 @@ function Screen({ header, children, nav }: { header: React.ReactNode; children: 
   );
 }
 
-function Header({ name, track, level, mode, setMode, step, onBack }: {
+function Header({ name, track, level, studentId, token, onGraded, mode, setMode, step, onBack }: {
   name: string; track: "junior" | "demo" | null; level: number | null;
+  studentId: string; token: string; onGraded: (t: "junior" | "demo", l: number) => void;
   mode: "monthly" | "grading"; setMode: (m: "monthly" | "grading") => void; step: number; onBack: () => void;
 }) {
+  const [editing, setEditing] = useState(false);
   return (
     <div style={{ padding: "12px 16px 0" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <button type="button" onClick={onBack} style={styles.back}>← 목록</button>
-        <div style={{ fontWeight: 800, fontSize: 16, flex: 1 }}>
+        <div style={{ fontWeight: 800, fontSize: 16, flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
           {name}
-          <span style={{ fontSize: 12, color: C.muted, fontWeight: 600, marginLeft: 8 }}>
-            {track === "junior" ? "주니어 클럽" : track === "demo" ? "시범단 클럽" : "클럽?"} {level ? `${level}급` : ""}
-          </span>
+          <button type="button" onClick={() => setEditing((v) => !v)} style={styles.gradeChip}>
+            {track === "junior" ? "주니어 클럽" : track === "demo" ? "시범단 클럽" : "클럽?"} {level ? `${level}급` : "급수?"} ✎
+          </button>
         </div>
       </div>
+      {editing && (
+        <GradeEdit
+          studentId={studentId}
+          token={token}
+          track={track}
+          level={level}
+          onClose={() => setEditing(false)}
+          onSaved={(t, l) => { onGraded(t, l); setEditing(false); }}
+        />
+      )}
       <div style={{ ...styles.modes, marginTop: 12 }}>
         <button type="button" onClick={() => setMode("monthly")} style={modeBtn(mode === "monthly")}>월별 피드백</button>
         <button type="button" onClick={() => setMode("grading")} style={modeBtn(mode === "grading")}>급수 평가</button>
@@ -327,6 +361,57 @@ function Header({ name, track, level, mode, setMode, step, onBack }: {
           <b style={{ color: step === 1 ? C.accentText : C.muted }}>수업</b>
         </div>
       )}
+    </div>
+  );
+}
+
+function GradeEdit({ studentId, token, track, level, onClose, onSaved }: {
+  studentId: string; token: string; track: "junior" | "demo" | null; level: number | null;
+  onClose: () => void; onSaved: (t: "junior" | "demo", l: number) => void;
+}) {
+  const [t, setT] = useState<"junior" | "demo">(track ?? "junior");
+  const [l, setL] = useState(level ?? 10);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function save() {
+    setBusy(true); setErr(null);
+    try {
+      const r = await fetch(`/api/teacher/students/${studentId}/grade`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, gradeTrack: t, level: l }),
+      });
+      const d = await r.json();
+      if (d.status !== "ok") throw new Error(d.status);
+      onSaved(t, l);
+    } catch {
+      setErr("저장 실패. 잠시 후 다시.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={styles.gradeEdit}>
+      <div style={{ fontSize: 12, fontWeight: 700, color: C.muted }}>클럽</div>
+      <div style={{ display: "flex", gap: 6 }}>
+        <Toggle on={t === "junior"} onClick={() => setT("junior")}>주니어 클럽</Toggle>
+        <Toggle on={t === "demo"} onClick={() => setT("demo")}>시범단 클럽</Toggle>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
+        <span style={{ fontSize: 13.5, fontWeight: 600 }}>급수</span>
+        <div style={styles.stepper}>
+          <button type="button" style={styles.stepBtn} onClick={() => setL(Math.max(1, l - 1))} aria-label="줄이기">−</button>
+          <span style={styles.stepVal}>{l}</span>
+          <button type="button" style={styles.stepBtn} onClick={() => setL(Math.min(10, l + 1))} aria-label="늘리기">＋</button>
+        </div>
+      </div>
+      <p style={{ fontSize: 11, color: C.muted, margin: "4px 0 0", lineHeight: 1.5 }}>고치면 관리자 시트에도 같이 반영돼요.</p>
+      {err && <p style={{ color: "#d33", fontSize: 12, margin: "4px 0 0" }}>{err}</p>}
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <button type="button" onClick={onClose} style={styles.gradeCancel}>취소</button>
+        <button type="button" onClick={save} disabled={busy} style={{ ...styles.gradeSave, opacity: busy ? 0.6 : 1 }}>{busy ? "저장 중…" : "저장"}</button>
+      </div>
     </div>
   );
 }
@@ -386,4 +471,8 @@ const styles: Record<string, React.CSSProperties> = {
   nav: { margin: "12px 12px 14px", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 22, boxShadow: "0 10px 26px -16px rgba(30,34,70,.22)", padding: 14 },
   primary: { width: "100%", border: "none", background: C.accent, color: "#fff", fontSize: 15.5, fontWeight: 800, padding: 15, borderRadius: 15, cursor: "pointer", letterSpacing: "-0.01em" },
   skip: { width: "100%", border: "none", background: "transparent", color: C.muted, fontSize: 13.5, fontWeight: 600, padding: "12px 0 0", cursor: "pointer" },
+  gradeChip: { border: `1px solid ${C.line}`, background: "#fff", color: C.muted, borderRadius: 8, padding: "3px 9px", fontSize: 11.5, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" },
+  gradeEdit: { marginTop: 10, background: C.surface2, border: `1px solid ${C.line}`, borderRadius: 14, padding: "12px 13px", display: "flex", flexDirection: "column", gap: 6 },
+  gradeCancel: { flex: 1, border: `1px solid ${C.line}`, background: "#fff", color: C.ink, fontSize: 13.5, fontWeight: 700, padding: 11, borderRadius: 11, cursor: "pointer" },
+  gradeSave: { flex: 1, border: "none", background: C.accent, color: "#fff", fontSize: 13.5, fontWeight: 700, padding: 11, borderRadius: 11, cursor: "pointer" },
 };
