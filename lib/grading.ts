@@ -3,7 +3,7 @@
 //   기술당 틀림 <= pass_threshold 면 통과 (주니어 10·9급=2, 그 외=1 → level_skills.pass_threshold 에 저장).
 //   기술 4개 전부 통과 + 연결 OK → 승급.
 
-export type GradeTrack = "junior" | "demo";
+export type GradeTrack = "junior" | "demo" | "athlete";
 
 export type LevelSkill = {
   id: string;
@@ -32,6 +32,7 @@ export function parseTrack(custom_fields: unknown): GradeTrack | null {
   const raw = (custom_fields as Record<string, unknown>)["급수"];
   if (raw == null) return null;
   const s = String(raw);
+  if (s.includes("선수단") || s.includes("선수")) return "athlete";
   if (s.includes("시범단") || s.includes("시범")) return "demo";
   if (s.includes("주니어")) return "junior";
   return null;

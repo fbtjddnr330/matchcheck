@@ -72,7 +72,7 @@ export default async function FeedbackAdminPage() {
     return {
       studentId: s.id,
       name: s.name,
-      track: (s.grade_track as "junior" | "demo" | null) ?? parseTrack(s.custom_fields),
+      track: (s.grade_track as "junior" | "demo" | "athlete" | null) ?? parseTrack(s.custom_fields),
       level: parseLevel(s.custom_fields),
       age: parseAge(s.custom_fields),
       checkedToday: checkedToday.has(s.id),

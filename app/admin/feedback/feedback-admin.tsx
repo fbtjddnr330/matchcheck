@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 export type Row = {
   studentId: string;
   name: string;
-  track: "junior" | "demo" | null;
+  track: "junior" | "demo" | "athlete" | null;
   level: number | null;
   age: number | null;
   checkedToday: boolean;
@@ -629,7 +629,7 @@ function GradeEditor({
   onClose: () => void;
   onSaved: (patch: Partial<Row>) => void;
 }) {
-  const [track, setTrack] = useState<"junior" | "demo" | null>(row.track);
+  const [track, setTrack] = useState<"junior" | "demo" | "athlete" | null>(row.track);
   const [level, setLevel] = useState(row.level ?? 10);
   const [age, setAge] = useState(row.age ?? 7);
   const [busy, setBusy] = useState(false);
@@ -649,7 +649,7 @@ function GradeEditor({
     }
   }
 
-  const trk = (t: "junior" | "demo", label: string) => (
+  const trk = (t: "junior" | "demo" | "athlete", label: string) => (
     <button
       type="button"
       onClick={() => setTrack(t)}
@@ -673,8 +673,9 @@ function GradeEditor({
     <div style={editPanel}>
       <div style={{ fontSize: 12, fontWeight: 700, color: muted, margin: "2px 0 8px" }}>클럽</div>
       <div style={{ display: "flex", gap: 6 }}>
-        {trk("junior", "주니어 클럽")}
-        {trk("demo", "시범단 클럽")}
+        {trk("junior", "주니어")}
+        {trk("demo", "시범단")}
+        {trk("athlete", "선수단")}
       </div>
       <div style={editRow}><span>급수</span><MiniStep value={level} onChange={setLevel} min={1} max={10} /></div>
       <div style={editRow}><span>나이</span><MiniStep value={age} onChange={setAge} min={1} max={99} /></div>
@@ -746,8 +747,8 @@ function Dot() {
 function Empty({ children }: { children: React.ReactNode }) {
   return <p style={{ color: muted, fontSize: 13, margin: "4px 0" }}>{children}</p>;
 }
-function trackLabel(t: "junior" | "demo" | null) {
-  return t === "junior" ? "주니어 클럽" : t === "demo" ? "시범단 클럽" : "클럽?";
+function trackLabel(t: "junior" | "demo" | "athlete" | null) {
+  return t === "junior" ? "주니어 클럽" : t === "demo" ? "시범단 클럽" : t === "athlete" ? "선수단 클럽" : "클럽?";
 }
 
 const muted = "#6a7486";

@@ -22,7 +22,7 @@ type ExistingStudent = {
   name: string;
   phone_full: string | null;
   custom_fields: Record<string, string | boolean> | null;
-  grade_track: "junior" | "demo" | null;
+  grade_track: "junior" | "demo" | "athlete" | null;
 };
 
 function digits(s: string): string {
@@ -84,7 +84,7 @@ export async function syncRosterLevelsForAcademy(
     if (current === s.level && !trackChanged) continue;
     // 급수만 머지 — 픽업여부·반배정 등 다른 custom_fields는 보존
     const merged = { ...(match.custom_fields ?? {}), 급수: s.level };
-    const patch: { custom_fields: typeof merged; grade_track?: "junior" | "demo" } = {
+    const patch: { custom_fields: typeof merged; grade_track?: "junior" | "demo" | "athlete" } = {
       custom_fields: merged,
     };
     if (track != null) patch.grade_track = track;

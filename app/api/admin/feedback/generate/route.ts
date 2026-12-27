@@ -7,6 +7,7 @@ import { buildParentMessage, type SkillProgress } from "@/lib/parent-message";
 const TRACK_LABEL: Record<string, string> = {
   junior: "주니어 클럽",
   demo: "시범단 클럽",
+  athlete: "선수단 클럽",
 };
 
 export async function POST(req: NextRequest) {

@@ -325,8 +325,8 @@ function Screen({ header, children, nav }: { header: React.ReactNode; children: 
 }
 
 function Header({ name, track, level, studentId, token, onGraded, mode, setMode, step, onBack }: {
-  name: string; track: "junior" | "demo" | null; level: number | null;
-  studentId: string; token: string; onGraded: (t: "junior" | "demo", l: number) => void;
+  name: string; track: "junior" | "demo" | "athlete" | null; level: number | null;
+  studentId: string; token: string; onGraded: (t: "junior" | "demo" | "athlete", l: number) => void;
   mode: "monthly" | "grading"; setMode: (m: "monthly" | "grading") => void; step: number; onBack: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -337,7 +337,7 @@ function Header({ name, track, level, studentId, token, onGraded, mode, setMode,
         <div style={{ fontWeight: 800, fontSize: 16, flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
           {name}
           <button type="button" onClick={() => setEditing((v) => !v)} style={styles.gradeChip}>
-            {track === "junior" ? "주니어 클럽" : track === "demo" ? "시범단 클럽" : "클럽?"} {level ? `${level}급` : "급수?"} ✎
+            {track === "junior" ? "주니어 클럽" : track === "demo" ? "시범단 클럽" : track === "athlete" ? "선수단 클럽" : "클럽?"} {level ? `${level}급` : "급수?"} ✎
           </button>
         </div>
       </div>
@@ -366,10 +366,10 @@ function Header({ name, track, level, studentId, token, onGraded, mode, setMode,
 }
 
 function GradeEdit({ studentId, token, track, level, onClose, onSaved }: {
-  studentId: string; token: string; track: "junior" | "demo" | null; level: number | null;
-  onClose: () => void; onSaved: (t: "junior" | "demo", l: number) => void;
+  studentId: string; token: string; track: "junior" | "demo" | "athlete" | null; level: number | null;
+  onClose: () => void; onSaved: (t: "junior" | "demo" | "athlete", l: number) => void;
 }) {
-  const [t, setT] = useState<"junior" | "demo">(track ?? "junior");
+  const [t, setT] = useState<"junior" | "demo" | "athlete">(track ?? "junior");
   const [l, setL] = useState(level ?? 10);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -395,8 +395,9 @@ function GradeEdit({ studentId, token, track, level, onClose, onSaved }: {
     <div style={styles.gradeEdit}>
       <div style={{ fontSize: 12, fontWeight: 700, color: C.muted }}>클럽</div>
       <div style={{ display: "flex", gap: 6 }}>
-        <Toggle on={t === "junior"} onClick={() => setT("junior")}>주니어 클럽</Toggle>
-        <Toggle on={t === "demo"} onClick={() => setT("demo")}>시범단 클럽</Toggle>
+        <Toggle on={t === "junior"} onClick={() => setT("junior")}>주니어</Toggle>
+        <Toggle on={t === "demo"} onClick={() => setT("demo")}>시범단</Toggle>
+        <Toggle on={t === "athlete"} onClick={() => setT("athlete")}>선수단</Toggle>
       </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
         <span style={{ fontSize: 13.5, fontWeight: 600 }}>급수</span>
@@ -443,7 +444,7 @@ function Centered({ emoji, title, sub }: { emoji: string; title: string; sub: st
     </div>
   );
 }
-function trackLabel(t: "junior" | "demo" | null) { return t === "junior" ? "주니어 클럽" : t === "demo" ? "시범단 클럽" : "클럽?"; }
+function trackLabel(t: "junior" | "demo" | "athlete" | null) { return t === "junior" ? "주니어 클럽" : t === "demo" ? "시범단 클럽" : t === "athlete" ? "선수단 클럽" : "클럽?"; }
 
 const modeBtn = (on: boolean): React.CSSProperties => ({
   flex: 1, border: `1px solid ${on ? C.accent : C.line}`, background: on ? C.accent : "#fff",

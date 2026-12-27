@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseLevel } from "./grading";
 import { writeStudentLevelToSheet } from "./roster-sheet-write";
 
-const TRACK_KO: Record<string, string> = { junior: "주니어", demo: "시범단" };
+const TRACK_KO: Record<string, string> = { junior: "주니어", demo: "시범단", athlete: "선수단" };
 
 export async function editStudentGrade(opts: {
   supabase: SupabaseClient;
@@ -16,7 +16,7 @@ export async function editStudentGrade(opts: {
   allowAge?: boolean;
 }): Promise<{ status: "ok" | "invalid" | "error"; sheet?: string }> {
   const { supabase, academyId, studentId } = opts;
-  if (opts.gradeTrack != null && !["junior", "demo"].includes(opts.gradeTrack)) {
+  if (opts.gradeTrack != null && !["junior", "demo", "athlete"].includes(opts.gradeTrack)) {
     return { status: "invalid" };
   }
 
