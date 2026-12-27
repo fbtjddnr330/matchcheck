@@ -1665,7 +1665,7 @@ export default function AdminClient({
           <div className="flex min-w-0 items-center gap-2.5">
             <Image
               src="/logo.jpg"
-              alt="매치체크"
+              alt="매치케어"
               width={28}
               height={28}
               className="size-7 shrink-0 rounded-lg object-cover"
@@ -1673,7 +1673,7 @@ export default function AdminClient({
             <span
               className={`truncate text-[17px] font-bold tracking-tight ${isDark ? "text-white" : "text-slate-900"}`}
             >
-              매치체크
+              매치케어
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-2">

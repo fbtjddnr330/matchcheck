@@ -102,7 +102,7 @@ function ChosungPicker({
         <div className="flex w-full flex-1 flex-col items-center justify-center gap-7 landscape:hidden">
           <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-blue-400">
             <span className="size-1.5 animate-pulse rounded-full bg-blue-400" />
-            <span>{academyName ?? "매치체크 키오스크"}</span>
+            <span>{academyName ?? "매치케어 키오스크"}</span>
           </div>
 
           <div className="text-center">
@@ -189,7 +189,7 @@ function ChosungPicker({
             <div className="space-y-5">
               <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-4 py-2 text-sm font-semibold tracking-wide text-blue-400">
                 <span className="size-2 animate-pulse rounded-full bg-blue-400" />
-                <span>{academyName ?? "매치체크 키오스크"}</span>
+                <span>{academyName ?? "매치케어 키오스크"}</span>
               </div>
               <h1 className="flex flex-col gap-1 text-5xl font-bold leading-normal tracking-normal text-white xl:text-6xl">
                 <span>이름 초성을</span>
@@ -563,7 +563,7 @@ export default function KioskPage() {
         <div className="flex items-center gap-3 landscape:gap-2.5">
           <Image
             src="/logo.jpg"
-            alt="매치체크"
+            alt="매치케어"
             width={40}
             height={40}
             className="size-10 shrink-0 rounded-xl object-cover shadow-md landscape:size-8"
@@ -571,7 +571,7 @@ export default function KioskPage() {
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
               <span className="text-lg font-bold tracking-tight text-[#dfe2ef] landscape:text-xl">
-                매치체크
+                매치케어
               </span>
               <span className="rounded-full bg-[#262a34] px-2 py-0.5 text-[10px] font-bold text-[#c3c5d9] landscape:hidden">
                 키오스크
@@ -690,7 +690,7 @@ export default function KioskPage() {
               <div className="space-y-4">
                 <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-4 py-2 text-sm font-semibold tracking-wide text-blue-400">
                   <span className="size-2 animate-pulse rounded-full bg-blue-400" />
-                  <span>{academyName ?? "매치체크 키오스크"}</span>
+                  <span>{academyName ?? "매치케어 키오스크"}</span>
                 </div>
                 <h1 className="flex flex-col gap-1 text-4xl font-bold leading-normal tracking-normal text-white xl:text-5xl">
                   <span>전화번호 뒷 4자리를</span>

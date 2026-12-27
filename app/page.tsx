@@ -19,13 +19,13 @@ export default async function Home() {
       <div className="mb-8 flex flex-col items-center text-center">
         <Image
           src="/logo.jpg"
-          alt="매치체크"
+          alt="매치케어"
           width={48}
           height={48}
           className="mb-4 size-12 rounded-2xl object-cover"
         />
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          매치체크
+          매치케어
         </h1>
         <p className="mt-2 max-w-xs text-sm text-muted-foreground">
           원생 명단만 올리면 태블릿 하나로 바로 출결 체크인을 시작할 수

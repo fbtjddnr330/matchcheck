@@ -20,7 +20,7 @@ export async function generateMetadata({
     appleWebApp: {
       capable: true,
       statusBarStyle: "black-translucent",
-      title: "매치체크",
+      title: "매치케어",
     },
     icons: {
       apple: "/logo.jpg",

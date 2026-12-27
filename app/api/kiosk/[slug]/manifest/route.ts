@@ -14,12 +14,12 @@ export async function GET(
     .eq("slug", slug)
     .single();
 
-  const name = academy?.name ? `${academy.name} 키오스크` : "매치체크 키오스크";
+  const name = academy?.name ? `${academy.name} 키오스크` : "매치케어 키오스크";
 
   return NextResponse.json(
     {
       name,
-      short_name: "매치체크",
+      short_name: "매치케어",
       start_url: `/kiosk/${slug}`,
       scope: `/kiosk/${slug}`,
       display: "fullscreen",

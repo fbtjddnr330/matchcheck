@@ -210,12 +210,12 @@ export default function OnboardingClient() {
           <div className="flex items-center gap-3">
             <Image
               src="/logo.jpg"
-              alt="매치체크"
+              alt="매치케어"
               width={36}
               height={36}
               className="size-9 shrink-0 rounded-xl object-cover shadow-md ring-2 ring-[#0052ff]/30"
             />
-            <span className="text-[18px] font-black tracking-tight text-white">매치체크</span>
+            <span className="text-[18px] font-black tracking-tight text-white">매치케어</span>
           </div>
           <div className="flex items-center gap-1.5 rounded-full border border-[#293244]/80 bg-[#141923] px-2.5 py-1 text-[11px] font-extrabold tracking-wider text-[#38bdf8] shadow-inner">
             <span className="size-1.5 animate-pulse rounded-full bg-[#38bdf8]" />

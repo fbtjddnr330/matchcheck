@@ -36,6 +36,16 @@ export async function sendCheckinAlimtalk(params: {
   });
 }
 
+// 피드백 메시지 발송. v1 은 LMS(장문문자)로 보냄 — 알림톡 템플릿 심사(3~5일)를 안 기다려도 됨.
+// 나중에 피드백 전용 알림톡 템플릿이 승인되면 SOLAPI_FEEDBACK_TEMPLATE_ID 로 kakaoOptions 추가.
+export async function sendFeedbackMessage(params: { to: string; text: string }) {
+  await getClient().send({
+    to: params.to,
+    from: process.env.SOLAPI_SENDER_PHONE,
+    text: params.text,
+  });
+}
+
 export function describeSolapiError(err: unknown): string {
   const data = (err as { response?: { data?: unknown } })?.response?.data as
     | {
