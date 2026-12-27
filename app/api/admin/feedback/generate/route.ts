@@ -1,7 +1,7 @@
 // 원장: 강사가 입력한(drafted) 피드백 → AI 학부모 메시지 생성 후 feedback_cycles.parent_message 저장.
 import { NextRequest, NextResponse } from "next/server";
 import { requireAcademy } from "@/lib/require-academy";
-import { parseLevel, isPassed, type GradeTrack } from "@/lib/grading";
+import { parseLevel, parseTrack, isPassed, type GradeTrack } from "@/lib/grading";
 import { buildParentMessage, type SkillProgress } from "@/lib/parent-message";
 
 const TRACK_LABEL: Record<string, string> = {
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ status: "invalid" }, { status: 404 });
   }
 
-  const track = (student.grade_track as GradeTrack | null) ?? null;
+  const track = (student.grade_track as GradeTrack | null) ?? parseTrack(student.custom_fields);
   const level = parseLevel(student.custom_fields);
 
   let skills: SkillProgress[] = [];

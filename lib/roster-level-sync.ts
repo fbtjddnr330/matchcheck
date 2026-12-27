@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchSheetValues } from "./google-sheets-api";
 import { extractSpreadsheetId, formatTabName, DEFAULT_TAB_PATTERN } from "./google-sheet";
+import { parseTrack } from "./grading";
 
 // 자동(크론) 전용 "급수만" 동기화. 수동 시트 동기화와 달리 신규 추가/휴원 처리는 하지 않고,
 // 연결된 시트의 이번 달 탭에서 급수 값만 읽어 기존 학생의 custom_fields['급수']를 갱신한다.
@@ -21,6 +22,7 @@ type ExistingStudent = {
   name: string;
   phone_full: string | null;
   custom_fields: Record<string, string | boolean> | null;
+  grade_track: "junior" | "demo" | null;
 };
 
 function digits(s: string): string {
@@ -62,7 +64,7 @@ export async function syncRosterLevelsForAcademy(
 
   const { data: existing, error } = await supabase
     .from("students")
-    .select("id, name, phone_full, custom_fields")
+    .select("id, name, phone_full, custom_fields, grade_track")
     .eq("academy_id", academy.id);
   if (error) return { updated: 0, skipped: "db_error" };
 
@@ -76,12 +78,19 @@ export async function syncRosterLevelsForAcademy(
     const match = byKey.get(`${s.phone_full}|${s.name}`);
     if (!match) continue;
     const current = (match.custom_fields ?? {})["급수"];
-    if (current === s.level) continue;
+    // "주니어6" 텍스트에서 트랙(주니어/시범단)도 함께 뽑아 grade_track 채움(급수평가가 이 칸을 씀)
+    const track = parseTrack({ 급수: s.level });
+    const trackChanged = track != null && match.grade_track !== track;
+    if (current === s.level && !trackChanged) continue;
     // 급수만 머지 — 픽업여부·반배정 등 다른 custom_fields는 보존
     const merged = { ...(match.custom_fields ?? {}), 급수: s.level };
+    const patch: { custom_fields: typeof merged; grade_track?: "junior" | "demo" } = {
+      custom_fields: merged,
+    };
+    if (track != null) patch.grade_track = track;
     const { error: upErr } = await supabase
       .from("students")
-      .update({ custom_fields: merged })
+      .update(patch)
       .eq("id", match.id);
     if (!upErr) updated++;
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export type Row = {
   studentId: string;
@@ -69,16 +69,7 @@ export default function FeedbackAdmin({
           </p>
         </header>
 
-        <TeacherSection teachers={teachers} />
-
-        <StudentSection
-          rows={rows}
-          onGradeUpdate={(id, patch) =>
-            setRows((rs) => rs.map((r) => (r.studentId === id ? { ...r, ...patch } : r)))
-          }
-        />
-
-        <DraftedSection
+        <SendQueueSection
           rows={rows.filter((r) => r.state === "drafted")}
           teacherName={teacherName}
           onUpdate={(id, patch) =>
@@ -89,6 +80,23 @@ export default function FeedbackAdmin({
         />
 
         <SentSection rows={rows.filter((r) => r.state === "sent")} />
+
+        <details style={manageBox}>
+          <summary style={manageSummary}>
+            강사 링크 · 학생 급수 정리 (설정)
+          </summary>
+          <div style={{ marginTop: 12 }}>
+            <TeacherSection teachers={teachers} />
+            <StudentSection
+              rows={rows}
+              onGradeUpdate={(id, patch) =>
+                setRows((rs) =>
+                  rs.map((r) => (r.studentId === id ? { ...r, ...patch } : r))
+                )
+              }
+            />
+          </div>
+        </details>
       </div>
     </main>
   );
@@ -193,8 +201,8 @@ function StudentSection({
   );
 }
 
-/* ---------- 발송 대기 ---------- */
-function DraftedSection({
+/* ---------- 발송 대기 (작업대) ---------- */
+function SendQueueSection({
   rows,
   teacherName,
   onUpdate,
@@ -203,19 +211,121 @@ function DraftedSection({
   teacherName: Record<string, string>;
   onUpdate: (cycleId: string, patch: Partial<Row>) => void;
 }) {
+  const [batch, setBatch] = useState<null | "gen" | "send">(null);
+  const [prog, setProg] = useState({ done: 0, total: 0 });
+  const [confirmSend, setConfirmSend] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const needDraft = rows.filter((r) => !(r.parentMessage ?? "").trim());
+  const ready = rows.filter((r) => (r.parentMessage ?? "").trim());
+
+  // 일괄 AI 초안: 아직 메시지 없는 애들만 알아서 골라 순서대로 생성
+  async function batchGenerate() {
+    setErr(null);
+    setBatch("gen");
+    const list = rows.filter((r) => !(r.parentMessage ?? "").trim());
+    setProg({ done: 0, total: list.length });
+    let fail = 0;
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      try {
+        const res = await fetch("/api/admin/feedback/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cycleId: r.cycleId }),
+        });
+        const d = await res.json();
+        if (d.status === "ok") onUpdate(r.cycleId!, { parentMessage: d.message });
+        else fail++;
+      } catch {
+        fail++;
+      }
+      setProg({ done: i + 1, total: list.length });
+    }
+    setBatch(null);
+    if (fail) setErr(`${fail}명 초안 생성 실패 — 개별로 다시 시도해 주세요.`);
+  }
+
+  // 일괄 발송: 메시지 있는 애들 전원에게 실제 문자 발송 (반드시 확인 후)
+  async function batchSend() {
+    setConfirmSend(false);
+    setErr(null);
+    setBatch("send");
+    const list = rows.filter((r) => (r.parentMessage ?? "").trim());
+    setProg({ done: 0, total: list.length });
+    let fail = 0;
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      try {
+        const res = await fetch("/api/admin/feedback/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cycleId: r.cycleId, message: r.parentMessage }),
+        });
+        const d = await res.json();
+        if (d.status === "ok") onUpdate(r.cycleId!, { state: "sent" });
+        else fail++;
+      } catch {
+        fail++;
+      }
+      setProg({ done: i + 1, total: list.length });
+    }
+    setBatch(null);
+    if (fail) setErr(`${fail}명 발송 실패 — 개별로 다시 확인해 주세요.`);
+  }
+
   return (
     <Section title={`발송 대기 ${rows.length}명`}>
-      {rows.length === 0 && <Empty>발송 대기 중인 피드백이 없어요.</Empty>}
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {rows.map((r) => (
-          <DraftCard
-            key={r.cycleId}
-            row={r}
-            teacherName={teacherName}
-            onUpdate={onUpdate}
-          />
-        ))}
-      </div>
+      {rows.length === 0 && (
+        <Empty>발송 대기 중인 피드백이 없어요. 강사가 입력하면 여기에 쌓여요.</Empty>
+      )}
+
+      {rows.length > 0 && (
+        <>
+          <div style={batchBar}>
+            <button
+              onClick={batchGenerate}
+              disabled={batch !== null || needDraft.length === 0}
+              style={{ ...ghostBtn, opacity: batch !== null || needDraft.length === 0 ? 0.5 : 1 }}
+            >
+              {batch === "gen" ? `초안 생성 중… ${prog.done}/${prog.total}` : `✨ 일괄 AI 초안 (${needDraft.length})`}
+            </button>
+            <button
+              onClick={() => setConfirmSend(true)}
+              disabled={batch !== null || ready.length === 0}
+              style={{ ...sendBtn, opacity: batch !== null || ready.length === 0 ? 0.5 : 1 }}
+            >
+              {batch === "send" ? `발송 중… ${prog.done}/${prog.total}` : `📨 일괄 발송 (${ready.length})`}
+            </button>
+          </div>
+
+          {confirmSend && (
+            <div style={confirmPanel}>
+              <p style={{ margin: "0 0 10px", fontSize: 13.5, fontWeight: 700, color: "#B42318", lineHeight: 1.5 }}>
+                ⚠️ {ready.length}명 학부모에게 <b>실제 문자</b>가 바로 나갑니다.<br />되돌릴 수 없어요. 보낼까요?
+              </p>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button onClick={() => setConfirmSend(false)} style={ghostBtn}>취소</button>
+                <button onClick={batchSend} style={dangerBtn}>네, {ready.length}명에게 발송</button>
+              </div>
+            </div>
+          )}
+
+          {err && <p style={{ ...note, color: "#d33" }}>{err}</p>}
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
+            {rows.map((r) => (
+              <DraftCard
+                key={r.cycleId}
+                row={r}
+                teacherName={teacherName}
+                onUpdate={onUpdate}
+                disabled={batch !== null}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </Section>
   );
 }
@@ -224,14 +334,22 @@ function DraftCard({
   row,
   teacherName,
   onUpdate,
+  disabled = false,
 }: {
   row: Row;
   teacherName: Record<string, string>;
   onUpdate: (cycleId: string, patch: Partial<Row>) => void;
+  disabled?: boolean;
 }) {
   const [msg, setMsg] = useState(row.parentMessage ?? "");
   const [busy, setBusy] = useState<"gen" | "send" | null>(null);
+  const [confirmOne, setConfirmOne] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  // 일괄 생성 등으로 상위에서 메시지가 바뀌면 입력칸도 맞춰 갱신
+  useEffect(() => {
+    setMsg(row.parentMessage ?? "");
+  }, [row.parentMessage]);
 
   async function generate() {
     setBusy("gen");
@@ -253,6 +371,7 @@ function DraftCard({
   }
   async function send() {
     if (!msg.trim()) return;
+    setConfirmOne(false);
     setBusy("send");
     setErr(null);
     try {
@@ -292,22 +411,39 @@ function DraftCard({
       <textarea
         value={msg}
         onChange={(e) => setMsg(e.target.value)}
+        onBlur={() => {
+          if ((row.parentMessage ?? "") !== msg) onUpdate(row.cycleId!, { parentMessage: msg });
+        }}
         placeholder="‘AI 초안 생성’을 누르면 학부모 메시지가 여기 채워져요. 직접 수정 가능."
         style={ta}
       />
       {err && <p style={{ ...note, color: "#d33" }}>{err}</p>}
-      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-        <button onClick={generate} disabled={busy !== null} style={ghostBtn}>
-          {busy === "gen" ? "생성 중…" : "AI 초안 생성"}
-        </button>
-        <button
-          onClick={send}
-          disabled={busy !== null || !msg.trim()}
-          style={{ ...sendBtn, opacity: !msg.trim() ? 0.5 : 1 }}
-        >
-          {busy === "send" ? "발송 중…" : "발송 ✓"}
-        </button>
-      </div>
+      {confirmOne ? (
+        <div style={confirmPanel}>
+          <p style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700, color: "#B42318" }}>
+            {row.name} 학부모에게 <b>실제 문자</b>가 바로 나가요. 보낼까요?
+          </p>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={() => setConfirmOne(false)} style={ghostBtn}>취소</button>
+            <button onClick={send} disabled={busy !== null} style={dangerBtn}>
+              {busy === "send" ? "발송 중…" : "네, 발송"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+          <button onClick={generate} disabled={disabled || busy !== null} style={{ ...ghostBtn, opacity: disabled ? 0.5 : 1 }}>
+            {busy === "gen" ? "생성 중…" : "AI 초안 생성"}
+          </button>
+          <button
+            onClick={() => setConfirmOne(true)}
+            disabled={disabled || busy !== null || !msg.trim()}
+            style={{ ...sendBtn, opacity: disabled || !msg.trim() ? 0.5 : 1 }}
+          >
+            발송 ✓
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -576,4 +712,47 @@ const note: React.CSSProperties = {
   fontSize: 12.5,
   color: muted,
   margin: "8px 0 0",
+};
+const batchBar: React.CSSProperties = {
+  display: "flex",
+  gap: 8,
+  position: "sticky",
+  top: 0,
+  zIndex: 2,
+  background: "#fff",
+  padding: "4px 0 10px",
+  borderBottom: "1px solid #f0f3f9",
+};
+const confirmPanel: React.CSSProperties = {
+  background: "#FEF3F2",
+  border: "1px solid #FDA29B",
+  borderRadius: 12,
+  padding: "12px 13px",
+  marginTop: 10,
+};
+const dangerBtn: React.CSSProperties = {
+  flex: 1,
+  border: "none",
+  background: "#D92D20",
+  color: "#fff",
+  fontSize: 14,
+  fontWeight: 800,
+  padding: "11px",
+  borderRadius: 11,
+  cursor: "pointer",
+};
+const manageBox: React.CSSProperties = {
+  background: "#fff",
+  borderRadius: 16,
+  padding: "4px 16px",
+  marginTop: 14,
+  boxShadow: "0 10px 30px -22px rgba(24,40,80,.3)",
+};
+const manageSummary: React.CSSProperties = {
+  fontSize: 13.5,
+  fontWeight: 700,
+  color: muted,
+  cursor: "pointer",
+  padding: "12px 0",
+  listStyle: "none",
 };

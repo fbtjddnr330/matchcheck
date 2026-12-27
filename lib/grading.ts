@@ -25,6 +25,18 @@ export function parseLevel(custom_fields: unknown): number | null {
   return n >= 1 && n <= 10 ? n : null;
 }
 
+// custom_fields['급수'] 텍스트에서 트랙 뽑기. "주니어6" → junior, "시범단6" → demo. 못 읽으면 null.
+// grade_track 컬럼이 비어있을 때의 폴백으로 씀(시트엔 "주니어6" 한 칸에 트랙+급수가 같이 들어옴).
+export function parseTrack(custom_fields: unknown): GradeTrack | null {
+  if (!custom_fields || typeof custom_fields !== "object") return null;
+  const raw = (custom_fields as Record<string, unknown>)["급수"];
+  if (raw == null) return null;
+  const s = String(raw);
+  if (s.includes("시범단") || s.includes("시범")) return "demo";
+  if (s.includes("주니어")) return "junior";
+  return null;
+}
+
 export function isPassed(missCount: number, passThreshold: number): boolean {
   return missCount <= passThreshold;
 }

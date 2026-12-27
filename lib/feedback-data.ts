@@ -1,7 +1,7 @@
 // 강사 피드백 입력 데이터 (서버 전용).
 // 간편 모델(12/27): 원장 배정 없이 "오늘 출석한 학생"을 자동으로 띄움. 강사가 구두 지시받은 애만 입력.
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { parseLevel, isPassed, type GradeTrack } from "@/lib/grading";
+import { parseLevel, parseTrack, isPassed, type GradeTrack } from "@/lib/grading";
 
 export type TaskSkill = {
   id: string;
@@ -93,7 +93,7 @@ export async function loadRoster(
   const cycleByStudent = new Map((cycles ?? []).map((c) => [c.student_id, c]));
 
   const tasks: TaskStudent[] = activeStudents.map((stu) => {
-    const track = (stu.grade_track as GradeTrack | null) ?? null;
+    const track = (stu.grade_track as GradeTrack | null) ?? parseTrack(stu.custom_fields);
     const level = parseLevel(stu.custom_fields);
     const skillRows = track && level ? (skillsByKey.get(`${track}|${level}`) ?? []) : [];
     const skills: TaskSkill[] = skillRows

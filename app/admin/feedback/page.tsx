@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getAcademyForUser } from "@/lib/academy-auth";
-import { currentCycle, parseLevel } from "@/lib/grading";
+import { currentCycle, parseLevel, parseTrack } from "@/lib/grading";
 import FeedbackAdmin, { type Row } from "./feedback-admin";
 
 export const dynamic = "force-dynamic";
@@ -72,7 +72,7 @@ export default async function FeedbackAdminPage() {
     return {
       studentId: s.id,
       name: s.name,
-      track: (s.grade_track as "junior" | "demo" | null) ?? null,
+      track: (s.grade_track as "junior" | "demo" | null) ?? parseTrack(s.custom_fields),
       level: parseLevel(s.custom_fields),
       age: parseAge(s.custom_fields),
       checkedToday: checkedToday.has(s.id),

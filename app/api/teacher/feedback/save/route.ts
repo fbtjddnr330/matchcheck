@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { teacherAuth } from "@/lib/teacher-session";
 import {
   parseLevel,
+  parseTrack,
   isPassed,
   evaluatePromotion,
   currentCycle,
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest) {
   }
 
   // ── 급수 평가 ──
-  const track = (student.grade_track as GradeTrack | null) ?? null;
+  const track = (student.grade_track as GradeTrack | null) ?? parseTrack(student.custom_fields);
   const level = parseLevel(student.custom_fields);
   const { data: skillRows } = await db
     .from("level_skills")
