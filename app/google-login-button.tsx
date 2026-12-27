@@ -38,9 +38,13 @@ export default function GoogleLoginButton() {
 
   async function signIn() {
     const supabase = supabaseBrowser();
+    const next = new URLSearchParams(location.search).get("next");
+    const cb = next && next.startsWith("/")
+      ? `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`
+      : `${location.origin}/auth/callback`;
     await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${location.origin}/auth/callback` },
+      options: { redirectTo: cb },
     });
   }
 

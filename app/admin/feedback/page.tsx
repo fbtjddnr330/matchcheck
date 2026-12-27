@@ -23,7 +23,7 @@ export default async function FeedbackAdminPage() {
   const {
     data: { user },
   } = await auth.auth.getUser();
-  if (!user) redirect("/");
+  if (!user) redirect(`/?next=${encodeURIComponent("/admin/feedback")}`);
 
   const db = supabaseAdmin();
   const result = await getAcademyForUser(db, user.id, user.email ?? null);

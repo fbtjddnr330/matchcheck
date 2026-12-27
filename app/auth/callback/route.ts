@@ -10,5 +10,8 @@ export async function GET(req: NextRequest) {
     await supabase.auth.exchangeCodeForSession(code);
   }
 
-  return NextResponse.redirect(`${origin}/admin`);
+  // 로그인 전 원래 가려던 곳으로 복귀(없거나 외부 링크면 /admin)
+  const next = searchParams.get("next");
+  const dest = next && next.startsWith("/") && !next.startsWith("//") ? next : "/admin";
+  return NextResponse.redirect(`${origin}${dest}`);
 }

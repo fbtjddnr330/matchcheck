@@ -4,14 +4,19 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { Card, CardContent } from "@/components/ui/card";
 import GoogleLoginButton from "./google-login-button";
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const { next } = await searchParams;
   const supabase = await supabaseServer();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (user) {
-    redirect("/admin");
+    redirect(next && next.startsWith("/") && !next.startsWith("//") ? next : "/admin");
   }
 
   return (

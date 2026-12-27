@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ClipboardList,
+  ChevronRight,
   Copy,
   ExternalLink,
   FileSpreadsheet,
@@ -3070,6 +3071,24 @@ export default function AdminClient({
             </button>
           </div>
         </div>
+
+        <a
+          href="/admin/feedback"
+          className={`flex items-center justify-between gap-3 rounded-xl p-4 shadow-sm transition ${
+            isDark
+              ? "border border-white/[0.06] bg-[#1c1f29] hover:bg-[#232735]"
+              : "border border-slate-200 bg-white hover:bg-slate-50"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <ClipboardList className={`size-5 ${isDark ? "text-[#8ef0b6]" : "text-emerald-600"}`} />
+            <div>
+              <h3 className={`text-[16px] font-bold ${isDark ? "text-white" : "text-slate-900"}`}>피드백 관리</h3>
+              <p className={`text-xs ${isDark ? "text-gray-400" : "text-slate-500"}`}>강사 입력 모아 학부모에게 발송</p>
+            </div>
+          </div>
+          <ChevronRight className={`size-5 ${isDark ? "text-gray-500" : "text-slate-400"}`} />
+        </a>
 
         <div
           className={`flex flex-col gap-3 rounded-xl p-4 shadow-sm ${
