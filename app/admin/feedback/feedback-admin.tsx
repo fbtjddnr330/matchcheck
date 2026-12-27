@@ -71,18 +71,8 @@ export default function FeedbackAdmin({
 
         <TeacherSection teachers={teachers} />
 
-        <AssignSection
+        <StudentSection
           rows={rows}
-          teachers={teachers}
-          onAssigned={(ids, teacherId) =>
-            setRows((rs) =>
-              rs.map((r) =>
-                ids.includes(r.studentId)
-                  ? { ...r, state: r.state === "none" ? "pending" : r.state, assignedTeacherId: teacherId }
-                  : r
-              )
-            )
-          }
           onGradeUpdate={(id, patch) =>
             setRows((rs) => rs.map((r) => (r.studentId === id ? { ...r, ...patch } : r)))
           }
@@ -137,97 +127,42 @@ function TeacherSection({ teachers }: { teachers: Teacher[] }) {
   );
 }
 
-/* ---------- 지정 ---------- */
-function AssignSection({
+/* ---------- 학생 정리 (급수·트랙·나이 수정) ---------- */
+function StudentSection({
   rows,
-  teachers,
-  onAssigned,
   onGradeUpdate,
 }: {
   rows: Row[];
-  teachers: Teacher[];
-  onAssigned: (ids: string[], teacherId: string) => void;
   onGradeUpdate: (id: string, patch: Partial<Row>) => void;
 }) {
-  const [sel, setSel] = useState<Set<string>>(new Set());
-  const [teacherId, setTeacherId] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
 
-  // 미입력(none/pending)만, 오늘 출석 먼저
+  // 전체 학생, 오늘 출석 먼저 → 이름순. 급수 미입력은 눈에 띄게 상단 가중.
   const list = rows
-    .filter((r) => r.state === "none" || r.state === "pending")
+    .filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()))
     .sort(
       (a, b) =>
+        Number(!a.track || !a.level) - Number(!b.track || !b.level) ||
         Number(b.checkedToday) - Number(a.checkedToday) ||
         a.name.localeCompare(b.name)
     );
 
-  function toggle(id: string) {
-    setSel((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  }
-  async function assign() {
-    if (!teacherId || sel.size === 0) return;
-    setBusy(true);
-    try {
-      const ids = [...sel];
-      const res = await fetch("/api/admin/feedback/assign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentIds: ids, teacherId }),
-      });
-      const d = await res.json();
-      if (d.status === "ok") {
-        onAssigned(ids, teacherId);
-        setSel(new Set());
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <Section title={`지정 · 미입력 ${list.length}명`}>
-      <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-        <select
-          value={teacherId}
-          onChange={(e) => setTeacherId(e.target.value)}
-          style={select}
-        >
-          <option value="">담당 강사 선택</option>
-          {teachers.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-        <button
-          onClick={assign}
-          disabled={busy || !teacherId || sel.size === 0}
-          style={{
-            ...primaryBtn,
-            width: "auto",
-            opacity: busy || !teacherId || sel.size === 0 ? 0.5 : 1,
-          }}
-        >
-          {sel.size > 0 ? `${sel.size}명 지정` : "지정"}
-        </button>
-      </div>
+    <Section title={`학생 정리 · ${rows.length}명`}>
+      <p style={{ ...note, margin: "0 0 10px" }}>
+        잘못 들어간 트랙·급수·나이를 바로 고쳐요. 영구 수정은 원본 시트에서.
+      </p>
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="🔍 이름 검색"
+        style={{ ...select, width: "100%", marginBottom: 8 }}
+      />
       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
         {list.map((r) => (
           <div key={r.studentId}>
             <div style={rowItem}>
-              <input
-                type="checkbox"
-                checked={sel.has(r.studentId)}
-                onChange={() => toggle(r.studentId)}
-                style={{ width: 18, height: 18 }}
-              />
               <span style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>
                 {r.name}
                 {r.checkedToday && <Dot />}
@@ -239,7 +174,6 @@ function AssignSection({
               >
                 {trackLabel(r.track)} {r.level ? `${r.level}급` : "급수?"} ✎
               </button>
-              {r.assignedTeacherId && <Badge>✍️ 지정됨</Badge>}
             </div>
             {editId === r.studentId && (
               <GradeEditor
@@ -253,7 +187,7 @@ function AssignSection({
             )}
           </div>
         ))}
-        {list.length === 0 && <Empty>미입력 학생이 없어요 🎉</Empty>}
+        {list.length === 0 && <Empty>{q ? "검색 결과가 없어요." : "학생이 없어요."}</Empty>}
       </div>
     </Section>
   );
