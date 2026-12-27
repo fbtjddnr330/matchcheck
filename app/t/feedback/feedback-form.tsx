@@ -28,6 +28,17 @@ export default function FeedbackForm({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = rows.find((r) => r.studentId === selectedId) ?? null;
 
+  // 폰 뒤로가기(스와이프): 상세가 열려있으면 앱 밖으로 나가지 말고 명단으로 돌아가게.
+  useEffect(() => {
+    const onPop = () => setSelectedId(null);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  function openStudent(id: string) {
+    window.history.pushState({ d: 1 }, "");
+    setSelectedId(id);
+  }
+
   if (rows.length === 0)
     return <Centered emoji="🙂" title="학생 명단이 없어요" sub="원장님이 명단을 등록하면 여기 떠요." />;
 
@@ -37,10 +48,10 @@ export default function FeedbackForm({
         key={selected.studentId}
         task={selected}
         token={token}
-        onBack={() => setSelectedId(null)}
+        onBack={() => window.history.back()}
         onSaved={(patch) => {
           setRows((rs) => rs.map((r) => (r.studentId === selected.studentId ? { ...r, ...patch } : r)));
-          setSelectedId(null);
+          window.history.back();
         }}
         onPatch={(patch) =>
           setRows((rs) => rs.map((r) => (r.studentId === selected.studentId ? { ...r, ...patch } : r)))
@@ -48,7 +59,7 @@ export default function FeedbackForm({
       />
     );
   }
-  return <RosterList rows={rows} onPick={setSelectedId} />;
+  return <RosterList rows={rows} onPick={openStudent} />;
 }
 
 /* ───── 명단 리스트 ───── */
@@ -453,7 +464,7 @@ const modeBtn = (on: boolean): React.CSSProperties => ({
 
 const styles: Record<string, React.CSSProperties> = {
   phone: { background: C.bg, height: "100dvh", display: "flex", flexDirection: "column", color: C.ink },
-  search: { width: "100%", border: `1px solid ${C.line}`, background: C.surface2, borderRadius: 12, padding: "11px 13px", font: "inherit", fontSize: 14, boxSizing: "border-box", color: C.ink },
+  search: { width: "100%", border: `1px solid ${C.line}`, background: C.surface2, borderRadius: 12, padding: "11px 13px", font: "inherit", fontSize: 16, boxSizing: "border-box", color: C.ink },
   rosterRow: { display: "flex", alignItems: "center", gap: 10, width: "100%", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 13, padding: "12px 14px", cursor: "pointer", boxShadow: "0 1px 4px -2px rgba(30,34,70,.08)" },
   dot: { width: 7, height: 7, borderRadius: "50%", background: C.accent, display: "inline-block" },
   inputChip: { fontSize: 13, fontWeight: 700, color: "#fff", background: C.accent, borderRadius: 99, padding: "6px 12px", whiteSpace: "nowrap" },
@@ -462,7 +473,7 @@ const styles: Record<string, React.CSSProperties> = {
   halo: { margin: "14px 0 0", width: 86, height: 86, borderRadius: "50%", background: C.halo, display: "grid", placeItems: "center", border: "none", cursor: "pointer" },
   mic: { width: 56, height: 56, borderRadius: "50%", background: C.accent, color: "#fff", display: "grid", placeItems: "center", fontSize: 22, boxShadow: `0 12px 24px -12px ${C.accent}` },
   talk: { marginTop: 10, display: "inline-flex", alignItems: "center", gap: 7, background: "#fff", border: `1px solid ${C.line}`, borderRadius: 99, padding: "7px 14px", fontSize: 12.5, fontWeight: 700, boxShadow: "0 2px 10px -5px rgba(30,34,70,.1)" },
-  textarea: { width: "100%", marginTop: 10, border: `1.5px solid ${C.accent}`, background: "#fff", borderRadius: 14, padding: "11px 13px", font: "inherit", fontSize: 14, lineHeight: 1.55, resize: "none", minHeight: 54, boxSizing: "border-box", color: C.ink, textAlign: "left" },
+  textarea: { width: "100%", marginTop: 10, border: `1.5px solid ${C.accent}`, background: "#fff", borderRadius: 14, padding: "11px 13px", font: "inherit", fontSize: 16, lineHeight: 1.55, resize: "none", minHeight: 54, boxSizing: "border-box", color: C.ink, textAlign: "left" },
   ex: { width: "100%", background: C.surface2, border: `1px solid ${C.line}`, borderRadius: 12, padding: "8px 12px", fontSize: 12, color: C.muted, marginBottom: 5, lineHeight: 1.45, textAlign: "left" },
   skillRow: { display: "flex", alignItems: "center", gap: 8, padding: "10px 0", borderTop: `1px solid ${C.surface2}` },
   stepper: { display: "flex", alignItems: "center", gap: 3, background: C.surface2, borderRadius: 12, padding: 4 },
