@@ -197,7 +197,6 @@ function StudentDetail({
       }}
       mode={mode}
       setMode={setMode}
-      step={step}
       onBack={onBack}
     />
   );
@@ -247,7 +246,7 @@ function StudentDetail({
   if (step === 0) {
     return (
       <Screen header={header} nav={<Nav><Primary onClick={() => setStep(1)}>다음 →</Primary><Skip onClick={() => setStep(1)}>건너뛰기</Skip></Nav>}>
-        <VoiceStep name={task.name} label="아이 이야기" value={child} onChange={setChild}
+        <VoiceStep q="오늘 아이 어땠나요?" value={child} onChange={setChild}
           example="학교에서 친구랑 피구했다며 기분 좋아했어요" />
       </Screen>
     );
@@ -259,7 +258,7 @@ function StudentDetail({
         <Skip onClick={() => setStep(0)}>← 이전</Skip>
       </Nav>
     }>
-      <VoiceStep name={task.name} label="수업" value={lesson} onChange={setLesson}
+      <VoiceStep q="수업 어땠나요?" value={lesson} onChange={setLesson}
         example="2단뛰기 10개 처음 성공, 엇걸어는 더 연습" />
       {err && <Err>{err}</Err>}
     </Screen>
@@ -267,7 +266,7 @@ function StudentDetail({
 }
 
 /* ───── 음성 입력 스텝 (웹 음성인식 + 키보드 폴백) ───── */
-function VoiceStep({ name, label, value, onChange, example }: { name: string; label: string; value: string; onChange: (v: string) => void; example: string }) {
+function VoiceStep({ q, value, onChange, example }: { q: string; value: string; onChange: (v: string) => void; example: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recRef = useRef<any>(null);
@@ -306,10 +305,9 @@ function VoiceStep({ name, label, value, onChange, example }: { name: string; la
   }
 
   return (
-    <div style={{ padding: "28px 22px 6px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-      <h2 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em", margin: 0 }}>{name}</h2>
-      <p style={{ fontSize: 12.5, color: C.muted, margin: "4px 0 0" }}>{label}</p>
-      <button type="button" onClick={toggleMic} style={{ ...styles.halo, margin: "22px 0 0" }} aria-label="말하기">
+    <div style={{ padding: "30px 22px 6px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+      <h2 style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-0.02em", margin: 0 }}>{q}</h2>
+      <button type="button" onClick={toggleMic} style={{ ...styles.halo, margin: "26px 0 0" }} aria-label="말하기">
         <span style={{ ...styles.mic, ...(rec ? { background: "#E5484D", boxShadow: "0 12px 24px -12px #E5484D" } : {}) }}>🎙️</span>
       </button>
       <div style={styles.talk}>{rec ? "듣는 중… (다시 눌러 멈춤)" : "눌러서 말하기"}</div>
@@ -332,10 +330,10 @@ function Screen({ header, children, nav }: { header: React.ReactNode; children: 
   );
 }
 
-function Header({ name, track, level, studentId, token, onGraded, mode, setMode, step, onBack }: {
+function Header({ name, track, level, studentId, token, onGraded, mode, setMode, onBack }: {
   name: string; track: "junior" | "demo" | "athlete" | null; level: number | null;
   studentId: string; token: string; onGraded: (t: "junior" | "demo" | "athlete", l: number) => void;
-  mode: "monthly" | "grading"; setMode: (m: "monthly" | "grading") => void; step: number; onBack: () => void;
+  mode: "monthly" | "grading"; setMode: (m: "monthly" | "grading") => void; onBack: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   return (
@@ -363,12 +361,6 @@ function Header({ name, track, level, studentId, token, onGraded, mode, setMode,
         <button type="button" onClick={() => setMode("monthly")} style={modeBtn(mode === "monthly")}>월별 피드백</button>
         <button type="button" onClick={() => setMode("grading")} style={modeBtn(mode === "grading")}>급수 평가</button>
       </div>
-      {mode === "monthly" && (
-        <div style={{ marginTop: 10, fontSize: 12, color: C.muted, fontWeight: 600 }}>
-          <b style={{ color: step === 0 ? C.accentText : C.muted }}>아이 이야기</b>{" · "}
-          <b style={{ color: step === 1 ? C.accentText : C.muted }}>수업</b>
-        </div>
-      )}
     </div>
   );
 }
