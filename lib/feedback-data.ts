@@ -19,6 +19,7 @@ export type TaskStudent = {
   track: GradeTrack | null;
   level: number | null;
   state: "none" | "pending" | "drafted" | "sent";
+  checkedToday: boolean;
   childNote: string | null;
   lessonNote: string | null;
   connectionOk: boolean | null;
@@ -35,27 +36,29 @@ function kstTodayStart(): string {
   return `${d}T00:00:00+09:00`;
 }
 
-// 오늘 출석한 학생 + 각자의 이번 주기 상태 + 급수 기술.
-export async function loadTodayAttendees(
+// 전체 활성 학생 명단 + 오늘 출석 표시 + 각자의 이번 주기 상태 + 급수 기술.
+// 강사는 이 명단에서 (원장이 구두로 말한) 애를 찾아 탭해서 입력. 출석자가 상단.
+export async function loadRoster(
   academyId: string,
   cycle: string
 ): Promise<TaskStudent[]> {
   const db = supabaseAdmin();
+
+  const { data: students } = await db
+    .from("students")
+    .select("id, name, custom_fields, grade_track, status")
+    .eq("academy_id", academyId)
+    .eq("status", "active");
+  const activeStudents = students ?? [];
+  if (activeStudents.length === 0) return [];
+  const studentIds = activeStudents.map((s) => s.id);
 
   const { data: checkins } = await db
     .from("checkins")
     .select("student_id")
     .eq("academy_id", academyId)
     .gte("checked_in_at", kstTodayStart());
-  const studentIds = [...new Set((checkins ?? []).map((c) => c.student_id))];
-  if (studentIds.length === 0) return [];
-
-  const { data: students } = await db
-    .from("students")
-    .select("id, name, custom_fields, grade_track, status")
-    .eq("academy_id", academyId)
-    .in("id", studentIds);
-  const activeStudents = (students ?? []).filter((s) => s.status === "active");
+  const checkedSet = new Set((checkins ?? []).map((c) => c.student_id));
 
   const { data: allSkills } = await db
     .from("level_skills")
@@ -115,6 +118,7 @@ export async function loadTodayAttendees(
       track,
       level,
       state: (c?.state as TaskStudent["state"]) ?? "none",
+      checkedToday: checkedSet.has(stu.id),
       childNote: c?.child_note ?? null,
       lessonNote: c?.lesson_note ?? null,
       connectionOk: c?.connection_ok ?? null,
@@ -122,11 +126,12 @@ export async function loadTodayAttendees(
     };
   });
 
-  // 미입력(none/pending) 먼저, 그다음 이름순
+  // 오늘 출석자 먼저 → 그 안에서 미입력 먼저 → 이름순
+  const unfilled = (s: TaskStudent) => s.state === "none" || s.state === "pending";
   tasks.sort((a, b) => {
-    const au = a.state === "none" || a.state === "pending" ? 0 : 1;
-    const bu = b.state === "none" || b.state === "pending" ? 0 : 1;
-    return au - bu || a.name.localeCompare(b.name);
+    if (a.checkedToday !== b.checkedToday) return a.checkedToday ? -1 : 1;
+    if (unfilled(a) !== unfilled(b)) return unfilled(a) ? -1 : 1;
+    return a.name.localeCompare(b.name);
   });
   return tasks;
 }

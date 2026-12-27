@@ -1,7 +1,7 @@
 // 강사 피드백 입력 페이지. 접속: 카카오 로그인 세션 쿠키 또는 ?s=<서명토큰>(테스트).
 import { teacherAuth } from "@/lib/teacher-session";
 import { currentCycle } from "@/lib/grading";
-import { loadTodayAttendees } from "@/lib/feedback-data";
+import { loadRoster } from "@/lib/feedback-data";
 import FeedbackForm from "./feedback-form";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export default async function TeacherFeedbackPage({
   }
 
   const cycle = currentCycle();
-  const tasks = await loadTodayAttendees(auth.academyId, cycle);
+  const tasks = await loadRoster(auth.academyId, cycle);
 
   return (
     <Shell>
