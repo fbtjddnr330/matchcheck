@@ -448,9 +448,28 @@ function QueueRow({
   const [msg, setMsg] = useState(row.parentMessage ?? "");
   const [busy, setBusy] = useState<"gen" | "send" | null>(null);
   const [confirmOne, setConfirmOne] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const hasMsg = (row.parentMessage ?? "").trim().length > 0;
   const isSent = row.state === "sent";
+
+  async function resetFeedback() {
+    setConfirmReset(false);
+    setBusy("send");
+    setErr(null);
+    try {
+      const res = await fetch("/api/admin/feedback/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cycleId: row.cycleId }),
+      });
+      const d = await res.json();
+      if (d.status === "ok") onUpdate(row.cycleId!, { state: "none", parentMessage: null, childNote: null, lessonNote: null });
+      else setErr(d.status === "already_sent" ? "이미 발송돼 초기화 불가" : "초기화 실패");
+    } finally {
+      setBusy(null);
+    }
+  }
 
   useEffect(() => {
     setMsg(row.parentMessage ?? "");
@@ -616,6 +635,16 @@ function QueueRow({
           </button>
         </div>
       )}
+      {!confirmOne && (confirmReset ? (
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+          <button onClick={() => setConfirmReset(false)} style={ghostBtn}>취소</button>
+          <button onClick={resetFeedback} disabled={busy !== null} style={dangerBtn}>네, 초기화 (미입력으로)</button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setConfirmReset(true)} disabled={disabled || busy !== null} style={{ border: "none", background: "transparent", color: "#b9929a", fontSize: 11.5, fontWeight: 600, cursor: "pointer", padding: "9px 0 0", width: "100%" }}>
+          이 피드백 초기화 (강사 다시 작성)
+        </button>
+      ))}
     </div>
   );
 }

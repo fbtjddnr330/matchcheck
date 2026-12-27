@@ -164,6 +164,27 @@ function StudentDetail({
   const [conn, setConn] = useState<boolean | null>(task.connectionOk);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const canReset = task.state === "drafted";
+
+  async function resetFeedback() {
+    setResetting(true);
+    setErr(null);
+    try {
+      const r = await fetch("/api/teacher/feedback/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, studentId: task.studentId }),
+      });
+      const d = await r.json();
+      if (d.status === "ok") onSaved({ state: "none", childNote: null, lessonNote: null });
+      else { setErr(d.status === "already_sent" ? "이미 발송돼 초기화할 수 없어요." : "초기화 실패"); setResetting(false); }
+    } catch {
+      setErr("초기화 실패. 잠시 후 다시.");
+      setResetting(false);
+    }
+  }
 
   async function post(payload: object, patch: Partial<TaskStudent>) {
     setSaving(true);
@@ -194,12 +215,22 @@ function StudentDetail({
       onGraded={(t, l) => { setGtrack(t); setGlevel(l); onPatch({ track: t, level: l }); }}
     />
   );
+  const resetBtn = !canReset ? null : confirmReset ? (
+    <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+      <button type="button" onClick={() => setConfirmReset(false)} style={styles.gradeCancel}>취소</button>
+      <button type="button" onClick={resetFeedback} disabled={resetting} style={{ ...styles.gradeCancel, color: "#d33", borderColor: "#f0c9c9" }}>
+        {resetting ? "초기화 중…" : "네, 초기화"}
+      </button>
+    </div>
+  ) : (
+    <button type="button" onClick={() => setConfirmReset(true)} style={{ ...styles.skip, color: "#b9929a" }}>이 아이 피드백 초기화</button>
+  );
 
   if (mode === "grading") {
     const passed = task.skills.filter((s) => (miss[s.id] ?? 0) <= s.pass_threshold).length;
     const promotable = task.skills.length > 0 && passed === task.skills.length && conn === true;
     return (
-      <Screen header={header} nav={<Nav><Primary disabled={saving} onClick={() => post({ mode: "grading", miss, connectionOk: conn }, {})}>{saving ? "저장 중…" : "저장"}</Primary></Nav>}>
+      <Screen header={header} nav={<Nav><Primary disabled={saving} onClick={() => post({ mode: "grading", miss, connectionOk: conn }, {})}>{saving ? "저장 중…" : "저장"}</Primary>{resetBtn}</Nav>}>
         <div style={{ padding: "16px 20px 4px" }}>
           <div style={{ marginBottom: 12 }}>{nameChip}</div>
           <p style={{ fontSize: 12.5, color: C.muted, margin: "0 0 8px" }}>노래 32박자씩 연결 · 기술당 통과 기준 표시</p>
@@ -240,7 +271,7 @@ function StudentDetail({
 
   if (step === 0) {
     return (
-      <Screen header={header} nav={<Nav><Primary onClick={() => setStep(1)}>다음 →</Primary><Skip onClick={() => setStep(1)}>건너뛰기</Skip></Nav>}>
+      <Screen header={header} nav={<Nav><Primary onClick={() => setStep(1)}>다음 →</Primary><Skip onClick={() => setStep(1)}>건너뛰기</Skip>{resetBtn}</Nav>}>
         <VoiceStep q="오늘 아이 어땠나요?" below={nameChip} value={child} onChange={setChild}
           examples={[
             "\"집에서 연습했어요\" 하며 선생님한테 제일 먼저 자랑했어요",
@@ -256,6 +287,7 @@ function StudentDetail({
       <Nav>
         <Primary disabled={saving} onClick={() => post({ mode: "monthly", childNote: child, lessonNote: lesson }, { childNote: child, lessonNote: lesson })}>{saving ? "저장 중…" : "저장"}</Primary>
         <Skip onClick={() => setStep(0)}>← 이전</Skip>
+        {resetBtn}
       </Nav>
     }>
       <VoiceStep q="수업 어땠나요?" below={nameChip} value={lesson} onChange={setLesson}
