@@ -70,7 +70,7 @@ export default function FeedbackAdmin({
         </header>
 
         <SendQueueSection
-          rows={rows.filter((r) => r.state === "drafted")}
+          rows={rows.filter((r) => r.state === "drafted" || r.state === "sent")}
           teacherName={teacherName}
           onUpdate={(id, patch) =>
             setRows((rs) =>
@@ -78,8 +78,6 @@ export default function FeedbackAdmin({
             )
           }
         />
-
-        <SentSection rows={rows.filter((r) => r.state === "sent")} />
 
         <details style={manageBox}>
           <summary style={manageSummary}>
@@ -201,7 +199,9 @@ function StudentSection({
   );
 }
 
-/* ---------- 발송 대기 (작업대) ---------- */
+/* ---------- 발송 대기 (작업대: 압축 리스트 B안) ----------
+   4단계 상태: ⚪비어있음(초안없음) → 🟢입력완료(초안있음) → ☑️체크(선택) → ✅발송완료
+   일괄 발송은 "체크한 것만" 나간다(실수 방지). 줄을 탭하면 펼쳐서 편집·개별 발송. */
 function SendQueueSection({
   rows,
   teacherName,
@@ -215,11 +215,52 @@ function SendQueueSection({
   const [prog, setProg] = useState({ done: 0, total: 0 });
   const [confirmSend, setConfirmSend] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [filter, setFilter] = useState<"all" | "nodraft" | "draft" | "checked" | "sent">("all");
 
-  const needDraft = rows.filter((r) => !(r.parentMessage ?? "").trim());
-  const ready = rows.filter((r) => (r.parentMessage ?? "").trim());
+  const draftRows = rows.filter((r) => r.state === "drafted");
+  const needDraft = draftRows.filter((r) => !(r.parentMessage ?? "").trim()); // ⚪ 초안전
+  const hasMsg = draftRows.filter((r) => (r.parentMessage ?? "").trim()); // 🟢 초안됨 (체크/발송 대상)
+  const sentRows = rows.filter((r) => r.state === "sent"); // ✅ 발송완료
+  const selReady = hasMsg.filter((r) => r.cycleId && sel.has(r.cycleId));
+  const allChecked = hasMsg.length > 0 && selReady.length === hasMsg.length;
 
-  // 일괄 AI 초안: 아직 메시지 없는 애들만 알아서 골라 순서대로 생성
+  const statusOf = (r: Row): "nodraft" | "draft" | "sent" =>
+    r.state === "sent" ? "sent" : (r.parentMessage ?? "").trim() ? "draft" : "nodraft";
+
+  const visible = rows.filter((r) => {
+    if (filter === "all") return true;
+    if (filter === "checked") return !!r.cycleId && sel.has(r.cycleId);
+    return statusOf(r) === filter;
+  });
+  const sortFn = (a: Row, b: Row) =>
+    Number(b.checkedToday) - Number(a.checkedToday) ||
+    Number(!!(a.parentMessage ?? "").trim()) - Number(!!(b.parentMessage ?? "").trim()) ||
+    a.name.localeCompare(b.name);
+  const todayRows = visible.filter((r) => r.checkedToday).sort(sortFn);
+  const otherRows = visible.filter((r) => !r.checkedToday).sort(sortFn);
+
+  const chips: { key: typeof filter; label: string; n: number }[] = [
+    { key: "all", label: "전체", n: rows.length },
+    { key: "nodraft", label: "초안전", n: needDraft.length },
+    { key: "draft", label: "초안됨", n: hasMsg.length },
+    { key: "checked", label: "체크", n: selReady.length },
+    { key: "sent", label: "발송완료", n: sentRows.length },
+  ];
+
+  function toggleSel(id: string) {
+    setSel((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+  function toggleAll() {
+    setSel(allChecked ? new Set() : new Set(hasMsg.map((r) => r.cycleId!).filter(Boolean)));
+  }
+
   async function batchGenerate() {
     setErr(null);
     setBatch("gen");
@@ -246,12 +287,12 @@ function SendQueueSection({
     if (fail) setErr(`${fail}명 초안 생성 실패 — 개별로 다시 시도해 주세요.`);
   }
 
-  // 일괄 발송: 메시지 있는 애들 전원에게 실제 문자 발송 (반드시 확인 후)
+  // 일괄 발송: "체크한 것 중 초안 있는 것"만 실제 문자 발송 (반드시 확인 후)
   async function batchSend() {
     setConfirmSend(false);
     setErr(null);
     setBatch("send");
-    const list = rows.filter((r) => (r.parentMessage ?? "").trim());
+    const list = [...selReady];
     setProg({ done: 0, total: list.length });
     let fail = 0;
     for (let i = 0; i < list.length; i++) {
@@ -271,6 +312,7 @@ function SendQueueSection({
       setProg({ done: i + 1, total: list.length });
     }
     setBatch(null);
+    setSel(new Set());
     if (fail) setErr(`${fail}명 발송 실패 — 개별로 다시 확인해 주세요.`);
   }
 
@@ -292,61 +334,123 @@ function SendQueueSection({
             </button>
             <button
               onClick={() => setConfirmSend(true)}
-              disabled={batch !== null || ready.length === 0}
-              style={{ ...sendBtn, opacity: batch !== null || ready.length === 0 ? 0.5 : 1 }}
+              disabled={batch !== null || selReady.length === 0}
+              style={{ ...sendBtn, opacity: batch !== null || selReady.length === 0 ? 0.5 : 1 }}
             >
-              {batch === "send" ? `발송 중… ${prog.done}/${prog.total}` : `📨 일괄 발송 (${ready.length})`}
+              {batch === "send" ? `발송 중… ${prog.done}/${prog.total}` : `📨 체크 발송 (${selReady.length})`}
             </button>
+          </div>
+
+          <div style={chipRow}>
+            {chips.map((c) => (
+              <button
+                key={c.key}
+                onClick={() => setFilter(c.key)}
+                style={filter === c.key ? chipOn : chipOff}
+              >
+                {c.label} {c.n}
+              </button>
+            ))}
+          </div>
+
+          <div style={selRow}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+              <input type="checkbox" checked={allChecked} onChange={toggleAll} disabled={hasMsg.length === 0} style={{ width: 16, height: 16 }} />
+              초안된 {hasMsg.length}명 전체선택
+            </label>
+            <span style={{ marginLeft: "auto", fontSize: 11, color: muted }}>⚪ 초안전 · 🟢 초안됨 · ☑️ 체크</span>
           </div>
 
           {confirmSend && (
             <div style={confirmPanel}>
               <p style={{ margin: "0 0 10px", fontSize: 13.5, fontWeight: 700, color: "#B42318", lineHeight: 1.5 }}>
-                ⚠️ {ready.length}명 학부모에게 <b>실제 문자</b>가 바로 나갑니다.<br />되돌릴 수 없어요. 보낼까요?
+                ⚠️ 체크한 {selReady.length}명 학부모에게 <b>실제 문자</b>가 바로 나갑니다.<br />되돌릴 수 없어요. 보낼까요?
               </p>
               <div style={{ display: "flex", gap: 8 }}>
                 <button onClick={() => setConfirmSend(false)} style={ghostBtn}>취소</button>
-                <button onClick={batchSend} style={dangerBtn}>네, {ready.length}명에게 발송</button>
+                <button onClick={batchSend} style={dangerBtn}>네, {selReady.length}명에게 발송</button>
               </div>
             </div>
           )}
 
           {err && <p style={{ ...note, color: "#d33" }}>{err}</p>}
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
-            {rows.map((r) => (
-              <DraftCard
-                key={r.cycleId}
-                row={r}
-                teacherName={teacherName}
-                onUpdate={onUpdate}
-                disabled={batch !== null}
-              />
-            ))}
-          </div>
+          {visible.length === 0 && <Empty>이 조건에 해당하는 학생이 없어요.</Empty>}
+
+          {todayRows.length > 0 && (
+            <>
+              <div style={groupHd}>오늘 출석 · {todayRows.length}명</div>
+              <div style={listCol}>
+                {todayRows.map((r) => (
+                  <QueueRow
+                    key={r.cycleId}
+                    row={r}
+                    teacherName={teacherName}
+                    onUpdate={onUpdate}
+                    disabled={batch !== null}
+                    expanded={expandedId === r.cycleId}
+                    onExpand={() => setExpandedId(expandedId === r.cycleId ? null : r.cycleId)}
+                    checked={!!r.cycleId && sel.has(r.cycleId)}
+                    onToggleCheck={() => r.cycleId && toggleSel(r.cycleId)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+
+          {otherRows.length > 0 && (
+            <>
+              <div style={groupHd}>{todayRows.length > 0 ? "그 외" : "전체"} · {otherRows.length}명</div>
+              <div style={listCol}>
+                {otherRows.map((r) => (
+                  <QueueRow
+                    key={r.cycleId}
+                    row={r}
+                    teacherName={teacherName}
+                    onUpdate={onUpdate}
+                    disabled={batch !== null}
+                    expanded={expandedId === r.cycleId}
+                    onExpand={() => setExpandedId(expandedId === r.cycleId ? null : r.cycleId)}
+                    checked={!!r.cycleId && sel.has(r.cycleId)}
+                    onToggleCheck={() => r.cycleId && toggleSel(r.cycleId)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
         </>
       )}
     </Section>
   );
 }
 
-function DraftCard({
+/* 발송 대기 한 줄 (접힘=상태+이름+미리보기 / 펼침=메모+편집+개별 발송) */
+function QueueRow({
   row,
   teacherName,
   onUpdate,
-  disabled = false,
+  disabled,
+  expanded,
+  onExpand,
+  checked,
+  onToggleCheck,
 }: {
   row: Row;
   teacherName: Record<string, string>;
   onUpdate: (cycleId: string, patch: Partial<Row>) => void;
-  disabled?: boolean;
+  disabled: boolean;
+  expanded: boolean;
+  onExpand: () => void;
+  checked: boolean;
+  onToggleCheck: () => void;
 }) {
   const [msg, setMsg] = useState(row.parentMessage ?? "");
   const [busy, setBusy] = useState<"gen" | "send" | null>(null);
   const [confirmOne, setConfirmOne] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const hasMsg = (row.parentMessage ?? "").trim().length > 0;
+  const isSent = row.state === "sent";
 
-  // 일괄 생성 등으로 상위에서 메시지가 바뀌면 입력칸도 맞춰 갱신
   useEffect(() => {
     setMsg(row.parentMessage ?? "");
   }, [row.parentMessage]);
@@ -388,9 +492,75 @@ function DraftCard({
     }
   }
 
+  const dotColor = hasMsg ? "#03B254" : "#CDD5CE";
+
+  // 접힘
+  if (!expanded) {
+    return (
+      <div style={{ ...qRow, opacity: isSent ? 0.6 : 1 }}>
+        {isSent ? (
+          <span style={{ width: 17, textAlign: "center", flex: "none", fontSize: 13 }}>✅</span>
+        ) : hasMsg ? (
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={onToggleCheck}
+            disabled={disabled}
+            style={{ width: 17, height: 17, flex: "none" }}
+            aria-label="발송 체크"
+          />
+        ) : (
+          <span style={{ width: 17, display: "flex", justifyContent: "center", flex: "none" }}>
+            <span style={{ width: 9, height: 9, borderRadius: 99, background: dotColor, display: "inline-block" }} />
+          </span>
+        )}
+        <button type="button" onClick={onExpand} style={qBody}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ fontWeight: 700, fontSize: 14 }}>{row.name}</span>
+            <span style={{ fontSize: 11.5, color: muted }}>
+              {trackLabel(row.track)} {row.level ? `${row.level}급` : ""}
+            </span>
+            {row.promoted && <span style={{ fontSize: 11 }}>⭐</span>}
+          </div>
+          <div style={qPreview}>
+            {isSent ? `발송완료 · ${row.parentMessage ?? ""}` : hasMsg ? (row.parentMessage ?? "") : "초안 없음 · 눌러서 보기/생성"}
+          </div>
+        </button>
+        <span style={{ fontSize: 16, color: muted, flex: "none" }}>›</span>
+      </div>
+    );
+  }
+
+  // 펼침 — 발송완료는 읽기 전용
+  if (isSent) {
+    return (
+      <div style={qRowExp}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 13 }}>✅</span>
+          <span style={{ fontWeight: 700, fontSize: 15 }}>{row.name}</span>
+          <span style={{ fontSize: 12, color: muted }}>발송완료</span>
+          <button type="button" onClick={onExpand} style={{ border: "none", background: "transparent", color: muted, fontSize: 16, cursor: "pointer", marginLeft: "auto" }} aria-label="접기">⌃</button>
+        </div>
+        <div style={{ ...ta, background: "#F7F8FA", whiteSpace: "pre-wrap", color: muted }}>
+          {row.parentMessage}
+        </div>
+      </div>
+    );
+  }
+
+  // 펼침
   return (
-    <div style={card}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+    <div style={qRowExp}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        {hasMsg && (
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={onToggleCheck}
+            style={{ width: 17, height: 17, flex: "none" }}
+            aria-label="발송 체크"
+          />
+        )}
         <span style={{ fontWeight: 700, fontSize: 15 }}>{row.name}</span>
         <span style={{ fontSize: 12, color: muted }}>
           {trackLabel(row.track)} {row.level ? `${row.level}급` : ""}
@@ -401,6 +571,7 @@ function DraftCard({
             {teacherName[row.assignedTeacherId] ?? ""}
           </span>
         )}
+        <button type="button" onClick={onExpand} style={{ border: "none", background: "transparent", color: muted, fontSize: 16, cursor: "pointer", marginLeft: row.assignedTeacherId ? 6 : "auto" }} aria-label="접기">⌃</button>
       </div>
       {(row.childNote || row.lessonNote) && (
         <div style={{ fontSize: 12.5, color: muted, margin: "6px 0 0", lineHeight: 1.5 }}>
@@ -433,7 +604,7 @@ function DraftCard({
       ) : (
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
           <button onClick={generate} disabled={disabled || busy !== null} style={{ ...ghostBtn, opacity: disabled ? 0.5 : 1 }}>
-            {busy === "gen" ? "생성 중…" : "AI 초안 생성"}
+            {busy === "gen" ? "생성 중…" : hasMsg ? "AI 초안 다시" : "AI 초안 생성"}
           </button>
           <button
             onClick={() => setConfirmOne(true)}
@@ -445,22 +616,6 @@ function DraftCard({
         </div>
       )}
     </div>
-  );
-}
-
-/* ---------- 완료 ---------- */
-function SentSection({ rows }: { rows: Row[] }) {
-  if (rows.length === 0) return null;
-  return (
-    <Section title={`완료 ${rows.length}명`}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {rows.map((r) => (
-          <span key={r.studentId} style={{ ...chip, cursor: "default" }}>
-            ✅ {r.name}
-          </span>
-        ))}
-      </div>
-    </Section>
   );
 }
 
@@ -755,4 +910,76 @@ const manageSummary: React.CSSProperties = {
   cursor: "pointer",
   padding: "12px 0",
   listStyle: "none",
+};
+const chipRow: React.CSSProperties = {
+  display: "flex",
+  gap: 6,
+  flexWrap: "wrap",
+  marginTop: 10,
+};
+const chipBase: React.CSSProperties = {
+  border: "1px solid #e3e8f0",
+  borderRadius: 99,
+  padding: "5px 11px",
+  fontSize: 12.5,
+  fontWeight: 700,
+  cursor: "pointer",
+};
+const chipOff: React.CSSProperties = { ...chipBase, background: "#fff", color: muted };
+const chipOn: React.CSSProperties = { ...chipBase, background: "#03C75A", color: "#fff", borderColor: "#03C75A" };
+const selRow: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  fontSize: 12.5,
+  fontWeight: 600,
+  color: "#18202e",
+  margin: "10px 0 2px",
+};
+const groupHd: React.CSSProperties = {
+  fontSize: 11.5,
+  fontWeight: 800,
+  color: muted,
+  letterSpacing: "0.03em",
+  margin: "14px 0 6px",
+};
+const listCol: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
+};
+const qRow: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 9,
+  border: "1px solid #eef2f8",
+  borderRadius: 10,
+  padding: "9px 11px",
+  background: "#fff",
+};
+const qBody: React.CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  border: "none",
+  background: "transparent",
+  textAlign: "left",
+  cursor: "pointer",
+  padding: 0,
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+};
+const qPreview: React.CSSProperties = {
+  fontSize: 11.5,
+  color: muted,
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  maxWidth: "100%",
+};
+const qRowExp: React.CSSProperties = {
+  border: "1px solid #03C75A",
+  borderRadius: 12,
+  padding: "12px 13px 14px",
+  background: "#fff",
 };
