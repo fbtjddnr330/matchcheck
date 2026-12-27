@@ -162,7 +162,7 @@ function StudentSection({
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="🔍 이름 검색"
+        placeholder="이름 검색"
         style={{ ...select, width: "100%", marginBottom: 8 }}
       />
       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -243,10 +243,10 @@ function SendQueueSection({
 
   const chips: { key: typeof filter; label: string; n: number }[] = [
     { key: "all", label: "전체", n: rows.length },
-    { key: "nodraft", label: "초안전", n: needDraft.length },
-    { key: "draft", label: "초안됨", n: hasMsg.length },
+    { key: "nodraft", label: "미작성", n: needDraft.length },
+    { key: "draft", label: "작성됨", n: hasMsg.length },
     { key: "checked", label: "체크", n: selReady.length },
-    { key: "sent", label: "발송완료", n: sentRows.length },
+    { key: "sent", label: "발송", n: sentRows.length },
   ];
 
   function toggleSel(id: string) {
@@ -330,14 +330,14 @@ function SendQueueSection({
               disabled={batch !== null || needDraft.length === 0}
               style={{ ...ghostBtn, opacity: batch !== null || needDraft.length === 0 ? 0.5 : 1 }}
             >
-              {batch === "gen" ? `초안 생성 중… ${prog.done}/${prog.total}` : `✨ 일괄 AI 초안 (${needDraft.length})`}
+              {batch === "gen" ? `생성 중… ${prog.done}/${prog.total}` : `피드백 생성 ${needDraft.length}`}
             </button>
             <button
               onClick={() => setConfirmSend(true)}
               disabled={batch !== null || selReady.length === 0}
               style={{ ...sendBtn, opacity: batch !== null || selReady.length === 0 ? 0.5 : 1 }}
             >
-              {batch === "send" ? `발송 중… ${prog.done}/${prog.total}` : `📨 체크 발송 (${selReady.length})`}
+              {batch === "send" ? `발송 중… ${prog.done}/${prog.total}` : `체크 발송 ${selReady.length}`}
             </button>
           </div>
 
@@ -353,18 +353,19 @@ function SendQueueSection({
             ))}
           </div>
 
-          <div style={selRow}>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-              <input type="checkbox" checked={allChecked} onChange={toggleAll} disabled={hasMsg.length === 0} style={{ width: 16, height: 16 }} />
-              초안된 {hasMsg.length}명 전체선택
-            </label>
-            <span style={{ marginLeft: "auto", fontSize: 11, color: muted }}>⚪ 초안전 · 🟢 초안됨 · ☑️ 체크</span>
-          </div>
+          {hasMsg.length > 0 && (
+            <div style={selRow}>
+              <label style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer" }}>
+                <input type="checkbox" checked={allChecked} onChange={toggleAll} style={{ width: 16, height: 16 }} />
+                작성된 {hasMsg.length}명 전체 선택
+              </label>
+            </div>
+          )}
 
           {confirmSend && (
             <div style={confirmPanel}>
               <p style={{ margin: "0 0 10px", fontSize: 13.5, fontWeight: 700, color: "#B42318", lineHeight: 1.5 }}>
-                ⚠️ 체크한 {selReady.length}명 학부모에게 <b>실제 문자</b>가 바로 나갑니다.<br />되돌릴 수 없어요. 보낼까요?
+체크한 {selReady.length}명 학부모에게 <b>실제 문자</b>가 바로 나갑니다.<br />되돌릴 수 없어요. 보낼까요?
               </p>
               <div style={{ display: "flex", gap: 8 }}>
                 <button onClick={() => setConfirmSend(false)} style={ghostBtn}>취소</button>
@@ -499,7 +500,7 @@ function QueueRow({
     return (
       <div style={{ ...qRow, opacity: isSent ? 0.6 : 1 }}>
         {isSent ? (
-          <span style={{ width: 17, textAlign: "center", flex: "none", fontSize: 13 }}>✅</span>
+          <span style={{ width: 17, textAlign: "center", flex: "none", fontSize: 14, color: "#10864A", fontWeight: 800 }}>✓</span>
         ) : hasMsg ? (
           <input
             type="checkbox"
@@ -520,10 +521,10 @@ function QueueRow({
             <span style={{ fontSize: 11.5, color: muted }}>
               {trackLabel(row.track)} {row.level ? `${row.level}급` : ""}
             </span>
-            {row.promoted && <span style={{ fontSize: 11 }}>⭐</span>}
+            {row.promoted && <span style={{ fontSize: 10.5, fontWeight: 800, color: "#10864A" }}>승급</span>}
           </div>
           <div style={qPreview}>
-            {isSent ? `발송완료 · ${row.parentMessage ?? ""}` : hasMsg ? (row.parentMessage ?? "") : "초안 없음 · 눌러서 보기/생성"}
+            {isSent ? `발송 · ${row.parentMessage ?? ""}` : hasMsg ? (row.parentMessage ?? "") : "미작성 · 눌러서 보기"}
           </div>
         </button>
         <span style={{ fontSize: 16, color: muted, flex: "none" }}>›</span>
@@ -536,7 +537,7 @@ function QueueRow({
     return (
       <div style={qRowExp}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 13 }}>✅</span>
+          <span style={{ fontSize: 14, color: "#10864A", fontWeight: 800 }}>✓</span>
           <span style={{ fontWeight: 700, fontSize: 15 }}>{row.name}</span>
           <span style={{ fontSize: 12, color: muted }}>발송완료</span>
           <button type="button" onClick={onExpand} style={{ border: "none", background: "transparent", color: muted, fontSize: 16, cursor: "pointer", marginLeft: "auto" }} aria-label="접기">⌃</button>
@@ -565,7 +566,7 @@ function QueueRow({
         <span style={{ fontSize: 12, color: muted }}>
           {trackLabel(row.track)} {row.level ? `${row.level}급` : ""}
         </span>
-        {row.promoted && <Badge tone="good">⭐ 승급 가능</Badge>}
+        {row.promoted && <Badge tone="good">승급 가능</Badge>}
         {row.assignedTeacherId && (
           <span style={{ fontSize: 11.5, color: muted, marginLeft: "auto" }}>
             {teacherName[row.assignedTeacherId] ?? ""}
@@ -585,7 +586,7 @@ function QueueRow({
         onBlur={() => {
           if ((row.parentMessage ?? "") !== msg) onUpdate(row.cycleId!, { parentMessage: msg });
         }}
-        placeholder="‘AI 초안 생성’을 누르면 학부모 메시지가 여기 채워져요. 직접 수정 가능."
+        placeholder="‘피드백 생성’을 누르면 학부모 메시지가 여기 채워져요. 직접 수정 가능."
         style={ta}
       />
       {err && <p style={{ ...note, color: "#d33" }}>{err}</p>}
@@ -604,14 +605,14 @@ function QueueRow({
       ) : (
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
           <button onClick={generate} disabled={disabled || busy !== null} style={{ ...ghostBtn, opacity: disabled ? 0.5 : 1 }}>
-            {busy === "gen" ? "생성 중…" : hasMsg ? "AI 초안 다시" : "AI 초안 생성"}
+            {busy === "gen" ? "생성 중…" : hasMsg ? "피드백 다시" : "피드백 생성"}
           </button>
           <button
             onClick={() => setConfirmOne(true)}
             disabled={disabled || busy !== null || !msg.trim()}
             style={{ ...sendBtn, opacity: disabled || !msg.trim() ? 0.5 : 1 }}
           >
-            발송 ✓
+            발송
           </button>
         </div>
       )}
@@ -680,7 +681,7 @@ function GradeEditor({
       <div style={editRow}><span>급수</span><MiniStep value={level} onChange={setLevel} min={1} max={10} /></div>
       <div style={editRow}><span>나이</span><MiniStep value={age} onChange={setAge} min={1} max={99} /></div>
       <div style={{ fontSize: 11, color: muted, margin: "8px 0 10px", lineHeight: 1.5 }}>
-        ⚠️ 급수는 매일 시트 동기화로 덮어써요. 영구 수정은 시트에서.
+급수는 매일 시트 동기화로 덮어써요. 영구 수정은 시트에서.
       </div>
       <div style={{ display: "flex", gap: 8 }}>
         <button type="button" onClick={onClose} style={ghostBtn}>취소</button>
