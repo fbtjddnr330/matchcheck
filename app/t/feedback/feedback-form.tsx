@@ -127,9 +127,11 @@ function RosterRow({ r, onPick }: { r: TaskStudent; onPick: (id: string) => void
           {trackLabel(r.track)} {r.level ? `${r.level}급` : "급수 미설정"}
         </div>
       </div>
-      {done ? (
+      {r.reviewNote ? (
+        <span style={{ fontSize: 11.5, fontWeight: 700, color: "#B0770C", background: "#FBEEDC", borderRadius: 8, padding: "5px 9px", whiteSpace: "nowrap" }}>다시 써주세요</span>
+      ) : done ? (
         <span style={{ fontSize: 12.5, fontWeight: 700, color: C.accentText }}>
-          {r.state === "sent" ? "✅ 완료" : "✍️ 입력됨"}
+          {r.state === "sent" ? "완료" : "입력됨"}
         </span>
       ) : (
         <span style={styles.inputChip}>입력 ›</span>
@@ -215,6 +217,14 @@ function StudentDetail({
       onGraded={(t, l) => { setGtrack(t); setGlevel(l); onPatch({ track: t, level: l }); }}
     />
   );
+  const detailTop = task.reviewNote ? (
+    <div style={{ width: "100%" }}>
+      <div style={{ background: "#FBEEDC", border: "1px solid #F0D9B0", borderRadius: 12, padding: "9px 12px", fontSize: 12, color: "#8A5A00", lineHeight: 1.5, marginBottom: 10, textAlign: "left" }}>
+        <b style={{ fontWeight: 800 }}>원장 코멘트</b> · {task.reviewNote}
+      </div>
+      {nameChip}
+    </div>
+  ) : nameChip;
   const resetBtn = !canReset ? null : confirmReset ? (
     <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
       <button type="button" onClick={() => setConfirmReset(false)} style={styles.gradeCancel}>취소</button>
@@ -232,7 +242,7 @@ function StudentDetail({
     return (
       <Screen header={header} nav={<Nav><Primary disabled={saving} onClick={() => post({ mode: "grading", miss, connectionOk: conn }, {})}>{saving ? "저장 중…" : "저장"}</Primary>{resetBtn}</Nav>}>
         <div style={{ padding: "16px 20px 4px" }}>
-          <div style={{ marginBottom: 12 }}>{nameChip}</div>
+          <div style={{ marginBottom: 12 }}>{detailTop}</div>
           <p style={{ fontSize: 12.5, color: C.muted, margin: "0 0 8px" }}>노래 32박자씩 연결 · 기술당 통과 기준 표시</p>
           {task.skills.length === 0 ? (
             <p style={{ color: C.muted, fontSize: 14, lineHeight: 1.6 }}>클럽/급수가 아직 설정 안 됐어요. 원장님께 알려 주세요.</p>
@@ -272,7 +282,7 @@ function StudentDetail({
   if (step === 0) {
     return (
       <Screen header={header} nav={<Nav><Primary onClick={() => setStep(1)}>다음 →</Primary><Skip onClick={() => setStep(1)}>건너뛰기</Skip>{resetBtn}</Nav>}>
-        <VoiceStep q="오늘 아이 어땠나요?" below={nameChip} value={child} onChange={setChild}
+        <VoiceStep q="오늘 아이 어땠나요?" below={detailTop} value={child} onChange={setChild}
           examples={[
             "\"집에서 연습했어요\" 하며 선생님한테 제일 먼저 자랑했어요",
             "급수 테스트를 기대하며 설레는 얼굴로 등원했어요",
@@ -290,7 +300,7 @@ function StudentDetail({
         {resetBtn}
       </Nav>
     }>
-      <VoiceStep q="수업 어땠나요?" below={nameChip} value={lesson} onChange={setLesson}
+      <VoiceStep q="수업 어땠나요?" below={detailTop} value={lesson} onChange={setLesson}
         examples={[
           "2단뛰기 어제보다 세 개 더! 될 때까지 혼자 연습했어요",
           "쌩쌩이 처음 성공한 순간 \"선생님 저 됐어요!\" 하며 뿌듯해했어요",

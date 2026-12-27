@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       typeof v === "string" ? v.trim().slice(0, 1000) || null : null;
     const { error } = await db
       .from("feedback_cycles")
-      .update({ child_note: clean(body.childNote), lesson_note: clean(body.lessonNote), state: "drafted", updated_at: now })
+      .update({ child_note: clean(body.childNote), lesson_note: clean(body.lessonNote), state: "drafted", review_note: null, approved_at: null, updated_at: now })
       .eq("academy_id", auth.academyId)
       .eq("student_id", body.studentId)
       .eq("cycle", cycle);
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
 
   const { error: upErr } = await db
     .from("feedback_cycles")
-    .update({ connection_ok: body.connectionOk ?? null, promoted: promotable, state: "drafted", updated_at: now })
+    .update({ connection_ok: body.connectionOk ?? null, promoted: promotable, state: "drafted", review_note: null, approved_at: null, updated_at: now })
     .eq("id", cycleId!)
     .eq("academy_id", auth.academyId);
   if (upErr) return NextResponse.json({ status: "error" }, { status: 500 });

@@ -16,6 +16,8 @@ export type Row = {
   childNote: string | null;
   lessonNote: string | null;
   parentMessage: string | null;
+  approvedAt: string | null;
+  reviewNote: string | null;
 };
 
 type Teacher = { id: string; name: string };
@@ -199,9 +201,16 @@ function StudentSection({
   );
 }
 
-/* ---------- 발송 대기 (작업대: 압축 리스트 B안) ----------
-   4단계 상태: ⚪비어있음(초안없음) → 🟢입력완료(초안있음) → ☑️체크(선택) → ✅발송완료
-   일괄 발송은 "체크한 것만" 나간다(실수 방지). 줄을 탭하면 펼쳐서 편집·개별 발송. */
+/* ---------- 작업대: 미작성 → 작성됨 → 컨펌(발송대기) → 발송완료 ----------
+   파이프라인: AI 생성(미작성→작성됨) → 검토(작성됨→컨펌/보류) → 발송(컨펌→발송완료).
+   보류 = 코멘트 달아 강사에게 되돌림(미작성). */
+type QStatus = "todo" | "written" | "confirmed" | "sent";
+function qStatus(r: Row): QStatus {
+  if (r.state === "sent") return "sent";
+  if (r.approvedAt) return "confirmed";
+  return (r.parentMessage ?? "").trim() ? "written" : "todo";
+}
+
 function SendQueueSection({
   rows,
   teacherName,
@@ -216,110 +225,93 @@ function SendQueueSection({
   const [confirmSend, setConfirmSend] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [sel, setSel] = useState<Set<string>>(new Set());
-  const [filter, setFilter] = useState<"all" | "nodraft" | "draft" | "checked" | "sent">("all");
+  const [filter, setFilter] = useState<"all" | QStatus>("all");
+  const [reviewIds, setReviewIds] = useState<string[] | null>(null);
 
-  const draftRows = rows.filter((r) => r.state === "drafted");
-  const needDraft = draftRows.filter((r) => !(r.parentMessage ?? "").trim()); // ⚪ 초안전
-  const hasMsg = draftRows.filter((r) => (r.parentMessage ?? "").trim()); // 🟢 초안됨 (체크/발송 대상)
-  const sentRows = rows.filter((r) => r.state === "sent"); // ✅ 발송완료
-  const selReady = hasMsg.filter((r) => r.cycleId && sel.has(r.cycleId));
-  const allChecked = hasMsg.length > 0 && selReady.length === hasMsg.length;
+  const todoList = rows.filter((r) => qStatus(r) === "todo");
+  const writtenList = rows.filter((r) => qStatus(r) === "written");
+  const confirmedList = rows.filter((r) => qStatus(r) === "confirmed");
+  const sentList = rows.filter((r) => qStatus(r) === "sent");
 
-  const statusOf = (r: Row): "nodraft" | "draft" | "sent" =>
-    r.state === "sent" ? "sent" : (r.parentMessage ?? "").trim() ? "draft" : "nodraft";
-
-  const visible = rows.filter((r) => {
-    if (filter === "all") return true;
-    if (filter === "checked") return !!r.cycleId && sel.has(r.cycleId);
-    return statusOf(r) === filter;
-  });
+  const visible = rows.filter((r) => (filter === "all" ? true : qStatus(r) === filter));
   const sortFn = (a: Row, b: Row) =>
-    Number(b.checkedToday) - Number(a.checkedToday) ||
-    Number(!!(a.parentMessage ?? "").trim()) - Number(!!(b.parentMessage ?? "").trim()) ||
-    a.name.localeCompare(b.name);
+    Number(b.checkedToday) - Number(a.checkedToday) || a.name.localeCompare(b.name);
   const todayRows = visible.filter((r) => r.checkedToday).sort(sortFn);
   const otherRows = visible.filter((r) => !r.checkedToday).sort(sortFn);
 
-  const chips: { key: typeof filter; label: string; n: number }[] = [
+  const chips: { key: "all" | QStatus; label: string; n: number }[] = [
     { key: "all", label: "전체", n: rows.length },
-    { key: "nodraft", label: "미작성", n: needDraft.length },
-    { key: "draft", label: "작성됨", n: hasMsg.length },
-    { key: "checked", label: "체크", n: selReady.length },
-    { key: "sent", label: "발송", n: sentRows.length },
+    { key: "todo", label: "미작성", n: todoList.length },
+    { key: "written", label: "작성됨", n: writtenList.length },
+    { key: "confirmed", label: "컨펌", n: confirmedList.length },
+    { key: "sent", label: "발송완료", n: sentList.length },
   ];
-
-  function toggleSel(id: string) {
-    setSel((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  }
-  function toggleAll() {
-    setSel(allChecked ? new Set() : new Set(hasMsg.map((r) => r.cycleId!).filter(Boolean)));
-  }
 
   async function batchGenerate() {
     setErr(null);
     setBatch("gen");
-    const list = rows.filter((r) => !(r.parentMessage ?? "").trim());
+    const list = [...todoList];
     setProg({ done: 0, total: list.length });
     let fail = 0;
     for (let i = 0; i < list.length; i++) {
-      const r = list[i];
       try {
         const res = await fetch("/api/admin/feedback/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cycleId: r.cycleId }),
+          body: JSON.stringify({ cycleId: list[i].cycleId }),
         });
         const d = await res.json();
-        if (d.status === "ok") onUpdate(r.cycleId!, { parentMessage: d.message });
+        if (d.status === "ok") onUpdate(list[i].cycleId!, { parentMessage: d.message });
         else fail++;
-      } catch {
-        fail++;
-      }
+      } catch { fail++; }
       setProg({ done: i + 1, total: list.length });
     }
     setBatch(null);
-    if (fail) setErr(`${fail}명 초안 생성 실패 — 개별로 다시 시도해 주세요.`);
+    if (fail) setErr(`${fail}명 생성 실패 — 개별로 다시.`);
   }
 
-  // 일괄 발송: "체크한 것 중 초안 있는 것"만 실제 문자 발송 (반드시 확인 후)
+  // 발송: 컨펌(확인완료)된 것만 실제 문자 발송
   async function batchSend() {
     setConfirmSend(false);
     setErr(null);
     setBatch("send");
-    const list = [...selReady];
+    const list = [...confirmedList];
     setProg({ done: 0, total: list.length });
     let fail = 0;
     for (let i = 0; i < list.length; i++) {
-      const r = list[i];
       try {
         const res = await fetch("/api/admin/feedback/send", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cycleId: r.cycleId, message: r.parentMessage }),
+          body: JSON.stringify({ cycleId: list[i].cycleId, message: list[i].parentMessage }),
         });
         const d = await res.json();
-        if (d.status === "ok") onUpdate(r.cycleId!, { state: "sent" });
+        if (d.status === "ok") onUpdate(list[i].cycleId!, { state: "sent" });
         else fail++;
-      } catch {
-        fail++;
-      }
+      } catch { fail++; }
       setProg({ done: i + 1, total: list.length });
     }
     setBatch(null);
-    setSel(new Set());
-    if (fail) setErr(`${fail}명 발송 실패 — 개별로 다시 확인해 주세요.`);
+    if (fail) setErr(`${fail}명 발송 실패.`);
+  }
+
+  // 검토 모드(A: 한 장씩) — 진입 시 '작성됨' 목록을 스냅샷으로
+  if (reviewIds) {
+    return (
+      <ReviewOverlay
+        rows={rows}
+        ids={reviewIds}
+        teacherName={teacherName}
+        onUpdate={onUpdate}
+        onDone={() => setReviewIds(null)}
+      />
+    );
   }
 
   return (
-    <Section title={`발송 대기 ${rows.length}명`}>
+    <Section title={`피드백 ${rows.length}명`}>
       {rows.length === 0 && (
-        <Empty>발송 대기 중인 피드백이 없어요. 강사가 입력하면 여기에 쌓여요.</Empty>
+        <Empty>강사가 입력하면 여기에 쌓여요.</Empty>
       )}
 
       {rows.length > 0 && (
@@ -327,55 +319,48 @@ function SendQueueSection({
           <div style={batchBar}>
             <button
               onClick={batchGenerate}
-              disabled={batch !== null || needDraft.length === 0}
-              style={{ ...ghostBtn, opacity: batch !== null || needDraft.length === 0 ? 0.5 : 1 }}
+              disabled={batch !== null || todoList.length === 0}
+              style={{ ...ghostBtn, opacity: batch !== null || todoList.length === 0 ? 0.5 : 1 }}
             >
-              {batch === "gen" ? `생성 중… ${prog.done}/${prog.total}` : `AI 생성 ${needDraft.length}`}
+              {batch === "gen" ? `생성 중… ${prog.done}/${prog.total}` : `AI 생성 ${todoList.length}`}
+            </button>
+            <button
+              onClick={() => { setReviewIds(writtenList.map((r) => r.cycleId!).filter(Boolean)); }}
+              disabled={batch !== null || writtenList.length === 0}
+              style={{ ...ghostBtn, opacity: batch !== null || writtenList.length === 0 ? 0.5 : 1 }}
+            >
+              검토 {writtenList.length}
             </button>
             <button
               onClick={() => setConfirmSend(true)}
-              disabled={batch !== null || selReady.length === 0}
-              style={{ ...sendBtn, opacity: batch !== null || selReady.length === 0 ? 0.5 : 1 }}
+              disabled={batch !== null || confirmedList.length === 0}
+              style={{ ...sendBtn, opacity: batch !== null || confirmedList.length === 0 ? 0.5 : 1 }}
             >
-              {batch === "send" ? `발송 중… ${prog.done}/${prog.total}` : `체크 발송 ${selReady.length}`}
+              {batch === "send" ? `발송 중… ${prog.done}/${prog.total}` : `발송 ${confirmedList.length}`}
             </button>
           </div>
 
           <div style={chipRow}>
             {chips.map((c) => (
-              <button
-                key={c.key}
-                onClick={() => setFilter(c.key)}
-                style={filter === c.key ? chipOn : chipOff}
-              >
+              <button key={c.key} onClick={() => setFilter(c.key)} style={filter === c.key ? chipOn : chipOff}>
                 {c.label} {c.n}
               </button>
             ))}
           </div>
 
-          {hasMsg.length > 0 && (
-            <div style={selRow}>
-              <label style={{ display: "flex", alignItems: "center", gap: 7, cursor: "pointer" }}>
-                <input type="checkbox" checked={allChecked} onChange={toggleAll} style={{ width: 16, height: 16 }} />
-                작성된 {hasMsg.length}명 전체 선택
-              </label>
-            </div>
-          )}
-
           {confirmSend && (
             <div style={confirmPanel}>
               <p style={{ margin: "0 0 10px", fontSize: 13.5, fontWeight: 700, color: "#B42318", lineHeight: 1.5 }}>
-체크한 {selReady.length}명 학부모에게 <b>실제 문자</b>가 바로 나갑니다.<br />되돌릴 수 없어요. 보낼까요?
+                컨펌한 {confirmedList.length}명 학부모에게 <b>실제 문자</b>가 바로 나갑니다.<br />되돌릴 수 없어요. 보낼까요?
               </p>
               <div style={{ display: "flex", gap: 8 }}>
                 <button onClick={() => setConfirmSend(false)} style={ghostBtn}>취소</button>
-                <button onClick={batchSend} style={dangerBtn}>네, {selReady.length}명에게 발송</button>
+                <button onClick={batchSend} style={dangerBtn}>네, {confirmedList.length}명 발송</button>
               </div>
             </div>
           )}
 
           {err && <p style={{ ...note, color: "#d33" }}>{err}</p>}
-
           {visible.length === 0 && <Empty>이 조건에 해당하는 학생이 없어요.</Empty>}
 
           {todayRows.length > 0 && (
@@ -383,44 +368,145 @@ function SendQueueSection({
               <div style={groupHd}>오늘 출석 · {todayRows.length}명</div>
               <div style={listCol}>
                 {todayRows.map((r) => (
-                  <QueueRow
-                    key={r.cycleId}
-                    row={r}
-                    teacherName={teacherName}
-                    onUpdate={onUpdate}
-                    disabled={batch !== null}
-                    expanded={expandedId === r.cycleId}
-                    onExpand={() => setExpandedId(expandedId === r.cycleId ? null : r.cycleId)}
-                    checked={!!r.cycleId && sel.has(r.cycleId)}
-                    onToggleCheck={() => r.cycleId && toggleSel(r.cycleId)}
-                  />
+                  <QueueRow key={r.cycleId} row={r} teacherName={teacherName} onUpdate={onUpdate}
+                    disabled={batch !== null} expanded={expandedId === r.cycleId}
+                    onExpand={() => setExpandedId(expandedId === r.cycleId ? null : r.cycleId)} />
                 ))}
               </div>
             </>
           )}
-
           {otherRows.length > 0 && (
             <>
               <div style={groupHd}>{todayRows.length > 0 ? "그 외" : "전체"} · {otherRows.length}명</div>
               <div style={listCol}>
                 {otherRows.map((r) => (
-                  <QueueRow
-                    key={r.cycleId}
-                    row={r}
-                    teacherName={teacherName}
-                    onUpdate={onUpdate}
-                    disabled={batch !== null}
-                    expanded={expandedId === r.cycleId}
-                    onExpand={() => setExpandedId(expandedId === r.cycleId ? null : r.cycleId)}
-                    checked={!!r.cycleId && sel.has(r.cycleId)}
-                    onToggleCheck={() => r.cycleId && toggleSel(r.cycleId)}
-                  />
+                  <QueueRow key={r.cycleId} row={r} teacherName={teacherName} onUpdate={onUpdate}
+                    disabled={batch !== null} expanded={expandedId === r.cycleId}
+                    onExpand={() => setExpandedId(expandedId === r.cycleId ? null : r.cycleId)} />
                 ))}
               </div>
             </>
           )}
         </>
       )}
+    </Section>
+  );
+}
+
+/* 검토 모드 — 작성됨 피드백을 한 장씩 보고 컨펌/보류 */
+function ReviewOverlay({
+  rows,
+  ids,
+  teacherName,
+  onUpdate,
+  onDone,
+}: {
+  rows: Row[];
+  ids: string[];
+  teacherName: Record<string, string>;
+  onUpdate: (cycleId: string, patch: Partial<Row>) => void;
+  onDone: () => void;
+}) {
+  const [idx, setIdx] = useState(0);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const [holdNote, setHoldNote] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+
+  const row = rows.find((r) => r.cycleId === ids[idx]) ?? null;
+  useEffect(() => {
+    setMsg(row?.parentMessage ?? "");
+    setHolding(false);
+    setHoldNote("");
+    setErr(null);
+  }, [idx, row?.cycleId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function next() {
+    if (idx + 1 >= ids.length) onDone();
+    else setIdx(idx + 1);
+  }
+
+  async function approve() {
+    if (!row) return;
+    setBusy(true); setErr(null);
+    try {
+      const res = await fetch("/api/admin/feedback/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cycleId: row.cycleId, action: "approve", message: msg }),
+      });
+      const d = await res.json();
+      if (d.status === "ok") { onUpdate(row.cycleId!, { approvedAt: new Date().toISOString(), parentMessage: msg, reviewNote: null }); next(); }
+      else setErr("컨펌 실패");
+    } finally { setBusy(false); }
+  }
+  async function hold() {
+    if (!row) return;
+    setBusy(true); setErr(null);
+    try {
+      const res = await fetch("/api/admin/feedback/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cycleId: row.cycleId, action: "hold", note: holdNote }),
+      });
+      const d = await res.json();
+      if (d.status === "ok") { onUpdate(row.cycleId!, { reviewNote: holdNote || "조금만 더 구체적으로 적어주세요", parentMessage: null, approvedAt: null }); next(); }
+      else setErr("보류 실패");
+    } finally { setBusy(false); }
+  }
+
+  if (!row) {
+    return (
+      <Section title="검토">
+        <Empty>검토할 피드백이 없어요.</Empty>
+        <button onClick={onDone} style={{ ...ghostBtn, marginTop: 8 }}>목록으로</button>
+      </Section>
+    );
+  }
+
+  return (
+    <Section title={`검토 ${idx + 1} / ${ids.length}`}>
+      <button onClick={onDone} style={{ ...ghostBtn, width: "auto", padding: "6px 12px", marginBottom: 10 }}>검토 끝내기</button>
+      <div style={{ ...qRowExp, border: "1px solid #E7ECF2" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontWeight: 800, fontSize: 17 }}>{row.name}</span>
+          <span style={{ fontSize: 12, color: muted }}>{trackLabel(row.track)} {row.level ? `${row.level}급` : ""}</span>
+          {row.assignedTeacherId && <span style={{ fontSize: 11.5, color: muted, marginLeft: "auto" }}>{teacherName[row.assignedTeacherId] ?? ""}</span>}
+        </div>
+        {(row.childNote || row.lessonNote) && (
+          <div style={{ fontSize: 12.5, color: muted, margin: "8px 0 0", lineHeight: 1.55, background: "#F7F9FB", borderRadius: 10, padding: "9px 11px" }}>
+            {row.childNote && <div><b style={{ color: "#5B6572" }}>아이</b> {row.childNote}</div>}
+            {row.lessonNote && <div><b style={{ color: "#5B6572" }}>수업</b> {row.lessonNote}</div>}
+          </div>
+        )}
+        <div style={{ fontSize: 10.5, fontWeight: 800, color: "#9AA3B2", margin: "10px 0 4px" }}>학부모에게 보낼 피드백</div>
+        <textarea value={msg} onChange={(e) => setMsg(e.target.value)} style={ta} />
+        {err && <p style={{ ...note, color: "#d33" }}>{err}</p>}
+        {holding ? (
+          <div style={{ marginTop: 8 }}>
+            <input
+              value={holdNote}
+              onChange={(e) => setHoldNote(e.target.value)}
+              placeholder="선생님께 한마디 (예: 개수랑 뭐가 달라졌는지 조금만 더)"
+              style={{ ...select, width: "100%" }}
+            />
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button onClick={() => setHolding(false)} style={ghostBtn}>취소</button>
+              <button onClick={hold} disabled={busy} style={dangerBtn}>보류 (강사에게 되돌림)</button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            <button onClick={() => setHolding(true)} disabled={busy} style={ghostBtn}>보류</button>
+            <button onClick={approve} disabled={busy} style={sendBtn}>{busy ? "처리 중…" : "컨펌 →"}</button>
+          </div>
+        )}
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: muted, fontWeight: 600, margin: "10px 2px 0" }}>
+        <button onClick={() => setIdx(Math.max(0, idx - 1))} disabled={idx === 0} style={{ border: "none", background: "transparent", color: muted, cursor: "pointer", opacity: idx === 0 ? 0.4 : 1 }}>‹ 이전</button>
+        <button onClick={next} style={{ border: "none", background: "transparent", color: muted, cursor: "pointer" }}>건너뛰기 ›</button>
+      </div>
     </Section>
   );
 }
@@ -433,8 +519,6 @@ function QueueRow({
   disabled,
   expanded,
   onExpand,
-  checked,
-  onToggleCheck,
 }: {
   row: Row;
   teacherName: Record<string, string>;
@@ -442,108 +526,95 @@ function QueueRow({
   disabled: boolean;
   expanded: boolean;
   onExpand: () => void;
-  checked: boolean;
-  onToggleCheck: () => void;
 }) {
   const [msg, setMsg] = useState(row.parentMessage ?? "");
-  const [busy, setBusy] = useState<"gen" | "send" | null>(null);
+  const [busy, setBusy] = useState<"gen" | "send" | "approve" | null>(null);
   const [confirmOne, setConfirmOne] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const st = qStatus(row);
   const hasMsg = (row.parentMessage ?? "").trim().length > 0;
-  const isSent = row.state === "sent";
 
-  async function resetFeedback() {
-    setConfirmReset(false);
-    setBusy("send");
-    setErr(null);
-    try {
-      const res = await fetch("/api/admin/feedback/reset", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cycleId: row.cycleId }),
-      });
-      const d = await res.json();
-      if (d.status === "ok") onUpdate(row.cycleId!, { state: "none", parentMessage: null, childNote: null, lessonNote: null });
-      else setErr(d.status === "already_sent" ? "이미 발송돼 초기화 불가" : "초기화 실패");
-    } finally {
-      setBusy(null);
-    }
-  }
+  useEffect(() => { setMsg(row.parentMessage ?? ""); }, [row.parentMessage]);
 
-  useEffect(() => {
-    setMsg(row.parentMessage ?? "");
-  }, [row.parentMessage]);
+  const meta: Record<QStatus, { dot: string; label: string; color: string }> = {
+    todo: { dot: "#CDD5CE", label: "미작성", color: "#98A2B3" },
+    written: { dot: "#03B254", label: "작성됨", color: "#10864A" },
+    confirmed: { dot: "#10864A", label: "컨펌", color: "#10864A" },
+    sent: { dot: "#C3CAD5", label: "발송완료", color: "#AAB2BF" },
+  };
+  const m = meta[st];
 
   async function generate() {
-    setBusy("gen");
-    setErr(null);
+    setBusy("gen"); setErr(null);
     try {
       const res = await fetch("/api/admin/feedback/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ cycleId: row.cycleId }),
       });
       const d = await res.json();
-      if (d.status === "ok") {
-        setMsg(d.message);
-        onUpdate(row.cycleId!, { parentMessage: d.message });
-      } else setErr("생성 실패 (잔여 한도/네트워크 확인)");
-    } finally {
-      setBusy(null);
-    }
+      if (d.status === "ok") { setMsg(d.message); onUpdate(row.cycleId!, { parentMessage: d.message }); }
+      else setErr("생성 실패 (잔여 한도/네트워크 확인)");
+    } finally { setBusy(null); }
+  }
+  async function approveOne() {
+    setBusy("approve"); setErr(null);
+    try {
+      const res = await fetch("/api/admin/feedback/review", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cycleId: row.cycleId, action: "approve", message: msg }),
+      });
+      const d = await res.json();
+      if (d.status === "ok") onUpdate(row.cycleId!, { approvedAt: new Date().toISOString(), parentMessage: msg });
+      else setErr("컨펌 실패");
+    } finally { setBusy(null); }
   }
   async function send() {
     if (!msg.trim()) return;
-    setConfirmOne(false);
-    setBusy("send");
-    setErr(null);
+    setConfirmOne(false); setBusy("send"); setErr(null);
     try {
       const res = await fetch("/api/admin/feedback/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ cycleId: row.cycleId, message: msg }),
       });
       const d = await res.json();
       if (d.status === "ok") onUpdate(row.cycleId!, { state: "sent" });
       else setErr(d.reason || "발송 실패");
-    } finally {
-      setBusy(null);
-    }
+    } finally { setBusy(null); }
   }
-
-  const dotColor = hasMsg ? "#03B254" : "#CDD5CE";
+  async function resetFeedback() {
+    setConfirmReset(false); setBusy("send"); setErr(null);
+    try {
+      const res = await fetch("/api/admin/feedback/reset", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cycleId: row.cycleId }),
+      });
+      const d = await res.json();
+      if (d.status === "ok") onUpdate(row.cycleId!, { state: "none", parentMessage: null, childNote: null, lessonNote: null, approvedAt: null });
+      else setErr(d.status === "already_sent" ? "이미 발송돼 초기화 불가" : "초기화 실패");
+    } finally { setBusy(null); }
+  }
 
   // 접힘
   if (!expanded) {
     return (
-      <div style={{ ...qRow, opacity: isSent ? 0.6 : 1 }}>
-        {isSent ? (
-          <span style={{ width: 17, textAlign: "center", flex: "none", fontSize: 14, color: "#10864A", fontWeight: 800 }}>✓</span>
-        ) : hasMsg ? (
-          <input
-            type="checkbox"
-            checked={checked}
-            onChange={onToggleCheck}
-            disabled={disabled}
-            style={{ width: 17, height: 17, flex: "none" }}
-            aria-label="발송 체크"
-          />
-        ) : (
-          <span style={{ width: 17, display: "flex", justifyContent: "center", flex: "none" }}>
-            <span style={{ width: 9, height: 9, borderRadius: 99, background: dotColor, display: "inline-block" }} />
-          </span>
-        )}
+      <div style={{ ...qRow, opacity: st === "sent" ? 0.6 : 1 }}>
+        <span style={{ width: 14, display: "flex", justifyContent: "center", flex: "none" }}>
+          {st === "confirmed" || st === "sent" ? (
+            <span style={{ fontSize: 13, color: m.dot, fontWeight: 800 }}>✓</span>
+          ) : (
+            <span style={{ width: 9, height: 9, borderRadius: 99, background: m.dot, display: "inline-block" }} />
+          )}
+        </span>
         <button type="button" onClick={onExpand} style={qBody}>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <span style={{ fontWeight: 700, fontSize: 14 }}>{row.name}</span>
-            <span style={{ fontSize: 11.5, color: muted }}>
-              {trackLabel(row.track)} {row.level ? `${row.level}급` : ""}
-            </span>
+            <span style={{ fontSize: 11.5, color: muted }}>{trackLabel(row.track)} {row.level ? `${row.level}급` : ""}</span>
             {row.promoted && <span style={{ fontSize: 10.5, fontWeight: 800, color: "#10864A" }}>승급</span>}
+            <span style={{ marginLeft: "auto", fontSize: 10, fontWeight: 800, color: m.color }}>{m.label}</span>
           </div>
           <div style={qPreview}>
-            {isSent ? `발송 · ${row.parentMessage ?? ""}` : hasMsg ? (row.parentMessage ?? "") : "미작성 · 눌러서 보기"}
+            {hasMsg ? (row.parentMessage ?? "") : "미작성 · 눌러서 보기"}
           </div>
         </button>
         <span style={{ fontSize: 16, color: muted, flex: "none" }}>›</span>
@@ -552,7 +623,7 @@ function QueueRow({
   }
 
   // 펼침 — 발송완료는 읽기 전용
-  if (isSent) {
+  if (st === "sent") {
     return (
       <div style={qRowExp}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -561,37 +632,21 @@ function QueueRow({
           <span style={{ fontSize: 12, color: muted }}>발송완료</span>
           <button type="button" onClick={onExpand} style={{ border: "none", background: "transparent", color: muted, fontSize: 16, cursor: "pointer", marginLeft: "auto" }} aria-label="접기">⌃</button>
         </div>
-        <div style={{ ...ta, background: "#F7F8FA", whiteSpace: "pre-wrap", color: muted }}>
-          {row.parentMessage}
-        </div>
+        <div style={{ ...ta, background: "#F7F8FA", whiteSpace: "pre-wrap", color: muted }}>{row.parentMessage}</div>
       </div>
     );
   }
 
-  // 펼침
+  // 펼침 (미작성/작성됨/컨펌)
   return (
     <div style={qRowExp}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        {hasMsg && (
-          <input
-            type="checkbox"
-            checked={checked}
-            onChange={onToggleCheck}
-            style={{ width: 17, height: 17, flex: "none" }}
-            aria-label="발송 체크"
-          />
-        )}
         <span style={{ fontWeight: 700, fontSize: 15 }}>{row.name}</span>
-        <span style={{ fontSize: 12, color: muted }}>
-          {trackLabel(row.track)} {row.level ? `${row.level}급` : ""}
-        </span>
+        <span style={{ fontSize: 12, color: muted }}>{trackLabel(row.track)} {row.level ? `${row.level}급` : ""}</span>
         {row.promoted && <Badge tone="good">승급 가능</Badge>}
-        {row.assignedTeacherId && (
-          <span style={{ fontSize: 11.5, color: muted, marginLeft: "auto" }}>
-            {teacherName[row.assignedTeacherId] ?? ""}
-          </span>
-        )}
-        <button type="button" onClick={onExpand} style={{ border: "none", background: "transparent", color: muted, fontSize: 16, cursor: "pointer", marginLeft: row.assignedTeacherId ? 6 : "auto" }} aria-label="접기">⌃</button>
+        <span style={{ fontSize: 10.5, fontWeight: 800, color: m.color, marginLeft: row.promoted ? 6 : "auto" }}>{m.label}</span>
+        {row.assignedTeacherId && <span style={{ fontSize: 11.5, color: muted, marginLeft: "auto" }}>{teacherName[row.assignedTeacherId] ?? ""}</span>}
+        <button type="button" onClick={onExpand} style={{ border: "none", background: "transparent", color: muted, fontSize: 16, cursor: "pointer", marginLeft: row.assignedTeacherId ? 6 : 8 }} aria-label="접기">⌃</button>
       </div>
       {(row.childNote || row.lessonNote) && (
         <div style={{ fontSize: 12.5, color: muted, margin: "6px 0 0", lineHeight: 1.5 }}>
@@ -602,9 +657,7 @@ function QueueRow({
       <textarea
         value={msg}
         onChange={(e) => setMsg(e.target.value)}
-        onBlur={() => {
-          if ((row.parentMessage ?? "") !== msg) onUpdate(row.cycleId!, { parentMessage: msg });
-        }}
+        onBlur={() => { if ((row.parentMessage ?? "") !== msg) onUpdate(row.cycleId!, { parentMessage: msg }); }}
         placeholder="‘AI 생성’을 누르면 학부모 메시지가 여기 채워져요. 직접 수정 가능."
         style={ta}
       />
@@ -616,9 +669,7 @@ function QueueRow({
           </p>
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => setConfirmOne(false)} style={ghostBtn}>취소</button>
-            <button onClick={send} disabled={busy !== null} style={dangerBtn}>
-              {busy === "send" ? "발송 중…" : "네, 발송"}
-            </button>
+            <button onClick={send} disabled={busy !== null} style={dangerBtn}>{busy === "send" ? "발송 중…" : "네, 발송"}</button>
           </div>
         </div>
       ) : (
@@ -626,13 +677,11 @@ function QueueRow({
           <button onClick={generate} disabled={disabled || busy !== null} style={{ ...ghostBtn, opacity: disabled ? 0.5 : 1 }}>
             {busy === "gen" ? "생성 중…" : hasMsg ? "다시 생성" : "AI 생성"}
           </button>
-          <button
-            onClick={() => setConfirmOne(true)}
-            disabled={disabled || busy !== null || !msg.trim()}
-            style={{ ...sendBtn, opacity: disabled || !msg.trim() ? 0.5 : 1 }}
-          >
-            발송
-          </button>
+          {st === "confirmed" ? (
+            <button onClick={() => setConfirmOne(true)} disabled={disabled || busy !== null || !msg.trim()} style={{ ...sendBtn, opacity: disabled || !msg.trim() ? 0.5 : 1 }}>발송</button>
+          ) : (
+            <button onClick={approveOne} disabled={disabled || busy !== null || !msg.trim()} style={{ ...sendBtn, opacity: disabled || !msg.trim() ? 0.5 : 1 }}>{busy === "approve" ? "처리 중…" : "컨펌"}</button>
+          )}
         </div>
       )}
       {!confirmOne && (confirmReset ? (

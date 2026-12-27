@@ -42,7 +42,7 @@ export default async function FeedbackAdminPage() {
     db
       .from("feedback_cycles")
       .select(
-        "id, student_id, state, assigned_teacher_id, parent_message, promoted, child_note, lesson_note"
+        "id, student_id, state, assigned_teacher_id, parent_message, promoted, child_note, lesson_note, approved_at, review_note"
       )
       .eq("academy_id", academy.id)
       .eq("cycle", cycle),
@@ -83,6 +83,8 @@ export default async function FeedbackAdminPage() {
       childNote: c?.child_note ?? null,
       lessonNote: c?.lesson_note ?? null,
       parentMessage: c?.parent_message ?? null,
+      approvedAt: c?.approved_at ?? null,
+      reviewNote: c?.review_note ?? null,
     };
   });
 

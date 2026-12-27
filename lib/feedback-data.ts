@@ -23,6 +23,7 @@ export type TaskStudent = {
   childNote: string | null;
   lessonNote: string | null;
   connectionOk: boolean | null;
+  reviewNote: string | null;
   skills: TaskSkill[];
 };
 
@@ -86,7 +87,7 @@ export async function loadRoster(
 
   const { data: cycles } = await db
     .from("feedback_cycles")
-    .select("id, student_id, state, child_note, lesson_note, connection_ok")
+    .select("id, student_id, state, child_note, lesson_note, connection_ok, review_note")
     .eq("academy_id", academyId)
     .eq("cycle", cycle)
     .in("student_id", studentIds);
@@ -122,6 +123,7 @@ export async function loadRoster(
       childNote: c?.child_note ?? null,
       lessonNote: c?.lesson_note ?? null,
       connectionOk: c?.connection_ok ?? null,
+      reviewNote: c?.review_note ?? null,
       skills,
     };
   });
