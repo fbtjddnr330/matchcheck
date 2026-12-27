@@ -49,6 +49,9 @@ export async function GET(req: Request) {
     return NextResponse.redirect(`${base}/t/claim?c=${encodeURIComponent(claim)}`);
   } catch (e) {
     console.error("teacher kakao callback", e);
-    return NextResponse.redirect(`${base}/t/feedback?e=login`);
+    const reason = e instanceof Error ? e.message : String(e);
+    return NextResponse.redirect(
+      `${base}/t/feedback?e=login&r=${encodeURIComponent(reason.slice(0, 300))}`
+    );
   }
 }
