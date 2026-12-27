@@ -183,21 +183,15 @@ function StudentDetail({
     }
   }
 
-  const header = (
-    <Header
+  const header = <Header mode={mode} setMode={setMode} onBack={onBack} />;
+  const nameChip = (
+    <NameChip
       name={task.name}
       track={gtrack}
       level={glevel}
       studentId={task.studentId}
       token={token}
-      onGraded={(t, l) => {
-        setGtrack(t);
-        setGlevel(l);
-        onPatch({ track: t, level: l });
-      }}
-      mode={mode}
-      setMode={setMode}
-      onBack={onBack}
+      onGraded={(t, l) => { setGtrack(t); setGlevel(l); onPatch({ track: t, level: l }); }}
     />
   );
 
@@ -206,7 +200,8 @@ function StudentDetail({
     const promotable = task.skills.length > 0 && passed === task.skills.length && conn === true;
     return (
       <Screen header={header} nav={<Nav><Primary disabled={saving} onClick={() => post({ mode: "grading", miss, connectionOk: conn }, {})}>{saving ? "저장 중…" : "저장"}</Primary></Nav>}>
-        <div style={{ padding: "10px 20px 4px" }}>
+        <div style={{ padding: "16px 20px 4px" }}>
+          <div style={{ marginBottom: 12 }}>{nameChip}</div>
           <p style={{ fontSize: 12.5, color: C.muted, margin: "0 0 8px" }}>노래 32박자씩 연결 · 기술당 통과 기준 표시</p>
           {task.skills.length === 0 ? (
             <p style={{ color: C.muted, fontSize: 14, lineHeight: 1.6 }}>클럽/급수가 아직 설정 안 됐어요. 원장님께 알려 주세요.</p>
@@ -246,7 +241,7 @@ function StudentDetail({
   if (step === 0) {
     return (
       <Screen header={header} nav={<Nav><Primary onClick={() => setStep(1)}>다음 →</Primary><Skip onClick={() => setStep(1)}>건너뛰기</Skip></Nav>}>
-        <VoiceStep q="오늘 아이 어땠나요?" value={child} onChange={setChild}
+        <VoiceStep q="오늘 아이 어땠나요?" below={nameChip} value={child} onChange={setChild}
           example="학교에서 친구랑 피구했다며 기분 좋아했어요" />
       </Screen>
     );
@@ -258,7 +253,7 @@ function StudentDetail({
         <Skip onClick={() => setStep(0)}>← 이전</Skip>
       </Nav>
     }>
-      <VoiceStep q="수업 어땠나요?" value={lesson} onChange={setLesson}
+      <VoiceStep q="수업 어땠나요?" below={nameChip} value={lesson} onChange={setLesson}
         example="2단뛰기 10개 처음 성공, 엇걸어는 더 연습" />
       {err && <Err>{err}</Err>}
     </Screen>
@@ -266,7 +261,7 @@ function StudentDetail({
 }
 
 /* ───── 음성 입력 스텝 (웹 음성인식 + 키보드 폴백) ───── */
-function VoiceStep({ q, value, onChange, example }: { q: string; value: string; onChange: (v: string) => void; example: string }) {
+function VoiceStep({ q, below, value, onChange, example }: { q: string; below?: React.ReactNode; value: string; onChange: (v: string) => void; example: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recRef = useRef<any>(null);
@@ -305,9 +300,10 @@ function VoiceStep({ q, value, onChange, example }: { q: string; value: string; 
   }
 
   return (
-    <div style={{ padding: "30px 22px 6px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
-      <h2 style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-0.02em", margin: 0 }}>{q}</h2>
-      <button type="button" onClick={toggleMic} style={{ ...styles.halo, margin: "26px 0 0" }} aria-label="말하기">
+    <div style={{ padding: "22px 22px 6px", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
+      <p style={{ fontSize: 13, color: C.muted, fontWeight: 600, margin: 0 }}>{q}</p>
+      {below && <div style={{ marginTop: 8, width: "100%" }}>{below}</div>}
+      <button type="button" onClick={toggleMic} style={{ ...styles.halo, margin: "20px 0 0" }} aria-label="말하기">
         <span style={{ ...styles.mic, ...(rec ? { background: "#E5484D", boxShadow: "0 12px 24px -12px #E5484D" } : {}) }}>🎙️</span>
       </button>
       <div style={styles.talk}>{rec ? "듣는 중… (다시 눌러 멈춤)" : "눌러서 말하기"}</div>
@@ -330,22 +326,33 @@ function Screen({ header, children, nav }: { header: React.ReactNode; children: 
   );
 }
 
-function Header({ name, track, level, studentId, token, onGraded, mode, setMode, onBack }: {
+function Header({ mode, setMode, onBack }: {
+  mode: "monthly" | "grading"; setMode: (m: "monthly" | "grading") => void; onBack: () => void;
+}) {
+  return (
+    <div style={{ padding: "12px 16px 0" }}>
+      <button type="button" onClick={onBack} style={styles.back}>← 목록</button>
+      <div style={{ ...styles.modes, marginTop: 10 }}>
+        <button type="button" onClick={() => setMode("monthly")} style={modeBtn(mode === "monthly")}>월별 피드백</button>
+        <button type="button" onClick={() => setMode("grading")} style={modeBtn(mode === "grading")}>급수 평가</button>
+      </div>
+    </div>
+  );
+}
+
+/* 이름 + 급수 클럽칩(탭하면 수정) — 본문 상단에 표시 */
+function NameChip({ name, track, level, studentId, token, onGraded }: {
   name: string; track: "junior" | "demo" | "athlete" | null; level: number | null;
   studentId: string; token: string; onGraded: (t: "junior" | "demo" | "athlete", l: number) => void;
-  mode: "monthly" | "grading"; setMode: (m: "monthly" | "grading") => void; onBack: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   return (
-    <div style={{ padding: "12px 16px 0" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <button type="button" onClick={onBack} style={styles.back}>← 목록</button>
-        <div style={{ fontWeight: 800, fontSize: 16, flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
-          {name}
-          <button type="button" onClick={() => setEditing((v) => !v)} style={styles.gradeChip}>
-            {track === "junior" ? "주니어 클럽" : track === "demo" ? "시범단 클럽" : track === "athlete" ? "선수단 클럽" : "클럽?"} {level ? `${level}급` : "급수?"} ✎
-          </button>
-        </div>
+    <div style={{ width: "100%" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, flexWrap: "wrap" }}>
+        <span style={{ fontWeight: 800, fontSize: 23, letterSpacing: "-0.02em" }}>{name}</span>
+        <button type="button" onClick={() => setEditing((v) => !v)} style={styles.gradeChip}>
+          {track === "junior" ? "주니어 클럽" : track === "demo" ? "시범단 클럽" : track === "athlete" ? "선수단 클럽" : "클럽?"} {level ? `${level}급` : "급수?"} ✎
+        </button>
       </div>
       {editing && (
         <GradeEdit
@@ -357,10 +364,6 @@ function Header({ name, track, level, studentId, token, onGraded, mode, setMode,
           onSaved={(t, l) => { onGraded(t, l); setEditing(false); }}
         />
       )}
-      <div style={{ ...styles.modes, marginTop: 12 }}>
-        <button type="button" onClick={() => setMode("monthly")} style={modeBtn(mode === "monthly")}>월별 피드백</button>
-        <button type="button" onClick={() => setMode("grading")} style={modeBtn(mode === "grading")}>급수 평가</button>
-      </div>
     </div>
   );
 }
