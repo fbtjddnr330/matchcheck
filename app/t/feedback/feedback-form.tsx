@@ -26,6 +26,7 @@ export default function FeedbackForm({
 }) {
   const [rows, setRows] = useState<TaskStudent[]>(tasks);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [doneCount, setDoneCount] = useState(0);
   const selected = rows.find((r) => r.studentId === selectedId) ?? null;
 
   // 폰 뒤로가기(스와이프): 상세가 열려있으면 앱 밖으로 나가지 말고 명단으로 돌아가게.
@@ -48,11 +49,9 @@ export default function FeedbackForm({
         key={selected.studentId}
         task={selected}
         token={token}
+        doneCount={doneCount}
         onBack={() => window.history.back()}
-        onSaved={(patch) => {
-          setRows((rs) => rs.map((r) => (r.studentId === selected.studentId ? { ...r, ...patch } : r)));
-          window.history.back();
-        }}
+        onCompleted={() => setDoneCount((c) => c + 1)}
         onPatch={(patch) =>
           setRows((rs) => rs.map((r) => (r.studentId === selected.studentId ? { ...r, ...patch } : r)))
         }
@@ -140,18 +139,53 @@ function RosterRow({ r, onPick }: { r: TaskStudent; onPick: (id: string) => void
   );
 }
 
+/* ───── 이름 → 애칭(성 떼고 받침이면 '이') ───── */
+const TWO_CHAR_SURNAMES = ["남궁", "황보", "제갈", "선우", "독고", "동방", "서문", "사공"];
+function isHangul(ch: string) { const c = ch.charCodeAt(0); return c >= 0xac00 && c <= 0xd7a3; }
+function hasJong(ch: string) { const c = ch.charCodeAt(0); return isHangul(ch) && (c - 0xac00) % 28 !== 0; }
+function givenName(full: string) {
+  const n = (full || "").replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim();
+  if (!n) return "";
+  if (!isHangul(n[0])) return n; // 비한글 이름은 그대로
+  if (n.length >= 3 && TWO_CHAR_SURNAMES.includes(n.slice(0, 2))) return n.slice(2);
+  if (n.length >= 2) return n.slice(1);
+  return n;
+}
+// 김가은 → 가은이 / 김현준 → 현준이 / 이서아 → 서아 / John → John
+function kidName(full: string) {
+  const g = givenName(full);
+  if (!g) return full;
+  const last = g[g.length - 1];
+  return isHangul(last) ? (hasJong(last) ? g + "이" : g) : g;
+}
+
+const EX_CHILD = [
+  "급수 테스트 기대하며 설레는 얼굴로 등원했어요",
+  "집에서 연습했다고 선생님한테 제일 먼저 자랑했어요",
+  "친구가 성공하니까 같이 손뼉 치며 축하해줬어요",
+  "줄에 자꾸 걸려도 \"한 번만 더요!\" 하며 포기 안 했어요",
+];
+const EX_LESSON = [
+  "2단뛰기 어제보다 세 개 더 성공했어요",
+  "쌩쌩이 처음 성공하고 \"선생님 저 됐어요!\" 했어요",
+  "엇걸어뛰기 자세가 눈에 띄게 안정됐어요",
+  "친구들 앞에서 시범 보이며 자신감이 늘었어요",
+];
+
 /* ───── 학생 상세 입력 ───── */
 function StudentDetail({
   task,
   token,
+  doneCount,
   onBack,
-  onSaved,
+  onCompleted,
   onPatch,
 }: {
   task: TaskStudent;
   token: string;
+  doneCount: number;
   onBack: () => void;
-  onSaved: (patch: Partial<TaskStudent>) => void;
+  onCompleted: () => void;
   onPatch: (patch: Partial<TaskStudent>) => void;
 }) {
   const [gtrack, setGtrack] = useState(task.track);
@@ -168,7 +202,12 @@ function StudentDetail({
   const [err, setErr] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [gradeOpen, setGradeOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
   const canReset = task.state === "drafted";
+  const kid = kidName(task.name);
+  const ex0 = useMemo(() => EX_CHILD[Math.floor(Math.random() * EX_CHILD.length)], []);
+  const ex1 = useMemo(() => EX_LESSON[Math.floor(Math.random() * EX_LESSON.length)], []);
 
   async function resetFeedback() {
     setResetting(true);
@@ -180,7 +219,7 @@ function StudentDetail({
         body: JSON.stringify({ token, studentId: task.studentId }),
       });
       const d = await r.json();
-      if (d.status === "ok") onSaved({ state: "none", childNote: null, lessonNote: null });
+      if (d.status === "ok") { onPatch({ state: "none", childNote: null, lessonNote: null }); onBack(); }
       else { setErr(d.status === "already_sent" ? "이미 발송돼 초기화할 수 없어요." : "초기화 실패"); setResetting(false); }
     } catch {
       setErr("초기화 실패. 잠시 후 다시.");
@@ -199,32 +238,52 @@ function StudentDetail({
       });
       const d = await r.json();
       if (d.status !== "ok") throw new Error(d.status);
-      onSaved({ state: "drafted", ...patch });
+      onPatch({ state: "drafted", reviewNote: null, ...patch });
+      onCompleted();
+      setSaved(true);
     } catch {
       setErr("저장에 실패했어요. 잠시 후 다시.");
       setSaving(false);
     }
   }
 
-  const header = <Header mode={mode} setMode={setMode} onBack={onBack} />;
-  const nameChip = (
-    <NameChip
-      name={task.name}
-      track={gtrack}
-      level={glevel}
-      studentId={task.studentId}
-      token={token}
-      onGraded={(t, l) => { setGtrack(t); setGlevel(l); onPatch({ track: t, level: l }); }}
-    />
-  );
-  const detailTop = task.reviewNote ? (
-    <div style={{ width: "100%" }}>
-      <div style={{ background: "#FBEEDC", border: "1px solid #F0D9B0", borderRadius: 12, padding: "9px 12px", fontSize: 12, color: "#8A5A00", lineHeight: 1.5, marginBottom: 10, textAlign: "left" }}>
-        <b style={{ fontWeight: 800 }}>원장 코멘트</b> · {task.reviewNote}
+  const top = (trackerActive: 0 | 1 | 2 | null) => (
+    <div style={{ padding: "12px 16px 0" }}>
+      <button type="button" onClick={onBack} style={styles.back}>← 목록</button>
+      <div style={{ ...styles.modes, marginTop: 10 }}>
+        <button type="button" onClick={() => setMode("monthly")} style={modeBtn(mode === "monthly")}>월별 피드백</button>
+        <button type="button" onClick={() => setMode("grading")} style={modeBtn(mode === "grading")}>급수 평가</button>
       </div>
-      {nameChip}
+      {mode === "monthly" && trackerActive !== null && <StepTracker active={trackerActive} />}
     </div>
-  ) : nameChip;
+  );
+
+  const gradeChip = (
+    <div style={{ width: "100%" }}>
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button type="button" onClick={() => setGradeOpen((v) => !v)} style={styles.gradeChip}>
+          {trackLabel(gtrack)} {glevel ? `${glevel}급` : "급수?"} ✎
+        </button>
+      </div>
+      {gradeOpen && (
+        <GradeEdit
+          studentId={task.studentId}
+          token={token}
+          track={gtrack}
+          level={glevel}
+          onClose={() => setGradeOpen(false)}
+          onSaved={(t, l) => { setGtrack(t); setGlevel(l); onPatch({ track: t, level: l }); setGradeOpen(false); }}
+        />
+      )}
+    </div>
+  );
+
+  const reviewBanner = task.reviewNote ? (
+    <div style={styles.reviewBanner}>
+      <b style={{ fontWeight: 800 }}>원장 코멘트</b> · {task.reviewNote}
+    </div>
+  ) : null;
+
   const resetBtn = !canReset ? null : confirmReset ? (
     <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
       <button type="button" onClick={() => setConfirmReset(false)} style={styles.gradeCancel}>취소</button>
@@ -236,13 +295,32 @@ function StudentDetail({
     <button type="button" onClick={() => setConfirmReset(true)} style={{ ...styles.skip, color: "#b9929a" }}>이 아이 피드백 초기화</button>
   );
 
+  // ── 저장 완료 (하트 씰) ──
+  if (saved) {
+    return (
+      <div style={styles.phone}>
+        <div style={{ padding: "12px 16px 0" }}>
+          <button type="button" onClick={onBack} style={styles.back}>← 목록</button>
+          {mode === "monthly" && <StepTracker active={2} />}
+        </div>
+        <Completion kid={kid} doneCount={doneCount} />
+        <Nav><Primary arrow="back" onClick={onBack}>목록으로 돌아가기</Primary></Nav>
+      </div>
+    );
+  }
+
+  // ── 급수 평가 ──
   if (mode === "grading") {
     const passed = task.skills.filter((s) => (miss[s.id] ?? 0) <= s.pass_threshold).length;
     const promotable = task.skills.length > 0 && passed === task.skills.length && conn === true;
     return (
-      <Screen header={header} nav={<Nav><Primary disabled={saving} onClick={() => post({ mode: "grading", miss, connectionOk: conn }, {})}>{saving ? "저장 중…" : "저장"}</Primary>{resetBtn}</Nav>}>
+      <Screen header={top(null)} nav={<Nav><Primary arrow="check" disabled={saving} onClick={() => post({ mode: "grading", miss, connectionOk: conn }, {})}>{saving ? "저장 중…" : "저장하고 완료"}</Primary>{resetBtn}</Nav>}>
         <div style={{ padding: "16px 20px 4px" }}>
-          <div style={{ marginBottom: 12 }}>{detailTop}</div>
+          {reviewBanner}
+          <div style={{ marginBottom: 12 }}>
+            <div style={{ fontWeight: 800, fontSize: 19, letterSpacing: "-0.02em", marginBottom: 6 }}>{task.name}</div>
+            {gradeChip}
+          </div>
           <p style={{ fontSize: 12.5, color: C.muted, margin: "0 0 8px" }}>노래 32박자씩 연결 · 기술당 통과 기준 표시</p>
           {task.skills.length === 0 ? (
             <p style={{ color: C.muted, fontSize: 14, lineHeight: 1.6 }}>클럽/급수가 아직 설정 안 됐어요. 원장님께 알려 주세요.</p>
@@ -274,57 +352,105 @@ function StudentDetail({
               </div>
             </>
           )}
+          {err && <Err>{err}</Err>}
         </div>
       </Screen>
     );
   }
 
+  // ── 월별: 1 아이 이야기 ──
   if (step === 0) {
     return (
-      <Screen header={header} nav={<Nav><Primary onClick={() => setStep(1)}>다음 →</Primary><Skip onClick={() => setStep(1)}>건너뛰기</Skip>{resetBtn}</Nav>}>
-        <VoiceStep q="오늘 아이 어땠나요?" below={detailTop} value={child} onChange={setChild}
-          examples={[
-            "\"집에서 연습했어요\" 하며 선생님한테 제일 먼저 자랑했어요",
-            "급수 테스트를 기대하며 설레는 얼굴로 등원했어요",
-            "친구가 성공하니까 같이 손뼉 치며 축하해줬어요",
-            "줄에 자꾸 걸려도 \"한 번만 더요!\" 하며 포기 안 했어요",
-          ]} />
+      <Screen header={top(0)} nav={<Nav><Primary arrow="fwd" onClick={() => setStep(1)}>다음 질문</Primary><Skip onClick={() => setStep(1)}>건너뛰기</Skip>{resetBtn}</Nav>}>
+        <div style={styles.cardBody}>
+          {reviewBanner}
+          {gradeChip}
+          <h2 style={styles.q}>오늘 <span style={{ color: C.accentText }}>{kid}</span>는 어땠어요?</h2>
+          <VoiceStep value={child} onChange={setChild} placeholder={`예) ${ex0}`} />
+        </div>
       </Screen>
     );
   }
+
+  // ── 월별: 2 수업 ──
   return (
-    <Screen header={header} nav={
+    <Screen header={top(1)} nav={
       <Nav>
-        <Primary disabled={saving} onClick={() => post({ mode: "monthly", childNote: child, lessonNote: lesson }, { childNote: child, lessonNote: lesson })}>{saving ? "저장 중…" : "저장"}</Primary>
+        <Primary arrow="check" disabled={saving} onClick={() => post({ mode: "monthly", childNote: child, lessonNote: lesson }, { childNote: child, lessonNote: lesson })}>{saving ? "저장 중…" : "저장하고 완료"}</Primary>
         <Skip onClick={() => setStep(0)}>← 이전</Skip>
         {resetBtn}
       </Nav>
     }>
-      <VoiceStep q="수업 어땠나요?" below={detailTop} value={lesson} onChange={setLesson}
-        examples={[
-          "2단뛰기 어제보다 세 개 더! 될 때까지 혼자 연습했어요",
-          "쌩쌩이 처음 성공한 순간 \"선생님 저 됐어요!\" 하며 뿌듯해했어요",
-          "엇걸어뛰기는 아직 어려워하지만 자세가 눈에 띄게 안정됐어요",
-          "친구들 앞에서 시범 보이며 자신감이 부쩍 늘었어요",
-        ]} />
-      {err && <Err>{err}</Err>}
+      <div style={styles.cardBody}>
+        {reviewBanner}
+        {gradeChip}
+        <h2 style={styles.q}><span style={{ color: C.accentText }}>{kid}</span>는 무슨 동작 배웠어요?</h2>
+        <VoiceStep value={lesson} onChange={setLesson} placeholder={`예) ${ex1}`} />
+        {err && <Err>{err}</Err>}
+      </div>
     </Screen>
   );
 }
 
+/* ───── 2단계 띠 ───── */
+function CheckIcon({ size = 11, color = "currentColor" }: { size?: number; color?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 12 12" style={{ display: "block" }}>
+      <path d="M2.5 6.2 L5 8.6 L9.5 3.6" stroke={color} strokeWidth={1.9} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function StepSeg({ num, label, status, pos }: { num: number; label: string; status: "on" | "done" | "todo"; pos: "left" | "right" }) {
+  const on = status === "on", done = status === "done";
+  return (
+    <div style={{ ...styles.step, ...(pos === "left" ? styles.stepLeft : styles.stepRight), ...(on ? styles.stepOn : {}) }}>
+      <span style={{ ...styles.stepN, background: on || done ? C.accent : C.surface2, color: on || done ? "#fff" : C.muted }}>
+        {done ? <CheckIcon color="#fff" /> : num}
+      </span>
+      <span style={{ ...styles.stepLab, color: on ? C.accentText : done ? C.ink : C.muted }}>{label}</span>
+    </div>
+  );
+}
+function StepTracker({ active }: { active: 0 | 1 | 2 }) {
+  const s0 = active === 0 ? "on" : "done";
+  const s1 = active === 1 ? "on" : active === 2 ? "done" : "todo";
+  return (
+    <div style={styles.steps}>
+      <StepSeg num={1} label="아이 이야기" status={s0} pos="left" />
+      <StepSeg num={2} label="수업" status={s1} pos="right" />
+    </div>
+  );
+}
+
+/* ───── 완료 (하트 씰) ───── */
+function Completion({ kid, doneCount }: { kid: string; doneCount: number }) {
+  return (
+    <div style={styles.quest}>
+      <div className="fb-pop" style={{ ...styles.cSeal, animation: "fb-pop .55s cubic-bezier(.2,1.3,.45,1) both" }}>
+        <span className="fb-pulse" style={{ ...styles.cRipple, animation: "fb-pulse 1.1s .45s ease-out forwards" }} />
+        <svg className="fb-beat" width={40} height={40} viewBox="0 0 48 48" style={{ animation: "fb-beat 1.4s .6s ease-in-out 2" }}>
+          <path d="M24 40 C8 29 6 18 14 13 C20 9.5 24 14 24 17 C24 14 28 9.5 34 13 C42 18 40 29 24 40 Z" fill="#fff" />
+        </svg>
+      </div>
+      <h2 className="fb-rise" style={{ ...styles.qH2, animation: "fb-rise .5s .5s both" }}>
+        <span style={{ color: C.accentText }}>{kid}</span> 완료
+      </h2>
+      <p className="fb-rise" style={{ ...styles.qP, animation: "fb-rise .5s .58s both" }}>
+        선생님 덕분에 아이가<br />집에서 하하호호 자랑한대요.
+      </p>
+      {doneCount > 0 && <div className="fb-rise" style={{ ...styles.qStat, animation: "fb-rise .5s .66s both" }}>오늘 {doneCount}명째</div>}
+    </div>
+  );
+}
+
 /* ───── 음성 입력 스텝 (웹 음성인식 + 키보드 폴백) ───── */
-function VoiceStep({ q, below, value, onChange, examples }: { q: string; below?: React.ReactNode; value: string; onChange: (v: string) => void; examples: string[] }) {
-  const [ex] = useState(() => examples[Math.floor(Math.random() * examples.length)] ?? examples[0] ?? "");
+function VoiceStep({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recRef = useRef<any>(null);
   const [rec, setRec] = useState(false);
-  const [canWebMic, setCanWebMic] = useState(false);
 
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const w = window as any;
-    setCanWebMic(!!window.isSecureContext && !!(w.SpeechRecognition || w.webkitSpeechRecognition));
     return () => { try { recRef.current?.stop(); } catch { /* noop */ } };
   }, []);
 
@@ -353,22 +479,18 @@ function VoiceStep({ q, below, value, onChange, examples }: { q: string; below?:
   }
 
   return (
-    <div style={{ padding: "16px 16px 6px", display: "flex", flexDirection: "column", height: "100%" }}>
-      {below}
-      <div style={{ position: "relative", flex: 1, marginTop: 14, display: "flex", minHeight: 160 }}>
-        <textarea
-          ref={ref}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={q}
-          style={styles.letter}
-        />
-        {rec && (
-          <div style={styles.recBadge}><span style={styles.recDot} />듣는 중</div>
-        )}
-        <button type="button" onClick={toggleMic} style={styles.letterMic} aria-label="말하기">🎙️</button>
-      </div>
-      {!value && <p style={styles.exHint}>예) {ex}</p>}
+    <div style={{ position: "relative", flex: 1, marginTop: 14, display: "flex", minHeight: 140 }}>
+      <textarea
+        ref={ref}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        style={styles.letter}
+      />
+      {rec && (
+        <div style={styles.recBadge}><span style={styles.recDot} />듣는 중</div>
+      )}
+      <button type="button" onClick={toggleMic} style={styles.letterMic} aria-label="말하기">🎙️</button>
     </div>
   );
 }
@@ -380,48 +502,6 @@ function Screen({ header, children, nav }: { header: React.ReactNode; children: 
       {header}
       <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>{children}</div>
       {nav}
-    </div>
-  );
-}
-
-function Header({ mode, setMode, onBack }: {
-  mode: "monthly" | "grading"; setMode: (m: "monthly" | "grading") => void; onBack: () => void;
-}) {
-  return (
-    <div style={{ padding: "12px 16px 0" }}>
-      <button type="button" onClick={onBack} style={styles.back}>← 목록</button>
-      <div style={{ ...styles.modes, marginTop: 10 }}>
-        <button type="button" onClick={() => setMode("monthly")} style={modeBtn(mode === "monthly")}>월별 피드백</button>
-        <button type="button" onClick={() => setMode("grading")} style={modeBtn(mode === "grading")}>급수 평가</button>
-      </div>
-    </div>
-  );
-}
-
-/* 이름 + 급수 클럽칩(탭하면 수정) — 본문 상단에 표시 */
-function NameChip({ name, track, level, studentId, token, onGraded }: {
-  name: string; track: "junior" | "demo" | "athlete" | null; level: number | null;
-  studentId: string; token: string; onGraded: (t: "junior" | "demo" | "athlete", l: number) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  return (
-    <div style={{ width: "100%" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <span style={{ fontWeight: 800, fontSize: 19, letterSpacing: "-0.02em" }}>{name}</span>
-        <button type="button" onClick={() => setEditing((v) => !v)} style={styles.gradeChip}>
-          {track === "junior" ? "주니어 클럽" : track === "demo" ? "시범단 클럽" : track === "athlete" ? "선수단 클럽" : "클럽?"} {level ? `${level}급` : "급수?"} ✎
-        </button>
-      </div>
-      {editing && (
-        <GradeEdit
-          studentId={studentId}
-          token={token}
-          track={track}
-          level={level}
-          onClose={() => setEditing(false)}
-          onSaved={(t, l) => { onGraded(t, l); setEditing(false); }}
-        />
-      )}
     </div>
   );
 }
@@ -491,8 +571,20 @@ function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; c
   return <button type="button" onClick={onClick} style={{ border: `1px solid ${on ? C.accent : C.line}`, background: on ? C.accent : "#fff", color: on ? "#fff" : C.muted, borderRadius: 10, padding: "7px 14px", fontSize: 13.5, fontWeight: 700 }}>{children}</button>;
 }
 function Nav({ children }: { children: React.ReactNode }) { return <div style={styles.nav}>{children}</div>; }
-function Primary({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
-  return <button type="button" onClick={onClick} disabled={disabled} style={{ ...styles.primary, opacity: disabled ? 0.6 : 1 }}>{children}</button>;
+function Primary({ children, onClick, disabled, arrow }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; arrow?: "fwd" | "back" | "check" }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} style={{ ...styles.primary, opacity: disabled ? 0.6 : 1 }}>
+      {arrow === "back" && <Arw dir="back" />}
+      <span>{children}</span>
+      {arrow === "fwd" && <Arw dir="fwd" />}
+      {arrow === "check" && <Arw dir="check" />}
+    </button>
+  );
+}
+function Arw({ dir }: { dir: "fwd" | "back" | "check" }) {
+  const sym = dir === "back" ? "←" : dir === "check" ? "✓" : "→";
+  const anim = dir === "check" ? undefined : dir === "back" ? "fb-nudgeL 1.3s ease-in-out infinite" : "fb-nudge 1.3s ease-in-out infinite";
+  return <span className={dir === "back" ? "fb-nudge" : "fb-nudge"} style={{ ...styles.arw, animation: anim }}>{sym}</span>;
 }
 function Skip({ children, onClick }: { children: React.ReactNode; onClick: () => void }) { return <button type="button" onClick={onClick} style={styles.skip}>{children}</button>; }
 function Err({ children }: { children: React.ReactNode }) { return <p style={{ color: "#d33", fontSize: 13, textAlign: "center", margin: "6px 16px 0" }}>{children}</p>; }
@@ -531,8 +623,28 @@ const styles: Record<string, React.CSSProperties> = {
   stepVal: { minWidth: 30, textAlign: "center", fontSize: 18, fontWeight: 800, fontVariantNumeric: "tabular-nums" },
   connRow: { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, paddingTop: 12, borderTop: `1px solid ${C.surface2}` },
   nav: { margin: "12px 12px 14px", background: "#fff", border: `1px solid ${C.line}`, borderRadius: 22, boxShadow: "0 10px 26px -16px rgba(30,34,70,.22)", padding: 14 },
-  primary: { width: "100%", border: "none", background: C.accent, color: "#fff", fontSize: 15.5, fontWeight: 800, padding: 15, borderRadius: 15, cursor: "pointer", letterSpacing: "-0.01em" },
+  primary: { display: "flex", alignItems: "center", justifyContent: "center", gap: 9, width: "100%", border: "none", background: "linear-gradient(180deg,#07C05E 0%,#03B254 55%,#02A54D 100%)", color: "#fff", fontSize: 16, fontWeight: 800, padding: 16, borderRadius: 15, cursor: "pointer", letterSpacing: "-0.01em", boxShadow: `0 10px 22px -10px ${C.accent}, inset 0 1px 0 rgba(255,255,255,.3)` },
+  arw: { display: "inline-grid", placeItems: "center", width: 24, height: 24, borderRadius: "50%", background: "rgba(255,255,255,.22)", fontSize: 14, fontWeight: 800 },
   skip: { width: "100%", border: "none", background: "transparent", color: C.muted, fontSize: 13.5, fontWeight: 600, padding: "12px 0 0", cursor: "pointer" },
+  // 2단계 띠
+  steps: { display: "flex", margin: "16px 0 0" },
+  step: { flex: 1, border: `1.5px solid ${C.line}`, background: "#fff", height: 42, display: "flex", alignItems: "center", justifyContent: "center", gap: 7 },
+  stepLeft: { borderRadius: "13px 0 0 13px", borderRight: "none" },
+  stepRight: { borderRadius: "0 13px 13px 0" },
+  stepOn: { borderColor: C.accent, background: C.accentWeak, zIndex: 2 },
+  stepN: { width: 21, height: 21, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11.5, fontWeight: 800, lineHeight: 1 },
+  stepLab: { fontSize: 12.5, fontWeight: 800, letterSpacing: "-0.01em", lineHeight: 1 },
+  // 질문 카드
+  cardBody: { padding: "16px 16px 6px", display: "flex", flexDirection: "column", height: "100%" },
+  q: { fontSize: 23, fontWeight: 800, letterSpacing: "-0.02em", margin: "8px 0 2px", color: C.ink, lineHeight: 1.3 },
+  reviewBanner: { background: "#FBEEDC", border: "1px solid #F0D9B0", borderRadius: 12, padding: "9px 12px", fontSize: 12, color: "#8A5A00", lineHeight: 1.5, marginBottom: 10, textAlign: "left" },
+  // 완료 (하트 씰)
+  quest: { flex: 1, position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "0 30px", overflow: "hidden" },
+  cSeal: { position: "relative", width: 84, height: 84, borderRadius: "50%", display: "grid", placeItems: "center", background: "radial-gradient(circle at 50% 40%,#07C05E,#029147)", boxShadow: "0 16px 30px -12px rgba(3,178,84,.5), inset 0 -5px 10px rgba(0,80,40,.3), inset 0 2px 3px rgba(255,255,255,.35)" },
+  cRipple: { position: "absolute", inset: 0, borderRadius: "50%", border: `2px solid ${C.accent}`, opacity: 0.4 },
+  qH2: { fontSize: 22, fontWeight: 800, margin: "20px 0 10px", letterSpacing: "-0.02em" },
+  qP: { fontSize: 14, color: C.muted, lineHeight: 1.75, margin: 0 },
+  qStat: { marginTop: 16, fontSize: 12, fontWeight: 600, color: "#A7AEB6", letterSpacing: "0.01em" },
   gradeChip: { border: `1px solid ${C.line}`, background: "#fff", color: C.muted, borderRadius: 8, padding: "3px 9px", fontSize: 11.5, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" },
   gradeEdit: { marginTop: 10, background: C.surface2, border: `1px solid ${C.line}`, borderRadius: 14, padding: "12px 13px", display: "flex", flexDirection: "column", gap: 6 },
   gradeCancel: { flex: 1, border: `1px solid ${C.line}`, background: "#fff", color: C.ink, fontSize: 13.5, fontWeight: 700, padding: 11, borderRadius: 11, cursor: "pointer" },

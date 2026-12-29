@@ -179,3 +179,14 @@ body {
     @apply font-sans;
   }
 }
+
+/* 강사 피드백 입력 — 완료/버튼 모션 */
+@keyframes fb-nudge{0%,60%,100%{transform:translateX(0)}30%{transform:translateX(3px)}}
+@keyframes fb-nudgeL{0%,60%,100%{transform:translateX(0)}30%{transform:translateX(-3px)}}
+@keyframes fb-pop{0%{transform:scale(0)}60%{transform:scale(1.1)}100%{transform:scale(1)}}
+@keyframes fb-pulse{0%{transform:scale(1);opacity:.4}100%{transform:scale(1.9);opacity:0}}
+@keyframes fb-beat{0%,100%{transform:scale(1)}30%{transform:scale(1.12)}}
+@keyframes fb-rise{0%{transform:translateY(8px);opacity:0}100%{transform:translateY(0);opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .fb-nudge,.fb-pop,.fb-pulse,.fb-beat,.fb-rise{animation:none!important}
+}
