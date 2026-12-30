@@ -5,8 +5,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { requireAcademy } from "@/lib/require-academy";
 import { CHAT_TOOLS, execChatTool } from "@/lib/chat-tools";
 
-// 기본 모델 = Sonnet(품질·비용 균형, 질문당 ~수십원). 더 싸게: "claude-haiku-4-5".
-const MODEL = "claude-sonnet-5";
+// 저렴 우선 = Haiku(질문당 ~몇원). 품질 더 원하면 "claude-sonnet-5"로 한 줄 변경.
+const MODEL = "claude-haiku-4-5";
 const MAX_LOOPS = 6;
 
 const SYSTEM = `너는 줄넘기 학원 "매치케어"의 원장 운영 비서다. 원장이 말로 물어보면 데이터를 근거로 답한다.
