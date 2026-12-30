@@ -87,123 +87,58 @@ export default async function HomePage() {
     if (activeIds.has(id) && !recentSet.has(id)) churnCount++;
   }
 
+  // A안: 중앙 채팅(Claude/GPT식). 큰 입력창 + 추천/신호 카드. 현황은 상단 우측에 작게.
   return (
     <div className="min-h-dvh bg-[#EBEFEC] text-[#161C24]">
-      <div className="mx-auto max-w-3xl px-4 pb-24 pt-6 sm:pt-10">
-        {/* 상단 */}
-        <div className="mb-4 flex items-baseline gap-3 px-1">
-          <div className="text-[15px] font-extrabold tracking-tight sm:text-lg">{academy.name}</div>
-          <div className="ml-auto text-xs font-semibold text-[#5A6570]">
-            오늘 <b className="text-[#0A8C47]">{todayAttend}명</b> 출석 · 재원 {activeCount}명
-          </div>
-        </div>
+      <div className="absolute right-4 top-4 z-10 text-xs font-semibold text-[#5A6570]">
+        {academy.name} · 오늘 <b className="text-[#0A8C47]">{todayAttend}명</b> 출석 · 재원 {activeCount}
+      </div>
+      <div className="mx-auto flex min-h-dvh max-w-2xl flex-col items-center justify-center px-4 py-20">
+        <h2 className="mb-7 text-center text-[28px] font-extrabold tracking-tight sm:text-[32px]">
+          원장님, 무엇을 도와드릴까요?
+        </h2>
 
-        {/* ★ 채팅 히어로 */}
         <HomeChat />
 
-        {/* 지금 신경 쓸 것 + 현황 */}
-        <div className="mt-5 grid gap-3 lg:grid-cols-2">
-          <div className="rounded-2xl border border-[#E8EDE9] bg-white p-4">
-            <div className="mb-3 flex items-center gap-1.5 text-xs font-extrabold tracking-wide text-[#5A6570]">
-              <span className="text-[#03B254]">★</span> 지금 신경 쓸 것
-            </div>
-            <div className="flex flex-col gap-2.5">
-              <SignalRow
-                tone="red"
-                icon="⚠️"
-                title="이탈 조짐"
-                count={churnCount}
-                desc="최근 11일 안 온 재원"
-                href="/admin"
-                go="확인"
-              />
-              <SignalRow
-                tone="green"
-                icon="📝"
-                title="검토 대기"
-                count={reviewWaiting}
-                desc="강사가 쓴 피드백, 컨펌하면 발송"
-                href="/admin/feedback"
-                go="검토"
-              />
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-[#E8EDE9] bg-white p-4">
-            <div className="mb-3 text-xs font-extrabold tracking-wide text-[#5A6570]">오늘 현황</div>
-            <div className="flex gap-2.5">
-              <StatTile n={todayAttend} unit="명" label="오늘 출석" />
-              <StatTile n={activeCount} unit="명" label="전체 재원" />
-              <StatTile n={sentCount} unit="명" label="이번 달 발송" />
-            </div>
-          </div>
+        <div className="mt-4 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <PromptCard title="가은이 보강 언제 돼요?" sub="출결·규정 긁어서 답장 초안" />
+          <PromptCard title="오늘 요일별 몇 명?" sub="실시간 현황" />
+          <PromptCard tone="red" title={`⚠️ 이탈 조짐 ${churnCount}명`} sub="최근 안 온 아이 보기" href="/admin" />
+          <PromptCard tone="green" title={`📝 검토 대기 ${reviewWaiting}명`} sub="컨펌하면 발송" href="/admin/feedback" />
         </div>
 
-        {/* 바로가기 */}
-        <div className="mt-5 px-1 text-xs font-extrabold tracking-wide text-[#5A6570]">바로가기</div>
-        <div className="mt-2.5 grid grid-cols-4 gap-2">
-          <QuickLink href="/admin" emoji="🖥️" label="출결" />
-          <QuickLink href="/admin" emoji="👥" label="원생" />
-          <QuickLink href="/admin/feedback" emoji="💛" label="피드백" />
-          <QuickLink href="/admin" emoji="⚙️" label="설정" />
+        {/* 임시 하단 네비 (사이드바는 다음 단계) */}
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] font-semibold text-[#5A6570]">
+          <Link href="/admin" className="hover:text-[#0A8C47]">🖥️ 출결</Link>
+          <Link href="/admin" className="hover:text-[#0A8C47]">👥 원생</Link>
+          <Link href="/admin/feedback" className="hover:text-[#0A8C47]">💛 피드백</Link>
+          <Link href="/admin" className="hover:text-[#0A8C47]">⚙️ 설정</Link>
+          <span className="text-[#C3CAD2]">·</span>
+          <span className="text-[#9AA3AC]">이번 달 발송 {sentCount}명</span>
         </div>
       </div>
     </div>
   );
 }
 
-function SignalRow({
-  tone,
-  icon,
+function PromptCard({
   title,
-  count,
-  desc,
+  sub,
+  tone,
   href,
-  go,
 }: {
-  tone: "red" | "green";
-  icon: string;
   title: string;
-  count: number;
-  desc: string;
-  href: string;
-  go: string;
+  sub: string;
+  tone?: "red" | "green";
+  href?: string;
 }) {
-  const palette =
-    tone === "red"
-      ? { ic: "#FBEBEB", cnt: "#C53434", go: "#C53434", goText: "#fff" }
-      : { ic: "#E7F7EE", cnt: "#0A8C47", go: "#03B254", goText: "#fff" };
-  return (
-    <Link href={href} className="flex items-center gap-3 rounded-2xl border border-[#E8EDE9] p-3 transition hover:bg-[#F7F9F8]">
-      <span className="grid h-9 w-9 flex-none place-items-center rounded-xl text-[17px]" style={{ background: palette.ic }}>{icon}</span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-1.5 text-sm font-extrabold">
-          {title} <span className="text-[17px]" style={{ color: palette.cnt }}>{count}명</span>
-        </div>
-        <div className="text-[11.5px] text-[#5A6570]">{desc}</div>
-      </div>
-      <span className="flex-none rounded-lg px-3 py-1.5 text-xs font-extrabold" style={{ background: palette.go, color: palette.goText }}>{go}</span>
-    </Link>
-  );
-}
-
-function StatTile({ n, unit, label }: { n: number; unit: string; label: string }) {
-  return (
-    <div className="flex-1 rounded-xl bg-[#F4F6F8] p-3.5">
-      <div className="text-2xl font-extrabold tracking-tight tabular-nums">
-        {n}
-        <small className="text-sm font-bold text-[#5A6570]">{unit}</small>
-      </div>
-      <div className="mt-0.5 text-[11.5px] text-[#5A6570]">{label}</div>
+  const bg = tone === "red" ? "#FDF4F4" : tone === "green" ? "#F2FBF5" : "#fff";
+  const border = tone === "red" ? "#F0D2D2" : tone === "green" ? "#CDEBD9" : "#E8EDE9";
+  const inner = (
+    <div className="h-full rounded-2xl border p-4 text-left transition hover:brightness-[0.98]" style={{ background: bg, borderColor: border }}>
+      <div className="text-[14.5px] font-bold">{title}</div>
+      <div className="mt-0.5 text-[11.5px] font-medium text-[#5A6570]">{sub}</div>
     </div>
   );
-}
-
-function QuickLink({ href, emoji, label }: { href: string; emoji: string; label: string }) {
-  return (
-    <Link href={href} className="rounded-2xl border border-[#E8EDE9] bg-white p-3 text-center transition hover:bg-[#F7F9F8]">
-      <div className="text-[22px]">{emoji}</div>
-      <div className="mt-1 text-[11px] font-bold">{label}</div>
-    </Link>
-  );
+  return href ? <Link href={href} className="block">{inner}</Link> : inner;
 }
