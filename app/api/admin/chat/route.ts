@@ -5,9 +5,27 @@ import Anthropic from "@anthropic-ai/sdk";
 import { requireAcademy } from "@/lib/require-academy";
 import { CHAT_TOOLS, execChatTool } from "@/lib/chat-tools";
 
-// 응대초안 글빨이 제품 핵심이라 Sonnet(질문당 ~수십원). 비용 더 줄이려면 "claude-haiku-4-5".
-const MODEL = "claude-sonnet-5";
+// 자동 분기: 단순 조회=Haiku(싸게), 학부모 응대초안=Sonnet(글빨).
+const QUERY_MODEL = "claude-haiku-4-5";
+const DRAFT_MODEL = "claude-sonnet-5";
 const MAX_LOOPS = 6;
+
+// 아주 싼 Haiku로 "응대초안 작성이 목적인가" 한 번 분류 → 모델 선택.
+async function pickModel(client: Anthropic, lastUserText: string): Promise<string> {
+  try {
+    const r = await client.messages.create({
+      model: QUERY_MODEL,
+      max_tokens: 5,
+      system:
+        "너는 분류기다. 사용자 입력의 목적이 '학부모에게 보낼 답장/응대 초안 작성'(학부모 문자 붙여넣기 포함)이면 정확히 draft, 그 외 단순 조회·질문·현황이면 정확히 query, 이 한 단어만 출력한다.",
+      messages: [{ role: "user", content: lastUserText.slice(0, 1500) }],
+    });
+    const t = r.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("").toLowerCase();
+    return t.includes("draft") ? DRAFT_MODEL : QUERY_MODEL;
+  } catch {
+    return QUERY_MODEL;
+  }
+}
 
 const SYSTEM = `너는 줄넘기 학원 "매치케어"의 원장 운영 비서다. 원장이 말로 물어보면 데이터를 근거로 답한다.
 
@@ -64,10 +82,13 @@ export async function POST(req: NextRequest) {
   const client = new Anthropic();
   const messages: Anthropic.MessageParam[] = incoming.map((m) => ({ role: m.role, content: m.content }));
 
+  const lastUser = [...incoming].reverse().find((m) => m.role === "user")?.content ?? "";
+  const model = await pickModel(client, lastUser);
+
   try {
     for (let loop = 0; loop < MAX_LOOPS; loop++) {
       const resp = await client.messages.create({
-        model: MODEL,
+        model,
         max_tokens: 1500,
         system: SYSTEM,
         tools: CHAT_TOOLS,
