@@ -5,6 +5,8 @@ import { getAcademyForUser } from "@/lib/academy-auth";
 import { startOfTodayKstIso, formatKstDateTime } from "@/lib/kst";
 import AdminClient from "./admin-client";
 
+export const metadata = { title: "출결·명단" };
+
 const FIRST_CHECKIN_WINDOW_MS = 48 * 60 * 60 * 1000;
 const ABSENCE_THRESHOLD_MS = 7 * 24 * 60 * 60 * 1000;
 

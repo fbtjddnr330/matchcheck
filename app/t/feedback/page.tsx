@@ -4,6 +4,7 @@ import { currentCycle } from "@/lib/grading";
 import { loadRoster } from "@/lib/feedback-data";
 import FeedbackForm from "./feedback-form";
 
+export const metadata = { title: "수업 피드백" };
 export const dynamic = "force-dynamic";
 
 export default async function TeacherFeedbackPage({

@@ -8,6 +8,7 @@ import { getAcademyForUser } from "@/lib/academy-auth";
 import { currentCycle } from "@/lib/grading";
 import HomeChat from "./home-chat";
 
+export const metadata = { title: "관제센터" };
 export const dynamic = "force-dynamic";
 
 function kstTodayDateStr(): string {

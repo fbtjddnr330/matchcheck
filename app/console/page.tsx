@@ -28,6 +28,8 @@ function formatDate(iso: string) {
   });
 }
 
+export const metadata = { title: "운영 현황" };
+
 export default async function ConsolePage() {
   const auth = await supabaseServer();
   const {

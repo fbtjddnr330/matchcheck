@@ -16,6 +16,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   return {
+    title: "출결",
     manifest: `/api/kiosk/${slug}/manifest`,
     appleWebApp: {
       capable: true,

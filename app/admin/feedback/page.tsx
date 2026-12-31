@@ -6,6 +6,7 @@ import { getAcademyForUser } from "@/lib/academy-auth";
 import { currentCycle, parseLevel, parseTrack } from "@/lib/grading";
 import FeedbackAdmin, { type Row } from "./feedback-admin";
 
+export const metadata = { title: "피드백 검토" };
 export const dynamic = "force-dynamic";
 
 function kstTodayStart(): string {
