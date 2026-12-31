@@ -100,6 +100,26 @@ export async function fetchSheetRaw(
   return values.map((r) => r.map((c) => (c == null ? "" : c.toString())));
 }
 
+// 맨 아래에 새 행 추가(append). 기존 행을 건드리지 않아 안전하다. rowValues[0]=A열부터.
+export async function appendSheetRow(
+  spreadsheetId: string,
+  tabName: string,
+  rowValues: (string | number)[]
+): Promise<void> {
+  const token = await getAccessToken();
+  const range = encodeURIComponent(`'${tabName}'!A1`);
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ values: [rowValues] }),
+    }
+  );
+  if (res.status === 403 || res.status === 404) throw new SheetAccessError("no_access");
+  if (!res.ok) throw new SheetAccessError("fetch_failed");
+}
+
 // 셀 하나 쓰기. a1Range 예: "'26년12월'!G5"
 export async function updateSheetCell(
   spreadsheetId: string,

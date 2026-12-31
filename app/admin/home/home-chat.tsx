@@ -17,7 +17,7 @@ type WriteAction = {
 type Reply = { summary?: string; evidence?: string; draft: string; action?: WriteAction };
 type Msg = { role: "user" | "assistant"; content?: string; reply?: Reply };
 
-const EXECUTABLE = new Set(["absence", "status", "class", "note"]);
+const EXECUTABLE = new Set(["absence", "status", "class", "note", "payment"]);
 const GREEN = "#03B254";
 const GREEN_INK = "#0A7D41";
 

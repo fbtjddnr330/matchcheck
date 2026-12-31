@@ -2,6 +2,8 @@
 // 서버가 이 함수들로 데이터를 떠서 먹여줌. 쓰기(수정)는 아직 없음(조회+응대초안만).
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { parseLevel, parseTrack, currentCycle, type GradeTrack } from "@/lib/grading";
+import type { Academy } from "@/lib/academy-auth";
+import { findPayments, getPaymentSheet } from "@/lib/payment-sheet";
 
 type DB = ReturnType<typeof supabaseAdmin>;
 
@@ -190,12 +192,25 @@ export const CHAT_TOOLS = [
     description: "오늘 수업 예정인 반과 그 학생들(= 오늘 올 예정 명단)을 가져온다. '오늘 몇 명 올 예정이야', '오늘 누구 와', '오늘 수업 뭐 있어' 같은 질문에 사용. (오늘 '실제 출석'은 get_overview)",
     input_schema: { type: "object" as const, properties: {}, required: [] as string[] },
   },
+  {
+    name: "get_payments",
+    description: "학생의 결제 내역을 결제관리 시트에서 조회한다(최근순: 결제일·금액·수납형태·적용월·등록횟수). '○○ 결제했어?', '○○ 얼마 냈어', '○○ 이번 달 결제', '○○ 방특 결제' 같은 질문에 사용.",
+    input_schema: {
+      type: "object" as const,
+      properties: { name: { type: "string", description: "학생 이름(일부만 입력해도 됨)" } },
+      required: ["name"],
+    },
+  },
 ];
 
-export async function execChatTool(name: string, input: Record<string, unknown>, db: DB, academyId: string) {
+export async function execChatTool(name: string, input: Record<string, unknown>, db: DB, academyId: string, academy: Academy) {
   if (name === "get_overview") return await getOverview(db, academyId);
   if (name === "find_student") return await findStudent(db, academyId, String(input.name ?? ""));
   if (name === "list_class_roster") return await listClassRoster(db, academyId, String(input.query ?? ""));
   if (name === "get_today_schedule") return await getTodaySchedule(db, academyId);
+  if (name === "get_payments") {
+    if (!getPaymentSheet(academy)) return { 결과: "이 학원은 결제 시트가 아직 연결 안 됐어요(결제관리 시트 URL 설정 필요)." };
+    return await findPayments(academy, String(input.name ?? ""));
+  }
   return { error: `알 수 없는 도구: ${name}` };
 }

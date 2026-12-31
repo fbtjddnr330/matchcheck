@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const result = await execWriteAction(action, supabase, academy.id, userEmail);
+    const result = await execWriteAction(action, supabase, academy.id, userEmail, academy);
     return NextResponse.json(result);
   } catch (e) {
     return NextResponse.json({ ok: false, message: "기록 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.", error: String(e) }, { status: 200 });

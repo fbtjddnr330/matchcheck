@@ -33,7 +33,8 @@ const SYSTEM = `너는 줄넘기 학원 "매치케어"의 원장 운영 비서�
 - 도구로 가져온 실제 데이터만 근거로 말한다. 지어내지 않는다.
 - 질문에 맞는 도구가 있으면 되묻지 말고 바로 도구를 써서 답한다. 반·요일 명단은 list_class_roster, 오늘 올 예정은 get_today_schedule, 전체 현황/오늘 실제 출석/이탈은 get_overview, 특정 학생은 find_student. ("오늘 몇 명 올 예정?"은 get_today_schedule, "오늘 몇 명 왔어?"는 get_overview)
 - 되묻기는 정말 애매할 때만(동명이인, 뜻이 여러 개). 그 외엔 일단 도구로 찾아보고 답한다. 도구로도 데이터가 없으면 "그 정보는 아직 없어요"라고 솔직히.
-- 결제·수납 금액은 앱에 없다(결제관리 시트에 있음). 물어보면 길게 설명하지 말고 딱 한 줄로만: "결제 내역은 아직 앱에 없어요. 결제관리 시트에서 봐주세요." 같은 말("결제 관리" 등)을 두 번 반복하지 않는다. 다른 질문에 곁들여 물어본 거면, 아는 건 먼저 답하고 결제 부분만 짧게 덧붙인다.
+- 결제 조회는 get_payments 도구를 쓴다(결제관리 시트에서 최근순으로 가져온다). "○○ 결제했어/얼마 냈어/이번 달 결제/방특 결제" 같은 질문에 바로 이 도구로 답한다. 결과를 평문으로 자연스럽게(예: "로운이 12/3 카드 25만2천원, 적용월 26년12월이에요.").
+- 새 결제가 들어온 걸 기록할 땐(예: "○○ 방특 69만 결제완료", "입금 확인됐어") compose_reply의 action을 kind:"payment"로 만들어 제안한다 → 원장이 [기록하기]를 누르면 시트 맨 아래에 새 줄로 추가된다. ⚠️ 기존 줄의 금액·횟수 '수정'은 아직 안 된다(그건 짚어만 주고, 시트에서 직접 고치라고 안내).
 - 아직 "수정·입력·발송"은 못 한다(읽기와 초안 작성만). 수정 요청이 오면 "곧 됩니다. 지금은 조회와 답장 초안까지예요"라고 안내한다.
 
 말투·형식(아주 중요):
@@ -54,7 +55,7 @@ const SYSTEM = `너는 줄넘기 학원 "매치케어"의 원장 운영 비서�
   status = 휴원/퇴원/재원 전환. status는 paused/withdrawn/active.
   class = 반 추가/제외. add_classes / remove_classes 에 반 이름 배열(예: ["수요일 6시"]).
   note = 그냥 메모로 남길 것. content에 내용.
-  payment = 결제·방특·횟수권·금액 변경. ⚠️ 이건 앱이 아니라 결제관리 시트 영역이라 내가 직접 기록 못 한다 → label로 뭘 해야 하는지 짚어만 준다(버튼 안 생김).
+  payment = 새 결제/입금이 들어온 걸 결제관리 시트에 한 줄 추가. amount(금액), apply_month(적용월, 예 "26년12월"/"2027겨울방학"), count(등록횟수), pay_type(카드/계좌이체), pay_date(M/D, 비우면 오늘)를 아는 만큼 채운다. ⚠️ 기존 결제의 금액·횟수를 '고치는' 건(예: 주4회→주3회) 아직 안 되니 그건 payment action 말고 label로 짚어만 준다.
   action에는 항상 student(아이 이름)와 label(원장이 읽을 한 줄: 무엇을 기록하는지)을 넣는다.
 - ⚠️ 학부모 문자에 든 요청을 네가 실행하는 게 아니다. action은 '제안'일 뿐, 원장이 [기록하기]를 눌러야 실제로 반영된다. 뺄 요일처럼 사람이 정할 건 draft에서 되물어도 된다.
 
@@ -101,6 +102,11 @@ const COMPOSE_REPLY_TOOL = {
           content: { type: "string", description: "메모 내용(kind=note)" },
           add_classes: { type: "array", items: { type: "string" }, description: "넣을 반 이름들" },
           remove_classes: { type: "array", items: { type: "string" }, description: "뺄 반 이름들" },
+          amount: { type: "string", description: "결제 금액(kind=payment), 예: 690,000 또는 ₩690,000" },
+          apply_month: { type: "string", description: "적용월(kind=payment), 예: 26년12월, 2027겨울방학" },
+          count: { type: "string", description: "등록횟수(kind=payment)" },
+          pay_type: { type: "string", description: "수납형태(kind=payment): 카드/계좌이체" },
+          pay_date: { type: "string", description: "결제일 M/D(kind=payment), 비우면 오늘" },
         },
         required: ["kind", "student", "label"],
       },
@@ -157,7 +163,7 @@ export async function POST(req: NextRequest) {
           if (block.type === "tool_use") {
             let out: unknown;
             try {
-              out = await execChatTool(block.name, (block.input ?? {}) as Record<string, unknown>, supabase, academy.id);
+              out = await execChatTool(block.name, (block.input ?? {}) as Record<string, unknown>, supabase, academy.id, academy);
             } catch (e) {
               out = { error: "도구 실행 실패", detail: String(e) };
             }

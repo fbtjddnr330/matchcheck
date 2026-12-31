@@ -2,6 +2,8 @@
 // LLM은 사람이 읽는 제안(action)만 만들고, 실제 기록은 여기서 academy 스코프로 다시 검증·실행한다.
 // 돈(결제·방특)은 앱이 아니라 구글시트 영역이라 여기선 실행하지 않고 'payment'로 짚어만 준다.
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import type { Academy } from "@/lib/academy-auth";
+import { appendPayment } from "@/lib/payment-sheet";
 
 type DB = ReturnType<typeof supabaseAdmin>;
 
@@ -18,9 +20,15 @@ export type WriteAction = {
   content?: string;
   add_classes?: string[];
   remove_classes?: string[];
+  // payment(결제 새 줄 추가)
+  pay_type?: string; // 카드/계좌이체
+  pay_date?: string; // M/D (비우면 오늘)
+  amount?: string | number;
+  apply_month?: string; // 예: 26년12월, 2027겨울방학
+  count?: string | number; // 등록횟수
 };
 
-const EXECUTABLE: WriteKind[] = ["absence", "note", "status", "class"];
+const EXECUTABLE: WriteKind[] = ["absence", "note", "status", "class", "payment"];
 export function isExecutable(kind: WriteKind): boolean {
   return EXECUTABLE.includes(kind);
 }
@@ -63,12 +71,21 @@ export async function execWriteAction(
   action: WriteAction,
   db: DB,
   academyId: string,
-  userEmail: string | null
+  userEmail: string | null,
+  academy: Academy
 ): Promise<{ ok: boolean; message: string }> {
   const kind = action.kind;
 
   if (kind === "payment") {
-    return { ok: false, message: "결제·방특은 결제관리 시트 쪽이라 앱에서 바로 기록하진 못해요. 시트에서 반영해 주세요." };
+    // 결제관리 시트에 새 결제 한 줄 추가(append). 기존 줄 '수정'은 아직 미지원.
+    return await appendPayment(academy, {
+      student: action.student ?? "",
+      pay_type: action.pay_type,
+      pay_date: action.pay_date,
+      amount: action.amount,
+      apply_month: action.apply_month,
+      count: action.count,
+    });
   }
   if (!isExecutable(kind)) {
     return { ok: false, message: "아직 이 기록은 지원하지 않아요." };

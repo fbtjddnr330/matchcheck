@@ -19,6 +19,8 @@ export type Academy = {
   roster_sheet_tab_pattern: string | null;
   roster_sheet_name_col: number | null;
   roster_sheet_phone_col: number | null;
+  payment_sheet_url: string | null;
+  payment_sheet_tab: string | null;
 };
 
 export async function getAcademyForUser(
