@@ -113,6 +113,53 @@ export async function findStudent(db: DB, academyId: string, name: string) {
   return { 결과: `${out.length}명 찾음`, 학생: out };
 }
 
+const DAY_CHARS = ["월", "화", "수", "목", "금", "토", "일"];
+
+// 반/요일 명단: "목5반 명단", "목요일 반 누구", "수5 수6" 등
+export async function listClassRoster(db: DB, academyId: string, query: string) {
+  const q = (query ?? "").trim();
+  const day = DAY_CHARS.find((d) => q.includes(d));
+  const nums = q.match(/\d+/g) ?? [];
+
+  const { data: classes } = await db.from("classes").select("id, name").eq("academy_id", academyId);
+  const all = (classes ?? []) as { id: string; name: string }[];
+  const matched = all.filter((c) => {
+    if (day && !c.name.includes(day)) return false;
+    if (nums.length && !nums.some((n) => c.name.includes(n))) return false;
+    if (!day && !nums.length) return c.name.includes(q); // 자유 검색
+    return true;
+  });
+  if (matched.length === 0) return { 결과: `'${q}'에 맞는 반을 못 찾음`, 있는_반들: all.map((c) => c.name) };
+
+  const classIds = matched.map((c) => c.id);
+  const { data: sc } = await db.from("student_classes").select("student_id, class_id").in("class_id", classIds);
+  const { data: stu } = await db.from("students").select("id, name, custom_fields, grade_track, status").eq("academy_id", academyId);
+  const sMap = new Map((stu ?? []).map((s) => [s.id, s]));
+
+  const 반_명단 = matched.map((c) => {
+    const ids = (sc ?? []).filter((r) => r.class_id === c.id).map((r) => r.student_id);
+    const students = ids
+      .map((id) => sMap.get(id))
+      .filter((s): s is NonNullable<typeof s> => !!s && s.status === "active")
+      .map((s) => {
+        const track = (s.grade_track as GradeTrack | null) ?? parseTrack(s.custom_fields);
+        const level = parseLevel(s.custom_fields);
+        return `${s.name}(${trackKo(track)} ${level ? level + "급" : "급수?"})`;
+      });
+    return { 반: c.name, 인원: students.length, 학생: students };
+  });
+  return { 반_명단 };
+}
+
+// 오늘 수업 예정 반 + 학생(오늘 올 예정 명단)
+export async function getTodaySchedule(db: DB, academyId: string) {
+  const day = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", weekday: "short" }).format(new Date());
+  const roster = await listClassRoster(db, academyId, day);
+  const 반들 = (roster as { 반_명단?: { 반: string; 인원: number; 학생: string[] }[] }).반_명단 ?? [];
+  const 총_예정 = 반들.reduce((a, b) => a + b.인원, 0);
+  return { 오늘_요일: `${day}요일`, 총_예정_인원: 총_예정, 반별: 반들, 주의: "반 배정 기준 '예정' 명단이라 실제 출석(키오스크 체크인)과는 다를 수 있음." };
+}
+
 // Anthropic tool 정의
 export const CHAT_TOOLS = [
   {
@@ -129,10 +176,26 @@ export const CHAT_TOOLS = [
       required: ["name"],
     },
   },
+  {
+    name: "list_class_roster",
+    description: "특정 반/요일의 학생 명단을 가져온다. '목5반 명단', '목요일 반 누구누구', '수5 수6 애들', '월2반 몇 명' 같은 질문에 사용. 되묻지 말고 바로 이 도구로 조회할 것. query에는 요일·반 표기를 그대로 넣는다(예: '목5', '목요일', '수5 수6').",
+    input_schema: {
+      type: "object" as const,
+      properties: { query: { type: "string", description: "요일/반 표기 (예: '목5', '목요일', '수5 수6')" } },
+      required: ["query"],
+    },
+  },
+  {
+    name: "get_today_schedule",
+    description: "오늘 수업 예정인 반과 그 학생들(= 오늘 올 예정 명단)을 가져온다. '오늘 몇 명 올 예정이야', '오늘 누구 와', '오늘 수업 뭐 있어' 같은 질문에 사용. (오늘 '실제 출석'은 get_overview)",
+    input_schema: { type: "object" as const, properties: {}, required: [] as string[] },
+  },
 ];
 
 export async function execChatTool(name: string, input: Record<string, unknown>, db: DB, academyId: string) {
   if (name === "get_overview") return await getOverview(db, academyId);
   if (name === "find_student") return await findStudent(db, academyId, String(input.name ?? ""));
+  if (name === "list_class_roster") return await listClassRoster(db, academyId, String(input.query ?? ""));
+  if (name === "get_today_schedule") return await getTodaySchedule(db, academyId);
   return { error: `알 수 없는 도구: ${name}` };
 }
