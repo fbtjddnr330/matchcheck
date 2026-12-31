@@ -108,14 +108,28 @@ export async function getPaymentSummary(academy: Academy, applyMonth: string, ac
     return { error: "결제 시트를 불러오지 못했어요." };
   }
 
-  // 이름(정규화)별 행 모으기 — 교차확인용
-  const byName = new Map<string, { month: string; hasAmount: boolean }[]>();
+  // 적용월 문자열 → 정렬용 숫자(YY년M월). 방학/체험 등은 null.
+  const monthVal = (m: string): number | null => {
+    const mm = m.match(/(\d{2})년\s*(\d{1,2})월/);
+    if (!mm) return null;
+    return (2000 + Number(mm[1])) * 12 + Number(mm[2]);
+  };
+  const targetVal = monthVal(target);
+  // 현재(KST) 월 값 — '밀림' 판정 기준
+  const nowParts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", year: "numeric", month: "numeric" }).formatToParts(new Date());
+  const curVal = Number(nowParts.find((p) => p.type === "year")!.value) * 12 + Number(nowParts.find((p) => p.type === "month")!.value);
+
+  // 이름별: 최신 적용월 값 + 방학권 여부
+  const byName = new Map<string, { latest: number; hasSeason: boolean; latestLabel: string }>();
   for (const r of rows) {
     const nn = normName(r[0] ?? "");
     if (!nn) continue;
-    const arr = byName.get(nn) ?? [];
-    arr.push({ month: (r[4] ?? "").replace(/\s/g, ""), hasAmount: !!(r[3] ?? "").replace(/[^0-9]/g, "") });
-    byName.set(nn, arr);
+    const label = (r[4] ?? "").replace(/\s/g, "");
+    const v = monthVal(label);
+    const cur = byName.get(nn) ?? { latest: -Infinity, hasSeason: false, latestLabel: "" };
+    if (label.includes("방학")) cur.hasSeason = true;
+    if (v != null && v > cur.latest) { cur.latest = v; cur.latestLabel = label; }
+    byName.set(nn, cur);
   }
 
   const monthRows = rows.filter((r) => (r[4] ?? "").replace(/\s/g, "").includes(target));
@@ -124,32 +138,39 @@ export async function getPaymentSummary(academy: Academy, applyMonth: string, ac
     const d = (r[3] ?? "").replace(/[^0-9]/g, "");
     if (d) sum += Number(d);
   }
+  const paidTarget = activeNames.filter((n) => {
+    const e = byName.get(normName(n));
+    return e && targetVal != null && e.latest >= targetVal;
+  });
 
-  // 재원 한 명씩 분류: 이 달 결제됨 / 방학권 등 커버 / 진짜 미납 의심 / 시트에 이름 없음
-  const paid: string[] = [];
-  const seasonCovered: string[] = [];
-  const unpaidSuspect: string[] = [];
+  // 진짜 밀림 = 방학권 없고, 최신 결제 적용월이 '이번달(현재)'보다 이전 → 내야 할 달이 지났는데 안 냄
+  const lapsed: { 이름: string; 마지막결제: string }[] = [];
+  let yetThisMonth = 0; // 지난달까진 냈고 이번달만 아직(정상)
+  let seasonCount = 0;
   const notInSheet: string[] = [];
   for (const name of activeNames) {
-    const rws = byName.get(normName(name));
-    if (!rws || rws.length === 0) { notInSheet.push(name); continue; }
-    if (rws.some((x) => x.month.includes(target))) { paid.push(name); continue; }
-    if (rws.some((x) => x.month.includes("방학"))) { seasonCovered.push(name); continue; }
-    unpaidSuspect.push(name);
+    const e = byName.get(normName(name));
+    if (!e || (e.latest === -Infinity && !e.hasSeason)) { notInSheet.push(name); continue; }
+    if (e.hasSeason) { seasonCount++; continue; }
+    if (e.latest >= curVal) { yetThisMonth++; continue; } // 이번달 이후까지 냄
+    if (e.latest === curVal - 1) { yetThisMonth++; continue; } // 지난달까지 냄 = 이번달만 아직(정상)
+    lapsed.push({ 이름: name, 마지막결제: e.latestLabel || "기록불명" }); // 2달+ 밀림
   }
+  lapsed.sort((a, b) => (monthVal(a.마지막결제) ?? 0) - (monthVal(b.마지막결제) ?? 0));
   const denom = activeNames.length || 1;
 
   return {
     적용월: applyMonth,
     재원수: activeNames.length,
-    결제완료: paid.length,
-    결제율: `${Math.round((paid.length / denom) * 100)}%`,
+    이번달_결제완료: paidTarget.length,
+    결제율: `${Math.round((paidTarget.length / denom) * 100)}%`,
     결제_건수: monthRows.length,
     결제_금액합계: `₩${sum.toLocaleString("en-US")}`,
-    미납_의심_명단: unpaidSuspect, // 평소 월결제인데 이 달 기록이 없음 — 실제 챙길 대상
-    방학권등_아마커버: seasonCovered, // 방학 적용월 결제가 있어 정규 안 내도 될 수 있음
-    시트에_이름없음: notInSheet, // 이름 표기 차이·신규 등으로 매칭 안 됨(집계서 빠짐)
-    참고: "미납_의심_명단이 실제로 챙길 사람. 방학권등은 보통 괜찮음. 납부기간이 매달 25~말일이라 월초엔 결제율이 낮은 게 정상.",
+    진짜_밀림_명단: lapsed, // ★실제 챙길 사람: 내야 할 달이 지났는데 안 낸 사람(+마지막 결제월)
+    아직_이번달만_안냄: yetThisMonth, // 지난달까진 정상, 이번달 납부기간(25~말일) 중 — 보통 괜찮음
+    방학권: seasonCount,
+    시트에_이름없음: notInSheet,
+    참고: "진짜_밀림_명단만 실제 챙길 대상. '아직_이번달만_안냄'은 정상(월초). 시트 이름이 앱과 다르면 이름없음으로 빠짐.",
   };
 }
 
