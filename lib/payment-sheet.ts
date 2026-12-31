@@ -114,27 +114,41 @@ export async function getPaymentSummary(academy: Academy, applyMonth: string, ac
     return { error: "결제 시트를 불러오지 못했어요." };
   }
 
-  // 적용월 문자열 → 정렬용 숫자(YY년M월). 방학/체험 등은 null.
-  const monthVal = (m: string): number | null => {
+  // YY년M월 → {y, mo}. 방학/체험 등은 null.
+  const parseYM = (m: string): { y: number; mo: number } | null => {
     const mm = m.match(/(\d{2})년\s*(\d{1,2})월/);
-    if (!mm) return null;
-    return (2000 + Number(mm[1])) * 12 + Number(mm[2]);
+    return mm ? { y: 2000 + Number(mm[1]), mo: Number(mm[2]) } : null;
   };
-  const targetVal = monthVal(target);
-  // 현재(KST) 월 값 — '밀림' 판정 기준
+  const ymVal = (y: number, mo: number) => y * 12 + mo;
+  const fmtYM = (v: number) => { const y = Math.floor((v - 1) / 12); const mo = v - y * 12; return `${String(y).slice(2)}년${mo}월`; };
+  const targetYM = parseYM(target);
+  const targetVal = targetYM ? ymVal(targetYM.y, targetYM.mo) : null;
   const nowParts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", year: "numeric", month: "numeric" }).formatToParts(new Date());
-  const curVal = Number(nowParts.find((p) => p.type === "year")!.value) * 12 + Number(nowParts.find((p) => p.type === "month")!.value);
+  const curVal = ymVal(Number(nowParts.find((p) => p.type === "year")!.value), Number(nowParts.find((p) => p.type === "month")!.value));
 
-  // 이름별: 최신 적용월 값 + 방학권 여부
-  const byName = new Map<string, { latest: number; hasSeason: boolean; latestLabel: string }>();
+  // 이 결제 행이 '언제까지 커버'하는지: 적용월(E) 기본, 종료날짜(I)·특이사항(J "~N월") 있으면 더 늦은 달로.
+  // → 일괄결제(적용월 11월인데 12월·1월까지)를 밀림으로 오판하지 않기 위함.
+  const coverUntilOfRow = (r: string[]): number | null => {
+    const base = parseYM((r[4] ?? "").replace(/\s/g, ""));
+    if (!base) return null;
+    let best = ymVal(base.y, base.mo);
+    const md = (r[8] ?? "").match(/(\d{1,2})[./](\d{1,2})/); // 종료날짜(I)
+    if (md) { const mo = Number(md[1]); const y = mo < base.mo ? base.y + 1 : base.y; best = Math.max(best, ymVal(y, mo)); }
+    const wols = [...String(r[9] ?? "").matchAll(/(\d{1,2})\s*월/g)].map((x) => Number(x[1])); // 특이사항(J) '~N월'
+    if (wols.length) { const mo = Math.max(...wols); const y = mo < base.mo ? base.y + 1 : base.y; best = Math.max(best, ymVal(y, mo)); }
+    return best;
+  };
+
+  // 이름별: 가장 늦은 '커버월' + 방학권 여부
+  const byName = new Map<string, { coverUntil: number; hasSeason: boolean }>();
   for (const r of rows) {
     const nn = normRoster(r[0] ?? "");
     if (!nn) continue;
     const label = (r[4] ?? "").replace(/\s/g, "");
-    const v = monthVal(label);
-    const cur = byName.get(nn) ?? { latest: -Infinity, hasSeason: false, latestLabel: "" };
+    const cur = byName.get(nn) ?? { coverUntil: -Infinity, hasSeason: false };
     if (label.includes("방학")) cur.hasSeason = true;
-    if (v != null && v > cur.latest) { cur.latest = v; cur.latestLabel = label; }
+    const cu = coverUntilOfRow(r);
+    if (cu != null && cu > cur.coverUntil) cur.coverUntil = cu;
     byName.set(nn, cur);
   }
 
@@ -151,19 +165,20 @@ export async function getPaymentSummary(academy: Academy, applyMonth: string, ac
   //  season     = 방학권(방학 적용월 결제) — 보통 별도 체계라 제외
   //  notInSheet = 시트에 이름이 없음(표기 차이·신규)
   let paidCount = 0;
-  const lapsed: { 이름: string; 마지막결제: string }[] = [];
+  const lapsedRaw: { 이름: string; v: number }[] = [];
   let yetThisMonth = 0;
   let seasonCount = 0;
   const notInSheet: string[] = [];
   for (const name of activeNames) {
     const e = byName.get(normRoster(name));
-    if (!e || (e.latest === -Infinity && !e.hasSeason)) { notInSheet.push(name); continue; }
+    if (!e || (e.coverUntil === -Infinity && !e.hasSeason)) { notInSheet.push(name); continue; }
     if (e.hasSeason) { seasonCount++; continue; }
-    if (targetVal != null && e.latest >= targetVal) { paidCount++; continue; }
-    if (e.latest >= curVal) { yetThisMonth++; continue; }
-    lapsed.push({ 이름: name, 마지막결제: e.latestLabel || "기록불명" });
+    if (targetVal != null && e.coverUntil >= targetVal) { paidCount++; continue; }
+    if (e.coverUntil >= curVal) { yetThisMonth++; continue; }
+    lapsedRaw.push({ 이름: name, v: e.coverUntil });
   }
-  lapsed.sort((a, b) => (monthVal(a.마지막결제) ?? 0) - (monthVal(b.마지막결제) ?? 0));
+  lapsedRaw.sort((a, b) => a.v - b.v);
+  const lapsed = lapsedRaw.map((x) => ({ 이름: x.이름, 마지막결제: fmtYM(x.v) }));
   const denom = activeNames.length || 1;
 
   return {
