@@ -108,27 +108,48 @@ export async function getPaymentSummary(academy: Academy, applyMonth: string, ac
     return { error: "결제 시트를 불러오지 못했어요." };
   }
 
+  // 이름(정규화)별 행 모으기 — 교차확인용
+  const byName = new Map<string, { month: string; hasAmount: boolean }[]>();
+  for (const r of rows) {
+    const nn = normName(r[0] ?? "");
+    if (!nn) continue;
+    const arr = byName.get(nn) ?? [];
+    arr.push({ month: (r[4] ?? "").replace(/\s/g, ""), hasAmount: !!(r[3] ?? "").replace(/[^0-9]/g, "") });
+    byName.set(nn, arr);
+  }
+
   const monthRows = rows.filter((r) => (r[4] ?? "").replace(/\s/g, "").includes(target));
-  const paidSet = new Set(monthRows.map((r) => normName(r[0] ?? "")).filter(Boolean));
   let sum = 0;
   for (const r of monthRows) {
     const d = (r[3] ?? "").replace(/[^0-9]/g, "");
     if (d) sum += Number(d);
   }
 
-  const covered = activeNames.filter((n) => paidSet.has(normName(n)));
-  const notCovered = activeNames.filter((n) => !paidSet.has(normName(n)));
+  // 재원 한 명씩 분류: 이 달 결제됨 / 방학권 등 커버 / 진짜 미납 의심 / 시트에 이름 없음
+  const paid: string[] = [];
+  const seasonCovered: string[] = [];
+  const unpaidSuspect: string[] = [];
+  const notInSheet: string[] = [];
+  for (const name of activeNames) {
+    const rws = byName.get(normName(name));
+    if (!rws || rws.length === 0) { notInSheet.push(name); continue; }
+    if (rws.some((x) => x.month.includes(target))) { paid.push(name); continue; }
+    if (rws.some((x) => x.month.includes("방학"))) { seasonCovered.push(name); continue; }
+    unpaidSuspect.push(name);
+  }
   const denom = activeNames.length || 1;
 
   return {
     적용월: applyMonth,
     재원수: activeNames.length,
-    결제기록_있는_재원: covered.length,
-    결제율: `${Math.round((covered.length / denom) * 100)}%`,
+    결제완료: paid.length,
+    결제율: `${Math.round((paid.length / denom) * 100)}%`,
     결제_건수: monthRows.length,
     결제_금액합계: `₩${sum.toLocaleString("en-US")}`,
-    기록없는_명단: notCovered,
-    주의: "'기록없는_명단'은 선납·형제합산·방학권(다른 적용월) 때문에 곧 미납이 아님. 독촉 전 한 명씩 교차확인 필요. 시트 이름과 앱 명단 이름이 다르면 집계에서 빠질 수 있음.",
+    미납_의심_명단: unpaidSuspect, // 평소 월결제인데 이 달 기록이 없음 — 실제 챙길 대상
+    방학권등_아마커버: seasonCovered, // 방학 적용월 결제가 있어 정규 안 내도 될 수 있음
+    시트에_이름없음: notInSheet, // 이름 표기 차이·신규 등으로 매칭 안 됨(집계서 빠짐)
+    참고: "미납_의심_명단이 실제로 챙길 사람. 방학권등은 보통 괜찮음. 납부기간이 매달 25~말일이라 월초엔 결제율이 낮은 게 정상.",
   };
 }
 
