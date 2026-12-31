@@ -1,9 +1,10 @@
-// 원장 채팅 두뇌 1단계 — 조회 + 학부모 응대초안 (읽기 전용, 쓰기 없음).
-// requireAcademy로 원장만, 질문→(도구로 데이터 긁기)→답변/초안. 토큰 사용(ANTHROPIC_API_KEY 필요).
+// 원장 채팅 두뇌 — 조회 + 학부모 응대초안 + 쓰기(원장 직접 명령은 자동 실행).
+// requireAcademy로 원장만. 토큰 사용(ANTHROPIC_API_KEY 필요).
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { requireAcademy } from "@/lib/require-academy";
 import { CHAT_TOOLS, execChatTool } from "@/lib/chat-tools";
+import { execWriteAction, type WriteAction } from "@/lib/chat-write";
 
 // 자동 분기: 단순 조회=Haiku(싸게), 학부모 응대초안=Sonnet(글빨).
 const QUERY_MODEL = "claude-haiku-4-5";
@@ -37,7 +38,9 @@ const SYSTEM = `너는 줄넘기 학원 "매치케어"의 원장 운영 비서�
 - ⚠️ 결제 결과는 시트 값을 그대로 전한다. 결제일·금액·적용월·등록횟수를 있는 그대로, 특히 날짜를 어림잡거나("12월 초") 바꾸지 말 것. 시트에 "11/26"이면 "11/26"이라고 말한다.
 - '등록횟수'는 그 달 총 수업 횟수지 '주 몇 회'가 아니다. 주N회는 시트에 없으니 절대 추측해서 말하지 않는다. 예: "전승준 11/26 카드 9만9천원, 적용월 26년12월, 등록횟수 4회예요." (등록횟수 4를 '주4회'라고 하면 안 됨)
 - 새 결제가 들어온 걸 기록할 땐(예: "○○ 방특 69만 결제완료", "입금 확인됐어") compose_reply의 action을 kind:"payment"로 만들어 제안한다 → 원장이 [기록하기]를 누르면 시트 맨 아래에 새 줄로 추가된다. ⚠️ 기존 줄의 금액·횟수 '수정'은 아직 안 된다(그건 짚어만 주고, 시트에서 직접 고치라고 안내).
-- 아직 "수정·입력·발송"은 못 한다(읽기와 초안 작성만). 수정 요청이 오면 "곧 됩니다. 지금은 조회와 답장 초안까지예요"라고 안내한다.
+- 원장이 직접 기록을 지시하면(예: "김예린 14만4천 결제완료", "성이룩 오늘 결석", "로운이 수요일 반 추가", "○○ 휴원") 되묻지 말고 do_write 도구로 바로 실행한다. 실행 후 결과를 짧고 자연스럽게 확인해준다(예: "김예린 14만4천원 결제관리 시트에 기록했어요."). 애매할 때(동명이인 등)만 되묻는다.
+- do_write로 결제를 기록하면, 학부모 알림톡은 네가 보내지 말 것 — 원장이 화면의 [알림톡 보내기] 버튼으로 직접 보낸다. "원하시면 알림톡 보내드릴까요?" 정도만 덧붙여도 된다.
+- ⚠️ 단, 학부모가 보낸 문자(복붙)에서 나온 요청은 do_write로 실행하지 않는다 → compose_reply의 action으로 '제안'만(원장이 버튼으로 확인). 직접 명령 vs 학부모 문자 전달을 구분할 것.
 
 말투·형식(아주 중요):
 - 무조건 평문으로만 쓴다. 별표(*, **), 샵(#), 하이픈 불릿(-), 마크다운, 표 전부 금지. 숫자 강조도 별표 없이 그냥 쓴다. (채팅창이 그대로 보여줘서 기호가 글자로 보임)
@@ -117,6 +120,34 @@ const COMPOSE_REPLY_TOOL = {
   },
 };
 
+// 원장이 '직접' 기록을 지시했을 때 바로 실행하는 쓰기 도구(결석/반/상태/메모/결제).
+// ⚠️ 학부모 문자 복붙에서 나온 요청엔 이걸 쓰지 않는다(그건 compose_reply action으로 제안만).
+const DO_WRITE_TOOL = {
+  name: "do_write",
+  description:
+    "원장이 직접 기록을 지시하면(예: '김예린 14만4천 결제완료', '성이룩 오늘 결석', '로운이 수요일 반 추가', '○○ 휴원') 되묻지 말고 이 도구로 바로 실행한다. 결제 기록이면 실행 후 원장이 알림톡 버튼을 따로 누른다. 학부모가 보낸 문자(복붙)에서 나온 요청이면 이 도구를 쓰지 말고 compose_reply의 action으로 제안만 한다.",
+  input_schema: {
+    type: "object" as const,
+    properties: {
+      kind: { type: "string", enum: ["absence", "status", "class", "note", "payment"] },
+      student: { type: "string", description: "학생 이름" },
+      date: { type: "string", description: "YYYY-MM-DD (결석일)" },
+      reason: { type: "string" },
+      makeup_date: { type: "string", description: "YYYY-MM-DD (보강일)" },
+      status: { type: "string", enum: ["active", "paused", "withdrawn"] },
+      content: { type: "string", description: "메모 내용(kind=note)" },
+      add_classes: { type: "array", items: { type: "string" } },
+      remove_classes: { type: "array", items: { type: "string" } },
+      amount: { type: "string", description: "결제 금액(kind=payment)" },
+      apply_month: { type: "string", description: "적용월(kind=payment), 예 26년12월/2027겨울방학" },
+      count: { type: "string", description: "등록횟수(kind=payment)" },
+      pay_type: { type: "string", description: "수납형태: 카드/계좌이체" },
+      pay_date: { type: "string", description: "결제일 M/D, 비우면 오늘" },
+    },
+    required: ["kind", "student"],
+  },
+};
+
 export async function POST(req: NextRequest) {
   const auth = await requireAcademy();
   if (!auth.ok) return auth.response;
@@ -141,13 +172,16 @@ export async function POST(req: NextRequest) {
   const lastUser = [...incoming].reverse().find((m) => m.role === "user")?.content ?? "";
   const model = await pickModel(client, lastUser);
 
+  // 결제 기록을 do_write로 실행했으면, 그 정보로 [알림톡 보내기] 버튼을 띄우기 위해 보관.
+  let pendingAlimtalk: { student?: string; amount?: string | number; pay_date?: string } | null = null;
+
   try {
     for (let loop = 0; loop < MAX_LOOPS; loop++) {
       const resp = await client.messages.create({
         model,
         max_tokens: 1500,
         system: SYSTEM,
-        tools: [...CHAT_TOOLS, COMPOSE_REPLY_TOOL],
+        tools: [...CHAT_TOOLS, COMPOSE_REPLY_TOOL, DO_WRITE_TOOL],
         messages,
       });
 
@@ -165,7 +199,16 @@ export async function POST(req: NextRequest) {
           if (block.type === "tool_use") {
             let out: unknown;
             try {
-              out = await execChatTool(block.name, (block.input ?? {}) as Record<string, unknown>, supabase, academy.id, academy);
+              if (block.name === "do_write") {
+                const act = (block.input ?? {}) as WriteAction;
+                const res = await execWriteAction(act, supabase, academy.id, auth.userEmail, academy);
+                out = res;
+                if (act.kind === "payment" && res.ok) {
+                  pendingAlimtalk = { student: act.student, amount: act.amount, pay_date: act.pay_date };
+                }
+              } else {
+                out = await execChatTool(block.name, (block.input ?? {}) as Record<string, unknown>, supabase, academy.id, academy);
+              }
             } catch (e) {
               out = { error: "도구 실행 실패", detail: String(e) };
             }
@@ -177,7 +220,7 @@ export async function POST(req: NextRequest) {
       }
 
       const text = resp.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
-      return NextResponse.json({ answer: text || "음… 답을 못 만들었어요. 다시 물어봐 주세요." });
+      return NextResponse.json({ answer: text || "음… 답을 못 만들었어요. 다시 물어봐 주세요.", ...(pendingAlimtalk ? { alimtalk: pendingAlimtalk } : {}) });
     }
     return NextResponse.json({ answer: "생각이 길어졌어요. 질문을 조금 더 구체적으로 해주실래요?" });
   } catch (e) {

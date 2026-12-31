@@ -20,7 +20,8 @@ type WriteAction = {
   count?: string | number;
 };
 type Reply = { summary?: string; evidence?: string; draft: string; action?: WriteAction };
-type Msg = { role: "user" | "assistant"; content?: string; reply?: Reply };
+type Alim = { student?: string; amount?: string | number; pay_date?: string };
+type Msg = { role: "user" | "assistant"; content?: string; reply?: Reply; alimtalk?: Alim };
 
 const EXECUTABLE = new Set(["absence", "status", "class", "note", "payment"]);
 const GREEN = "#03B254";
@@ -66,7 +67,7 @@ export default function HomeChat() {
         const reply = d.reply as Reply;
         setMessages((m) => [...m, { role: "assistant", reply, content: [reply.summary, reply.draft].filter(Boolean).join("\n\n") }]);
       } else {
-        setMessages((m) => [...m, { role: "assistant", content: d.answer ?? "답을 못 받았어요." }]);
+        setMessages((m) => [...m, { role: "assistant", content: d.answer ?? "답을 못 받았어요.", alimtalk: d.alimtalk }]);
       }
     } catch {
       setMessages((m) => [...m, { role: "assistant", content: "연결에 실패했어요. 잠시 후 다시." }]);
@@ -108,7 +109,7 @@ export default function HomeChat() {
     }
   }
 
-  async function runAlimtalk(i: number, action: WriteAction) {
+  async function runAlimtalk(i: number, action: { student?: string; pay_date?: string; amount?: string | number }) {
     if (alimState[i] === "busy" || alimState[i] === "done") return;
     setAlimState((s) => ({ ...s, [i]: "busy" }));
     try {
@@ -148,10 +149,27 @@ export default function HomeChat() {
               ) : m.reply ? (
                 <ReplyCard key={i} i={i} reply={m.reply} copied={copied === i} onCopy={() => copyDraft(i, m.reply!.draft)} actState={actState[i] ?? "idle"} actMsg={actMsg[i]} onAct={() => runAction(i, m.reply!.action!)} alimState={alimState[i] ?? "idle"} alimMsg={alimMsg[i]} onAlim={() => runAlimtalk(i, m.reply!.action!)} />
               ) : (
-                <div key={i} className="self-start max-w-[92%]">
+                <div key={i} className="self-start flex max-w-[92%] flex-col gap-1.5">
                   <div className="whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed" style={{ background: "#F4F6F8", color: "#2a333d", borderBottomLeftRadius: 6 }}>
                     {m.content}
                   </div>
+                  {m.alimtalk && (
+                    <div className="flex items-center gap-2">
+                      {(alimState[i] ?? "idle") === "done" ? (
+                        <span className="text-[11px] font-extrabold" style={{ color: GREEN_INK }}>📨 알림톡 발송됨</span>
+                      ) : (
+                        <button
+                          onClick={() => runAlimtalk(i, m.alimtalk!)}
+                          disabled={(alimState[i] ?? "idle") === "busy"}
+                          className="whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-extrabold text-white disabled:opacity-50"
+                          style={{ background: (alimState[i] ?? "idle") === "err" ? "#B4541C" : GREEN }}
+                        >
+                          {(alimState[i] ?? "idle") === "busy" ? "보내는 중…" : (alimState[i] ?? "idle") === "err" ? "다시 보내기" : "📨 학부모 알림톡 보내기"}
+                        </button>
+                      )}
+                      {(alimState[i] ?? "idle") === "err" && alimMsg[i] && <span className="text-[11px] text-[#B4541C]">{alimMsg[i]}</span>}
+                    </div>
+                  )}
                 </div>
               )
             )}
