@@ -13,6 +13,11 @@ type WriteAction = {
   content?: string;
   add_classes?: string[];
   remove_classes?: string[];
+  pay_type?: string;
+  pay_date?: string;
+  amount?: string | number;
+  apply_month?: string;
+  count?: string | number;
 };
 type Reply = { summary?: string; evidence?: string; draft: string; action?: WriteAction };
 type Msg = { role: "user" | "assistant"; content?: string; reply?: Reply };
@@ -35,6 +40,8 @@ export default function HomeChat() {
   const [copied, setCopied] = useState<number | null>(null);
   const [actState, setActState] = useState<Record<number, "idle" | "busy" | "done" | "err">>({});
   const [actMsg, setActMsg] = useState<Record<number, string>>({});
+  const [alimState, setAlimState] = useState<Record<number, "idle" | "busy" | "done" | "err">>({});
+  const [alimMsg, setAlimMsg] = useState<Record<number, string>>({});
   const boxRef = useRef<HTMLDivElement>(null);
 
   function scrollDown() {
@@ -101,6 +108,31 @@ export default function HomeChat() {
     }
   }
 
+  async function runAlimtalk(i: number, action: WriteAction) {
+    if (alimState[i] === "busy" || alimState[i] === "done") return;
+    setAlimState((s) => ({ ...s, [i]: "busy" }));
+    try {
+      const r = await fetch("/api/admin/chat/alimtalk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ student: action.student, pay_date: action.pay_date, amount: action.amount }),
+      });
+      const d = await r.json();
+      if (d.ok) {
+        setAlimState((s) => ({ ...s, [i]: "done" }));
+        setMessages((m) => [...m, { role: "assistant", content: `📨 ${d.message}` }]);
+      } else {
+        setAlimState((s) => ({ ...s, [i]: "err" }));
+        setAlimMsg((s) => ({ ...s, [i]: d.message ?? "알림톡을 못 보냈어요." }));
+      }
+    } catch {
+      setAlimState((s) => ({ ...s, [i]: "err" }));
+      setAlimMsg((s) => ({ ...s, [i]: "알림톡 발송 중 문제가 생겼어요." }));
+    } finally {
+      scrollDown();
+    }
+  }
+
   return (
     <div className="w-full">
       {messages.length > 0 && (
@@ -114,7 +146,7 @@ export default function HomeChat() {
                   </div>
                 </div>
               ) : m.reply ? (
-                <ReplyCard key={i} i={i} reply={m.reply} copied={copied === i} onCopy={() => copyDraft(i, m.reply!.draft)} actState={actState[i] ?? "idle"} actMsg={actMsg[i]} onAct={() => runAction(i, m.reply!.action!)} />
+                <ReplyCard key={i} i={i} reply={m.reply} copied={copied === i} onCopy={() => copyDraft(i, m.reply!.draft)} actState={actState[i] ?? "idle"} actMsg={actMsg[i]} onAct={() => runAction(i, m.reply!.action!)} alimState={alimState[i] ?? "idle"} alimMsg={alimMsg[i]} onAlim={() => runAlimtalk(i, m.reply!.action!)} />
               ) : (
                 <div key={i} className="self-start max-w-[92%]">
                   <div className="whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed" style={{ background: "#F4F6F8", color: "#2a333d", borderBottomLeftRadius: 6 }}>
@@ -152,7 +184,7 @@ export default function HomeChat() {
 }
 
 function ReplyCard({
-  i, reply, copied, onCopy, actState, actMsg, onAct,
+  i, reply, copied, onCopy, actState, actMsg, onAct, alimState, alimMsg, onAlim,
 }: {
   i: number;
   reply: Reply;
@@ -161,6 +193,9 @@ function ReplyCard({
   actState: "idle" | "busy" | "done" | "err";
   actMsg?: string;
   onAct: () => void;
+  alimState: "idle" | "busy" | "done" | "err";
+  alimMsg?: string;
+  onAlim: () => void;
 }) {
   const a = reply.action;
   const executable = a && EXECUTABLE.has(a.kind);
@@ -200,23 +235,39 @@ function ReplyCard({
         </div>
 
         {a && (
-          <div className="flex items-start gap-2 rounded-xl border p-2.5" style={{ background: "#FEF6E0", borderColor: "#F3DFA6" }}>
-            <div className="flex-1 text-[12px] leading-relaxed" style={{ color: "#9A6700" }}>
-              <b>할 일</b> — {a.label ?? "기록 필요"}
-              {actState === "err" && actMsg && <div className="mt-1 text-[#B4541C]">{actMsg}</div>}
-              {!executable && a.kind === "payment" && <div className="mt-1 text-[#9A6700]/80">결제·방특은 결제관리 시트에서 반영해 주세요.</div>}
+          <div className="flex flex-col gap-2 rounded-xl border p-2.5" style={{ background: "#FEF6E0", borderColor: "#F3DFA6" }}>
+            <div className="flex items-start gap-2">
+              <div className="flex-1 text-[12px] leading-relaxed" style={{ color: "#9A6700" }}>
+                <b>할 일</b> — {a.label ?? "기록 필요"}
+                {actState === "err" && actMsg && <div className="mt-1 text-[#B4541C]">{actMsg}</div>}
+                {alimState === "err" && alimMsg && <div className="mt-1 text-[#B4541C]">{alimMsg}</div>}
+              </div>
+              <div className="flex flex-none items-center gap-1.5">
+                {executable && actState !== "done" && (
+                  <button
+                    onClick={onAct}
+                    disabled={actState === "busy"}
+                    className="whitespace-nowrap rounded-full border bg-white px-3 py-1.5 text-[11px] font-extrabold disabled:opacity-50"
+                    style={{ color: "#9A6700", borderColor: "#F3DFA6" }}
+                  >
+                    {actState === "busy" ? "기록 중…" : actState === "err" ? "다시" : "기록하기"}
+                  </button>
+                )}
+                {actState === "done" && <span className="whitespace-nowrap text-[11px] font-extrabold" style={{ color: GREEN_INK }}>✅ 기록됨</span>}
+                {/* 결제는 기록 후 알림톡 보내기 2단계 */}
+                {a.kind === "payment" && actState === "done" && alimState !== "done" && (
+                  <button
+                    onClick={onAlim}
+                    disabled={alimState === "busy"}
+                    className="whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-extrabold text-white disabled:opacity-50"
+                    style={{ background: alimState === "err" ? "#B4541C" : GREEN }}
+                  >
+                    {alimState === "busy" ? "보내는 중…" : alimState === "err" ? "다시 보내기" : "📨 알림톡 보내기"}
+                  </button>
+                )}
+                {a.kind === "payment" && alimState === "done" && <span className="whitespace-nowrap text-[11px] font-extrabold" style={{ color: GREEN_INK }}>📨 발송됨</span>}
+              </div>
             </div>
-            {executable && actState !== "done" && (
-              <button
-                onClick={onAct}
-                disabled={actState === "busy"}
-                className="flex-none whitespace-nowrap rounded-full border bg-white px-3 py-1.5 text-[11px] font-extrabold disabled:opacity-50"
-                style={{ color: "#9A6700", borderColor: "#F3DFA6" }}
-              >
-                {actState === "busy" ? "기록 중…" : actState === "err" ? "다시" : "기록하기"}
-              </button>
-            )}
-            {actState === "done" && <span className="flex-none text-[11px] font-extrabold" style={{ color: GREEN_INK }}>✅ 기록됨</span>}
           </div>
         )}
       </div>
