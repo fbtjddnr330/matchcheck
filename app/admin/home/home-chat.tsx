@@ -2,18 +2,49 @@
 
 import { useRef, useState } from "react";
 
-type Msg = { role: "user" | "assistant"; content: string };
+type WriteAction = {
+  kind: "absence" | "status" | "class" | "note" | "payment";
+  student?: string;
+  label?: string;
+  date?: string;
+  reason?: string;
+  makeup_date?: string;
+  status?: string;
+  content?: string;
+  add_classes?: string[];
+  remove_classes?: string[];
+};
+type Reply = { summary?: string; evidence?: string; draft: string; action?: WriteAction };
+type Msg = { role: "user" | "assistant"; content?: string; reply?: Reply };
+
+const EXECUTABLE = new Set(["absence", "status", "class", "note"]);
+const GREEN = "#03B254";
+const GREEN_INK = "#0A7D41";
+
+const CopyIcon = () => (
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+  </svg>
+);
 
 export default function HomeChat() {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [v, setV] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState<number | null>(null);
+  const [actState, setActState] = useState<Record<number, "idle" | "busy" | "done" | "err">>({});
+  const [actMsg, setActMsg] = useState<Record<number, string>>({});
   const boxRef = useRef<HTMLDivElement>(null);
+
+  function scrollDown() {
+    setTimeout(() => boxRef.current?.scrollTo({ top: boxRef.current.scrollHeight, behavior: "smooth" }), 50);
+  }
 
   async function send(text: string) {
     const q = text.trim();
     if (!q || busy) return;
-    const next = [...messages, { role: "user" as const, content: q }];
+    const next: Msg[] = [...messages, { role: "user", content: q }];
     setMessages(next);
     setV("");
     setBusy(true);
@@ -21,37 +52,77 @@ export default function HomeChat() {
       const r = await fetch("/api/admin/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next }),
+        body: JSON.stringify({ messages: next.map((m) => ({ role: m.role, content: m.content ?? m.reply?.draft ?? "" })) }),
       });
       const d = await r.json();
-      setMessages((m) => [...m, { role: "assistant", content: d.answer ?? "답을 못 받았어요." }]);
+      if (d.type === "reply" && d.reply) {
+        const reply = d.reply as Reply;
+        setMessages((m) => [...m, { role: "assistant", reply, content: [reply.summary, reply.draft].filter(Boolean).join("\n\n") }]);
+      } else {
+        setMessages((m) => [...m, { role: "assistant", content: d.answer ?? "답을 못 받았어요." }]);
+      }
     } catch {
       setMessages((m) => [...m, { role: "assistant", content: "연결에 실패했어요. 잠시 후 다시." }]);
     } finally {
       setBusy(false);
-      setTimeout(() => boxRef.current?.scrollTo({ top: boxRef.current.scrollHeight, behavior: "smooth" }), 50);
+      scrollDown();
+    }
+  }
+
+  function copyDraft(i: number, draft: string) {
+    navigator.clipboard?.writeText(draft).then(() => {
+      setCopied(i);
+      setTimeout(() => setCopied((c) => (c === i ? null : c)), 1600);
+    });
+  }
+
+  async function runAction(i: number, action: WriteAction) {
+    if (actState[i] === "busy" || actState[i] === "done") return;
+    setActState((s) => ({ ...s, [i]: "busy" }));
+    try {
+      const r = await fetch("/api/admin/chat/act", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const d = await r.json();
+      if (d.ok) {
+        setActState((s) => ({ ...s, [i]: "done" }));
+        setMessages((m) => [...m, { role: "assistant", content: `✅ ${d.message}` }]);
+      } else {
+        setActState((s) => ({ ...s, [i]: "err" }));
+        setActMsg((s) => ({ ...s, [i]: d.message ?? "기록하지 못했어요." }));
+      }
+    } catch {
+      setActState((s) => ({ ...s, [i]: "err" }));
+      setActMsg((s) => ({ ...s, [i]: "기록 중 문제가 생겼어요." }));
+    } finally {
+      scrollDown();
     }
   }
 
   return (
     <div className="w-full">
       {messages.length > 0 && (
-        <div ref={boxRef} className="mb-3 max-h-[46vh] overflow-y-auto rounded-2xl border border-[#E8EDE9] bg-white p-4">
+        <div ref={boxRef} className="mb-3 max-h-[52vh] overflow-y-auto rounded-2xl border border-[#E8EDE9] bg-white p-4">
           <div className="flex flex-col gap-3">
-            {messages.map((m, i) => (
-              <div key={i} className={m.role === "user" ? "self-end max-w-[85%]" : "self-start max-w-[92%]"}>
-                <div
-                  className="whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed"
-                  style={
-                    m.role === "user"
-                      ? { background: "#03B254", color: "#fff", borderBottomRightRadius: 6 }
-                      : { background: "#F4F6F8", color: "#2a333d", borderBottomLeftRadius: 6 }
-                  }
-                >
-                  {m.content}
+            {messages.map((m, i) =>
+              m.role === "user" ? (
+                <div key={i} className="self-end max-w-[85%]">
+                  <div className="whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed" style={{ background: GREEN, color: "#fff", borderBottomRightRadius: 6 }}>
+                    {m.content}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ) : m.reply ? (
+                <ReplyCard key={i} i={i} reply={m.reply} copied={copied === i} onCopy={() => copyDraft(i, m.reply!.draft)} actState={actState[i] ?? "idle"} actMsg={actMsg[i]} onAct={() => runAction(i, m.reply!.action!)} />
+              ) : (
+                <div key={i} className="self-start max-w-[92%]">
+                  <div className="whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed" style={{ background: "#F4F6F8", color: "#2a333d", borderBottomLeftRadius: 6 }}>
+                    {m.content}
+                  </div>
+                </div>
+              )
+            )}
             {busy && (
               <div className="self-start rounded-2xl bg-[#F4F6F8] px-3.5 py-2.5 text-[14px] text-[#9AA3AC]" style={{ borderBottomLeftRadius: 6 }}>
                 생각 중…
@@ -64,18 +135,91 @@ export default function HomeChat() {
       <form
         onSubmit={(e) => { e.preventDefault(); void send(v); }}
         className="flex items-center gap-3 rounded-2xl border-[1.5px] bg-white p-4 pl-5"
-        style={{ borderColor: "#03B254", boxShadow: "0 14px 34px -16px rgba(3,178,84,.4)" }}
+        style={{ borderColor: GREEN, boxShadow: "0 14px 34px -16px rgba(3,178,84,.4)" }}
       >
         <input
           value={v}
           onChange={(e) => setV(e.target.value)}
-          placeholder="무엇이든 물어보세요 — 예) 오늘 수요일 몇 명 왔어?"
+          placeholder="무엇이든 물어보세요 — 학부모 문자 붙여넣으면 답장까지 뽑아드려요"
           className="flex-1 bg-transparent text-[#161C24] outline-none placeholder:text-[#9AA3AC]"
           style={{ fontSize: 16 }}
           disabled={busy}
         />
-        <button type="submit" aria-label="보내기" disabled={busy} className="grid h-10 w-10 flex-none place-items-center rounded-full text-lg text-white disabled:opacity-50" style={{ background: "#03B254" }}>↑</button>
+        <button type="submit" aria-label="보내기" disabled={busy} className="grid h-10 w-10 flex-none place-items-center rounded-full text-lg text-white disabled:opacity-50" style={{ background: GREEN }}>↑</button>
       </form>
+    </div>
+  );
+}
+
+function ReplyCard({
+  i, reply, copied, onCopy, actState, actMsg, onAct,
+}: {
+  i: number;
+  reply: Reply;
+  copied: boolean;
+  onCopy: () => void;
+  actState: "idle" | "busy" | "done" | "err";
+  actMsg?: string;
+  onAct: () => void;
+}) {
+  const a = reply.action;
+  const executable = a && EXECUTABLE.has(a.kind);
+  void i;
+  return (
+    <div className="self-start w-full max-w-[94%]">
+      <div className="flex flex-col gap-3 rounded-2xl p-3.5" style={{ background: "#F4F6F8", borderBottomLeftRadius: 6 }}>
+        {reply.summary && (
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] font-extrabold text-[#5B6670]">📝 요약</span>
+            <div className="text-[13.5px] leading-relaxed text-[#2a333d]">{reply.summary}</div>
+          </div>
+        )}
+        {reply.evidence && (
+          <>
+            <div className="h-px bg-[#E4E9EC]" />
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] font-extrabold text-[#5B6670]">📊 근거</span>
+              <div className="text-[12.5px] leading-relaxed text-[#5B6670]">{reply.evidence}</div>
+            </div>
+          </>
+        )}
+
+        <div className="rounded-xl border border-[#E4E9EC] bg-white p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-[11px] font-extrabold" style={{ color: GREEN_INK }}>💬 답장 초안</span>
+            <button
+              onClick={onCopy}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold text-white"
+              style={{ background: copied ? GREEN_INK : GREEN }}
+            >
+              <CopyIcon />
+              {copied ? "복사됨" : "복사"}
+            </button>
+          </div>
+          <div className="whitespace-pre-line text-[13.5px] leading-relaxed text-[#161C24]">{reply.draft}</div>
+        </div>
+
+        {a && (
+          <div className="flex items-start gap-2 rounded-xl border p-2.5" style={{ background: "#FEF6E0", borderColor: "#F3DFA6" }}>
+            <div className="flex-1 text-[12px] leading-relaxed" style={{ color: "#9A6700" }}>
+              <b>할 일</b> — {a.label ?? "기록 필요"}
+              {actState === "err" && actMsg && <div className="mt-1 text-[#B4541C]">{actMsg}</div>}
+              {!executable && a.kind === "payment" && <div className="mt-1 text-[#9A6700]/80">결제·방특은 결제관리 시트에서 반영해 주세요.</div>}
+            </div>
+            {executable && actState !== "done" && (
+              <button
+                onClick={onAct}
+                disabled={actState === "busy"}
+                className="flex-none whitespace-nowrap rounded-full border bg-white px-3 py-1.5 text-[11px] font-extrabold disabled:opacity-50"
+                style={{ color: "#9A6700", borderColor: "#F3DFA6" }}
+              >
+                {actState === "busy" ? "기록 중…" : actState === "err" ? "다시" : "기록하기"}
+              </button>
+            )}
+            {actState === "done" && <span className="flex-none text-[11px] font-extrabold" style={{ color: GREEN_INK }}>✅ 기록됨</span>}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

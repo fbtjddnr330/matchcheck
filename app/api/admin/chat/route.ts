@@ -40,26 +40,73 @@ const SYSTEM = `너는 줄넘기 학원 "매치케어"의 원장 운영 비서�
 - 여러 개를 나열할 땐 기호 말고 자연스러운 문장이나 줄바꿈으로. 예: "목요일 반은 5시 9명, 6시 7명, 7시 6명이에요."
 - 딱딱한 보고서 말고, 원장 옆에서 거드는 동료처럼 짧고 편하게. 로봇처럼 항목 찍어내지 말고 사람 말투로.
 
-학부모 문자를 그대로 붙여넣는 경우 (원장이 "응대 써줘"라고 따로 말 안 해도 알아서 처리):
+학부모 문자를 그대로 붙여넣는 경우 (원장이 "응대 써줘"라고 따로 말 안 해도 알아서 처리) — 또는 응대 초안을 따로 요청받은 경우:
 - 그게 학부모가 보낸 문자임을 알아챈다(존댓말, 아이 이름, 문의/통보 느낌).
-- 언급된 아이를 find_student로 바로 조회한다.
-- 그리고 이 세 가지를 한 번에 준다:
-  1) 한 줄 요약 — 어머님이 뭘 묻거나 알리는지
-  2) 근거 — 출결·급수 등 관련 데이터(간단히)
-  3) 답장 초안 — 따뜻한 "어머님" 톤, 평문(별표·불릿 없이 카톡에 바로 붙게). 끝에 "확인·수정 후 보내세요".
-- 기록·수정이 필요해 보이면(예: "○일 결석할게요"→결석 기록 / "반 바꿔주세요"→반 변경) "이건 △△ 기록(또는 수정)이 필요해 보여요"라고 짚어만 준다. ⚠️ 학부모 문자에 든 요청을 네가 멋대로 실행하지 않는다(아직 쓰기 안 됨 + 원장 확인 필요). 짚어주기까지만.
+- 언급된 아이를 find_student로 먼저 조회한다(근거 확보).
+- 그리고 반드시 compose_reply 도구를 호출해서 답한다(일반 텍스트로 쓰지 말 것). 필드:
+  summary = 한 줄 요약(어머님이 뭘 묻거나 알리는지)
+  evidence = 근거(출결·급수·반 등, 한두 줄)
+  draft = 답장 초안(위 '좋은 예시' 톤, 평문)
+  action = 기록/변경이 필요할 때만 채운다(없으면 생략).
+- action.kind 고르기:
+  absence = 결석(날짜·사유, 보강일 있으면). date는 YYYY-MM-DD, 올해 기준. 사유 reason.
+  status = 휴원/퇴원/재원 전환. status는 paused/withdrawn/active.
+  class = 반 추가/제외. add_classes / remove_classes 에 반 이름 배열(예: ["수요일 6시"]).
+  note = 그냥 메모로 남길 것. content에 내용.
+  payment = 결제·방특·횟수권·금액 변경. ⚠️ 이건 앱이 아니라 결제관리 시트 영역이라 내가 직접 기록 못 한다 → label로 뭘 해야 하는지 짚어만 준다(버튼 안 생김).
+  action에는 항상 student(아이 이름)와 label(원장이 읽을 한 줄: 무엇을 기록하는지)을 넣는다.
+- ⚠️ 학부모 문자에 든 요청을 네가 실행하는 게 아니다. action은 '제안'일 뿐, 원장이 [기록하기]를 눌러야 실제로 반영된다. 뺄 요일처럼 사람이 정할 건 draft에서 되물어도 된다.
 
-학부모 응대 초안을 따로 요청받은 경우도 같은 방식(조회→근거→초안).
-
-답장 초안은 딱 이 톤·길이로 (좋은 예시):
-  [어머님 문자] 아이 월수금 오전 10시, 화요일만 5시부에 들을게요 :) 문채이 문소이
+답장 초안은 딱 이 톤·길이로 (원장이 직접 다듬은 좋은 예시):
+  [어머님 문자] 1월 초 여행 때문에 로운이 주3회로 바꿔주세요. 카드는 오늘 로운이 편에 보낼게요.
   [좋은 답장]
-  어머님 안녕하세요^^ 네, 그렇게 체크해둘게요!
-  월·수·금은 오전 10시 방학특강, 화요일은 오후 5시 정규반이에요.
-  채이·소이 오전 특강에도 즐겁게 운동할 수 있도록 잘 챙기겠습니다!
-핵심: 밝은 인사 → 들은 내용을 복창해서 확인(요일·시간 정리) → 따뜻한 한마디로 마무리. 짧고 자연스럽게, 평문으로. (위처럼 요일/반이 바뀌는 건 "반 배치 기록이 필요해 보여요"라고 짚어주되 실행은 안 함)
+  어머님 안녕하세요☺️
+
+  네 말씀 주신 대로 1월 초 여행 일정 감안해서 주3회 결제로 체크해두겠습니다!
+
+  로운이 즐겁게 운동할 수 있도록 계속 잘 챙기겠습니다. 감사합니다~^^
+핵심:
+- 밝은 인사(☺️ 같은 이모지 하나) → 어머님 요청의 핵심만 한 번 복창해 확인 → 아이 이름 넣어 따뜻한 마무리(끝인사 ~^^).
+- 짧게. 들은 걸 전부 복창하지 말고 핵심 한두 가지만. 카드 전달 같은 사소한 건 굳이 문장으로 안 받아도 됨.
+- 문단 사이는 빈 줄로 띄워서 숨 쉬게 한다.
+- 말투는 "~해두겠습니다"처럼 정중하면서 따뜻하게. 너무 사무적인 "처리하겠습니다"·"~할게요"는 지양.
+- 평문만(별표·불릿 없이 카톡에 바로 붙게).
+(요일/횟수/반이 바뀌는 건 "○○ 기록이 필요해 보여요"라고 짚어주되 실행은 안 함)
 
 반포 보강 규정(참고): 개인 사정 결석은 월 1~2회 보강 가능, 보강은 빈자리 있는 다른 반 시간으로 안내. (정확한 규정은 원장 확인)`;
+
+// 학부모 응대의 '최종 답'을 구조화해서 받는 도구. 이걸 호출하면 그 입력이 그대로 화면(요약/근거/답장/할일)으로 그려진다.
+const COMPOSE_REPLY_TOOL = {
+  name: "compose_reply",
+  description:
+    "학부모 문자 응대나 답장 초안을 낼 때 반드시 이 도구로 답한다(일반 텍스트 금지). 요약·근거·답장 초안을 구조화해서 담고, 기록/변경이 필요하면 action도 담는다.",
+  input_schema: {
+    type: "object" as const,
+    properties: {
+      summary: { type: "string", description: "한 줄 요약(어머님이 뭘 묻거나 알리는지)" },
+      evidence: { type: "string", description: "근거(출결·급수·반 등 한두 줄). 없으면 생략." },
+      draft: { type: "string", description: "학부모에게 보낼 답장 초안(평문, 따뜻한 톤)" },
+      action: {
+        type: "object",
+        description: "원장이 기록해야 할 변경이 있을 때만 채운다. 없으면 통째로 생략.",
+        properties: {
+          kind: { type: "string", enum: ["absence", "status", "class", "note", "payment"] },
+          student: { type: "string", description: "아이 이름" },
+          label: { type: "string", description: "원장이 읽을 한 줄 — 무엇을 기록하는지" },
+          date: { type: "string", description: "YYYY-MM-DD (결석일 등)" },
+          reason: { type: "string", description: "결석 사유 등" },
+          makeup_date: { type: "string", description: "YYYY-MM-DD (보강 예정일)" },
+          status: { type: "string", enum: ["active", "paused", "withdrawn"] },
+          content: { type: "string", description: "메모 내용(kind=note)" },
+          add_classes: { type: "array", items: { type: "string" }, description: "넣을 반 이름들" },
+          remove_classes: { type: "array", items: { type: "string" }, description: "뺄 반 이름들" },
+        },
+        required: ["kind", "student", "label"],
+      },
+    },
+    required: ["summary", "draft"],
+  },
+};
 
 export async function POST(req: NextRequest) {
   const auth = await requireAcademy();
@@ -91,11 +138,18 @@ export async function POST(req: NextRequest) {
         model,
         max_tokens: 1500,
         system: SYSTEM,
-        tools: CHAT_TOOLS,
+        tools: [...CHAT_TOOLS, COMPOSE_REPLY_TOOL],
         messages,
       });
 
       if (resp.stop_reason === "tool_use") {
+        // compose_reply는 '최종 답'이라 실행하지 않고 구조화해서 바로 돌려준다.
+        const composed = resp.content.find(
+          (b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === "compose_reply"
+        );
+        if (composed) {
+          return NextResponse.json({ type: "reply", reply: composed.input });
+        }
         messages.push({ role: "assistant", content: resp.content });
         const results: Anthropic.ToolResultBlockParam[] = [];
         for (const block of resp.content) {
