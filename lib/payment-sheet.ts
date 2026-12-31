@@ -3,7 +3,7 @@
 // 조회=이름으로 찾아 최근순. 기록=맨 아래에 새 행 append(기존 행 안 건드림). 기존 행 '수정'은 아직 미지원.
 import type { Academy } from "@/lib/academy-auth";
 import { extractSpreadsheetId } from "@/lib/google-sheet";
-import { fetchSheetValues, appendSheetRow, SheetAccessError } from "@/lib/google-sheets-api";
+import { fetchSheetValues, fetchSheetRaw, updateSheetCell, appendSheetRow, SheetAccessError } from "@/lib/google-sheets-api";
 
 export type PaymentSheet = { id: string; tab: string };
 
@@ -57,6 +57,40 @@ export async function findPayments(academy: Academy, name: string): Promise<{ �
 
   if (matched.length === 0) return { 결과: `'${name}' 결제 내역을 못 찾았어요.`, 내역: [] };
   return { 결과: `${matched.length}건 찾음(최근순)`, 내역: matched };
+}
+
+function kstStamp(): string {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
+  const g = (t: string) => p.find((x) => x.type === t)!.value;
+  return `${g("month")}/${g("day")} ${g("hour")}:${g("minute")}`;
+}
+
+// 알림톡 보낸 뒤, 그 결제 줄 F칸(알림톡 발송)에 표시 → 시트에서 중복발송 방지. 이름+금액으로 '가장 아래' 매칭 줄.
+// best-effort: 실패해도 알림톡 자체는 이미 나갔으므로 조용히 넘어간다.
+export async function markPaymentAlimtalkSent(academy: Academy, student: string, amount?: string | number): Promise<boolean> {
+  const sheet = getPaymentSheet(academy);
+  if (!sheet) return false;
+  const tName = normName(student);
+  const tAmt = amount == null ? "" : String(amount).replace(/[^0-9]/g, "");
+  let raw: string[][];
+  try {
+    raw = await fetchSheetRaw(sheet.id, sheet.tab);
+  } catch {
+    return false;
+  }
+  for (let i = raw.length - 1; i >= 1; i--) {
+    const r = raw[i];
+    if (normName(r[0] ?? "") !== tName) continue;
+    if (tAmt && (r[3] ?? "").replace(/[^0-9]/g, "") !== tAmt) continue;
+    const rowNum = i + 1; // 시트 행번호(1-base)
+    try {
+      await updateSheetCell(sheet.id, `'${sheet.tab}'!F${rowNum}`, `알림톡 발송 ✓ (앱) ${kstStamp()}`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 export type PaymentEntry = {

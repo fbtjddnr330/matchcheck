@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAcademy } from "@/lib/require-academy";
 import { sendPaymentAlimtalk, describeSolapiError } from "@/lib/solapi";
+import { markPaymentAlimtalkSent } from "@/lib/payment-sheet";
 
 function normName(name: string): string {
   return name.trim().replace(/\s/g, "").replace(/(이|가|야|아)$/, "");
@@ -51,7 +52,12 @@ export async function POST(req: NextRequest) {
 
   try {
     await sendPaymentAlimtalk({ to: String(pick.phone_full), studentName: pick.name, payDate, amount, nextDate });
-    return NextResponse.json({ ok: true, message: `${pick.name} 학부모님께 결제완료 알림톡 보냈어요 (결제일 ${payDate}, ${amount}원).` });
+    // 발송 성공 → 시트 F칸에 '알림톡 발송 ✓' 표시(중복발송 방지). best-effort.
+    const marked = await markPaymentAlimtalkSent(academy, pick.name, amount);
+    return NextResponse.json({
+      ok: true,
+      message: `${pick.name} 학부모님께 결제완료 알림톡 보냈어요 (결제일 ${payDate}, ${amount}원).${marked ? " 시트에도 발송 표시했어요." : " (시트 발송표시는 못 남겼어요 — 해당 줄 확인 필요)"}`,
+    });
   } catch (e) {
     return NextResponse.json({ ok: false, message: `알림톡 발송 실패: ${describeSolapiError(e)}` });
   }
