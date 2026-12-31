@@ -14,8 +14,14 @@ export function getPaymentSheet(academy: Academy): PaymentSheet | null {
   return { id, tab: academy.payment_sheet_tab || "시트1" };
 }
 
+// 사용자가 입력한 이름 검색용(부분매칭). 애칭/조사 꼬리까지 느슨하게. NFC 통일.
 function normName(name: string): string {
-  return name.trim().replace(/\s/g, "").replace(/(이|가|야|아)$/, "");
+  return (name ?? "").normalize("NFC").trim().replace(/\s/g, "").replace(/(이|가|야|아)$/, "");
+}
+// 로스터↔시트 대조용(엄격). 공백만 제거 + NFC 통일. 괄호·이름 끝글자는 그대로 둔다
+// ("최세아"를 "최세"로 깨지 않기, "김현준(초3)"과 "김현준(6세)"를 구분 유지).
+function normRoster(name: string): string {
+  return (name ?? "").normalize("NFC").replace(/\s+/g, "");
 }
 function kstMonthDay(): string {
   const p = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" }).formatToParts(new Date());
@@ -70,7 +76,7 @@ function kstStamp(): string {
 export async function markPaymentAlimtalkSent(academy: Academy, student: string, amount?: string | number): Promise<boolean> {
   const sheet = getPaymentSheet(academy);
   if (!sheet) return false;
-  const tName = normName(student);
+  const tName = normRoster(student);
   const tAmt = amount == null ? "" : String(amount).replace(/[^0-9]/g, "");
   let raw: string[][];
   try {
@@ -80,7 +86,7 @@ export async function markPaymentAlimtalkSent(academy: Academy, student: string,
   }
   for (let i = raw.length - 1; i >= 1; i--) {
     const r = raw[i];
-    if (normName(r[0] ?? "") !== tName) continue;
+    if (normRoster(r[0] ?? "") !== tName) continue;
     if (tAmt && (r[3] ?? "").replace(/[^0-9]/g, "") !== tAmt) continue;
     const rowNum = i + 1; // 시트 행번호(1-base)
     try {
@@ -122,7 +128,7 @@ export async function getPaymentSummary(academy: Academy, applyMonth: string, ac
   // 이름별: 최신 적용월 값 + 방학권 여부
   const byName = new Map<string, { latest: number; hasSeason: boolean; latestLabel: string }>();
   for (const r of rows) {
-    const nn = normName(r[0] ?? "");
+    const nn = normRoster(r[0] ?? "");
     if (!nn) continue;
     const label = (r[4] ?? "").replace(/\s/g, "");
     const v = monthVal(label);
@@ -138,23 +144,24 @@ export async function getPaymentSummary(academy: Academy, applyMonth: string, ac
     const d = (r[3] ?? "").replace(/[^0-9]/g, "");
     if (d) sum += Number(d);
   }
-  const paidTarget = activeNames.filter((n) => {
-    const e = byName.get(normName(n));
-    return e && targetVal != null && e.latest >= targetVal;
-  });
-
-  // 진짜 밀림 = 방학권 없고, 최신 결제 적용월이 '이번달(현재)'보다 이전 → 내야 할 달이 지났는데 안 냄
+  // 재원 한 명씩 4갈래 분류(배타적):
+  //  paid       = 조회 적용월까지 결제(이번달 완료)
+  //  yetThisMonth = 현재월까진 냈고 조회월만 아직 — 납부기간(25~말일) 중이라 정상
+  //  lapsed     = 마지막 결제가 현재월 '이전' → 내야 할 달을 놓침(진짜 밀림)
+  //  season     = 방학권(방학 적용월 결제) — 보통 별도 체계라 제외
+  //  notInSheet = 시트에 이름이 없음(표기 차이·신규)
+  let paidCount = 0;
   const lapsed: { 이름: string; 마지막결제: string }[] = [];
-  let yetThisMonth = 0; // 지난달까진 냈고 이번달만 아직(정상)
+  let yetThisMonth = 0;
   let seasonCount = 0;
   const notInSheet: string[] = [];
   for (const name of activeNames) {
-    const e = byName.get(normName(name));
+    const e = byName.get(normRoster(name));
     if (!e || (e.latest === -Infinity && !e.hasSeason)) { notInSheet.push(name); continue; }
     if (e.hasSeason) { seasonCount++; continue; }
-    if (e.latest >= curVal) { yetThisMonth++; continue; } // 이번달 이후까지 냄
-    if (e.latest === curVal - 1) { yetThisMonth++; continue; } // 지난달까지 냄 = 이번달만 아직(정상)
-    lapsed.push({ 이름: name, 마지막결제: e.latestLabel || "기록불명" }); // 2달+ 밀림
+    if (targetVal != null && e.latest >= targetVal) { paidCount++; continue; }
+    if (e.latest >= curVal) { yetThisMonth++; continue; }
+    lapsed.push({ 이름: name, 마지막결제: e.latestLabel || "기록불명" });
   }
   lapsed.sort((a, b) => (monthVal(a.마지막결제) ?? 0) - (monthVal(b.마지막결제) ?? 0));
   const denom = activeNames.length || 1;
@@ -162,8 +169,8 @@ export async function getPaymentSummary(academy: Academy, applyMonth: string, ac
   return {
     적용월: applyMonth,
     재원수: activeNames.length,
-    이번달_결제완료: paidTarget.length,
-    결제율: `${Math.round((paidTarget.length / denom) * 100)}%`,
+    이번달_결제완료: paidCount,
+    결제율: `${Math.round((paidCount / denom) * 100)}%`,
     결제_건수: monthRows.length,
     결제_금액합계: `₩${sum.toLocaleString("en-US")}`,
     진짜_밀림_명단: lapsed, // ★실제 챙길 사람: 내야 할 달이 지났는데 안 낸 사람(+마지막 결제월)
