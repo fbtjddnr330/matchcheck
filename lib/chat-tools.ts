@@ -3,7 +3,7 @@
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { parseLevel, parseTrack, currentCycle, type GradeTrack } from "@/lib/grading";
 import type { Academy } from "@/lib/academy-auth";
-import { findPayments, getPaymentSheet } from "@/lib/payment-sheet";
+import { findPayments, getPaymentSheet, getPaymentSummary } from "@/lib/payment-sheet";
 
 type DB = ReturnType<typeof supabaseAdmin>;
 
@@ -201,6 +201,15 @@ export const CHAT_TOOLS = [
       required: ["name"],
     },
   },
+  {
+    name: "get_payment_summary",
+    description: "특정 적용월의 전체 결제 현황을 집계한다(결제율, 결제 건수·금액합계, 기록 없는 명단). '27년1월 결제율', '12월 결제 현황', '이번 달 몇 명 냈어', '미납 누구' 같은 전체/비율 질문에 사용. (한 명 조회는 get_payments)",
+    input_schema: {
+      type: "object" as const,
+      properties: { apply_month: { type: "string", description: "적용월 (예: 27년1월, 26년12월, 겨울방학)" } },
+      required: ["apply_month"],
+    },
+  },
 ];
 
 export async function execChatTool(name: string, input: Record<string, unknown>, db: DB, academyId: string, academy: Academy) {
@@ -211,6 +220,12 @@ export async function execChatTool(name: string, input: Record<string, unknown>,
   if (name === "get_payments") {
     if (!getPaymentSheet(academy)) return { 결과: "이 학원은 결제 시트가 아직 연결 안 됐어요(결제관리 시트 URL 설정 필요)." };
     return await findPayments(academy, String(input.name ?? ""));
+  }
+  if (name === "get_payment_summary") {
+    if (!getPaymentSheet(academy)) return { error: "이 학원은 결제 시트가 아직 연결 안 됐어요." };
+    const { data } = await db.from("students").select("name").eq("academy_id", academyId).eq("status", "active");
+    const activeNames = (data ?? []).map((s) => s.name as string).filter(Boolean);
+    return await getPaymentSummary(academy, String(input.apply_month ?? ""), activeNames);
   }
   return { error: `알 수 없는 도구: ${name}` };
 }

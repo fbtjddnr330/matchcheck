@@ -93,6 +93,45 @@ export async function markPaymentAlimtalkSent(academy: Academy, student: string,
   return false;
 }
 
+// 적용월 기준 결제 현황 집계. 재원 명단(activeNames)과 대조해 결제율 + '기록 없는' 명단.
+// ⚠️ '기록 없음'은 선납·형제합산·방학권 적용월 때문에 곧 미납이 아님 → 독촉 전 교차확인용.
+export async function getPaymentSummary(academy: Academy, applyMonth: string, activeNames: string[]) {
+  const sheet = getPaymentSheet(academy);
+  if (!sheet) return { error: "이 학원은 결제 시트가 아직 연결 안 됐어요." };
+  const target = (applyMonth || "").replace(/\s/g, "");
+  if (!target) return { error: "어느 적용월인지 알려주세요(예: 27년1월)." };
+
+  let rows: string[][];
+  try {
+    ({ rows } = await fetchSheetValues(sheet.id, sheet.tab));
+  } catch {
+    return { error: "결제 시트를 불러오지 못했어요." };
+  }
+
+  const monthRows = rows.filter((r) => (r[4] ?? "").replace(/\s/g, "").includes(target));
+  const paidSet = new Set(monthRows.map((r) => normName(r[0] ?? "")).filter(Boolean));
+  let sum = 0;
+  for (const r of monthRows) {
+    const d = (r[3] ?? "").replace(/[^0-9]/g, "");
+    if (d) sum += Number(d);
+  }
+
+  const covered = activeNames.filter((n) => paidSet.has(normName(n)));
+  const notCovered = activeNames.filter((n) => !paidSet.has(normName(n)));
+  const denom = activeNames.length || 1;
+
+  return {
+    적용월: applyMonth,
+    재원수: activeNames.length,
+    결제기록_있는_재원: covered.length,
+    결제율: `${Math.round((covered.length / denom) * 100)}%`,
+    결제_건수: monthRows.length,
+    결제_금액합계: `₩${sum.toLocaleString("en-US")}`,
+    기록없는_명단: notCovered,
+    주의: "'기록없는_명단'은 선납·형제합산·방학권(다른 적용월) 때문에 곧 미납이 아님. 독촉 전 한 명씩 교차확인 필요. 시트 이름과 앱 명단 이름이 다르면 집계에서 빠질 수 있음.",
+  };
+}
+
 export type PaymentEntry = {
   student: string;
   pay_type?: string; // 카드/계좌이체
