@@ -16,9 +16,9 @@ export const dynamic = "force-dynamic";
 const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600", "700"] });
 function Wordmark({ size }: { size: number }) {
   return (
-    <span className={fredoka.className} style={{ fontSize: size, fontWeight: 600, letterSpacing: "-0.01em" }}>
+    <span className={fredoka.className} style={{ fontSize: size, fontWeight: 600, letterSpacing: "0.05em" }}>
       <span style={{ color: "#232B33" }}>MATCH</span>
-      <span style={{ color: "#14B8A6" }}>CARE</span>
+      <span style={{ color: "#14B8A6", marginLeft: "0.04em" }}>CARE</span>
     </span>
   );
 }
