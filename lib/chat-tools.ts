@@ -5,6 +5,7 @@ import { parseLevel, parseTrack, currentCycle, type GradeTrack } from "@/lib/gra
 import type { Academy } from "@/lib/academy-auth";
 import { findPayments, getPaymentSheet, getPaymentSummary, listWinterSpecial } from "@/lib/payment-sheet";
 import { listPending } from "@/lib/pending-payments";
+import { hasWinterSheet, listWinterRoster } from "@/lib/winter-sheet";
 
 type DB = ReturnType<typeof supabaseAdmin>;
 
@@ -237,6 +238,7 @@ export async function execChatTool(name: string, input: Record<string, unknown>,
     return await findPayments(academy, String(input.name ?? ""));
   }
   if (name === "list_winter_special") {
+    if (hasWinterSheet(academyId)) return await listWinterRoster(academyId); // 스케줄표(정확) 우선
     if (!getPaymentSheet(academy)) return { error: "이 학원은 결제 시트가 아직 연결 안 됐어요." };
     return await listWinterSpecial(academy, input.season ? String(input.season) : undefined);
   }

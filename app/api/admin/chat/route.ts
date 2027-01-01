@@ -6,27 +6,10 @@ import { requireAcademy } from "@/lib/require-academy";
 import { CHAT_TOOLS, execChatTool } from "@/lib/chat-tools";
 import { execWriteAction, type WriteAction } from "@/lib/chat-write";
 
-// 자동 분기: 단순 조회=Haiku(싸게), 학부모 응대초안=Sonnet(글빨).
-const QUERY_MODEL = "claude-haiku-4-5";
-const DRAFT_MODEL = "claude-sonnet-5";
+// 신뢰성 우선: 조회·응대 모두 Sonnet(도구 선택·지시 준수가 확실). 반포 1곳 dogfood라 비용 미미.
+// (예전 Haiku 조회는 도구를 안 쓰고 "없어요"로 때우는 뚱딴지 답이 잦아 폐기.)
+const MODEL = "claude-sonnet-5";
 const MAX_LOOPS = 6;
-
-// 아주 싼 Haiku로 "응대초안 작성이 목적인가" 한 번 분류 → 모델 선택.
-async function pickModel(client: Anthropic, lastUserText: string): Promise<string> {
-  try {
-    const r = await client.messages.create({
-      model: QUERY_MODEL,
-      max_tokens: 5,
-      system:
-        "너는 분류기다. 입력이 '학부모가 보낸 문자'처럼 보이면(존댓말로 묻거나 알림, 아이 이름 언급, 결제·결석·일정 문의나 통보) 원장이 '답장 써줘'라고 안 해도 draft다. 질문형이어도(예: '납부했는데 안 갔을까요? ○○로 보냈어요') 학부모 말투면 draft. 반대로 원장이 자기 데이터를 묻는 것(예: '오늘 몇 명 왔어', '27년1월 결제율', '○○ 급수', '미납 누구', '미확인 입금 뭐 있어')은 query. draft 또는 query, 이 한 단어만 출력한다.",
-      messages: [{ role: "user", content: lastUserText.slice(0, 1500) }],
-    });
-    const t = r.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("").toLowerCase();
-    return t.includes("draft") ? DRAFT_MODEL : QUERY_MODEL;
-  } catch {
-    return QUERY_MODEL;
-  }
-}
 
 const SYSTEM = `너는 줄넘기 학원 "매치케어"의 원장 운영 비서다. 원장이 말로 물어보면 데이터를 근거로 답한다.
 
@@ -34,7 +17,7 @@ const SYSTEM = `너는 줄넘기 학원 "매치케어"의 원장 운영 비서�
 - 도구로 가져온 실제 데이터만 근거로 말한다. 지어내지 않는다.
 - 질문에 맞는 도구가 있으면 되묻지 말고 바로 도구를 써서 답한다. 반·요일 명단은 list_class_roster, 오늘 올 예정은 get_today_schedule, 전체 현황/오늘 실제 출석/이탈은 get_overview, 특정 학생은 find_student. ("오늘 몇 명 올 예정?"은 get_today_schedule, "오늘 몇 명 왔어?"는 get_overview)
 - 되묻기는 정말 애매할 때만(동명이인, 뜻이 여러 개). 그 외엔 일단 도구로 찾아보고 답한다. 도구로도 데이터가 없으면 "그 정보는 아직 없어요"라고 솔직히.
-- 방학특강(방특) 인원·명단("방특 몇 명", "방학특강 명단", "겨울방특 누구")은 list_winter_special를 쓴다. 맨 위에 "방학특강 ○명" 한 줄, 그 아래 한 줄에 한 명씩 줄바꿈으로 "이름 — ○회권"(금액 있으면 덧붙임). 쉼표로 쭉 잇지 말 것.
+- 방학특강(방특) 인원·명단("방특 몇 명", "방학특강 명단", "겨울방특 누구")은 list_winter_special를 쓴다(스케줄표 기준). 맨 위 "방학특강 ○명", 그 아래 배정된_명단을 한 줄에 한 명씩, 요일미정_명단 있으면 "요일 미정 ○명: 이름(횟수권)"으로 따로 짧게. 쉼표로 쭉 잇지 말 것.
 - 결제 조회는 get_payments 도구를 쓴다(결제관리 시트에서 최근순). "○○ 결제했어/얼마 냈어/이번 달 결제/방특 결제" 같은 질문에 바로 쓴다.
 - ⚠️ 결제 결과는 시트 값을 그대로 전한다. 결제일·금액·적용월·등록횟수를 있는 그대로, 특히 날짜를 어림잡거나("12월 초") 바꾸지 말 것. 시트에 "11/26"이면 "11/26"이라고 말한다.
 - '등록횟수'는 그 달 총 수업 횟수지 '주 몇 회'가 아니다. 주N회는 시트에 없으니 절대 추측해서 말하지 않는다. 예: "전승준 11/26 카드 9만9천원, 적용월 26년12월, 등록횟수 4회예요." (등록횟수 4를 '주4회'라고 하면 안 됨)
@@ -206,8 +189,7 @@ export async function POST(req: NextRequest) {
   const client = new Anthropic();
   const messages: Anthropic.MessageParam[] = incoming.map((m) => ({ role: m.role, content: m.content }));
 
-  const lastUser = [...incoming].reverse().find((m) => m.role === "user")?.content ?? "";
-  const model = await pickModel(client, lastUser);
+  const model = MODEL;
 
   // 결제 기록을 do_write로 실행했으면, 그 정보로 [알림톡 보내기] 버튼을 띄우기 위해 보관.
   let pendingAlimtalk: { student?: string; amount?: string | number; pay_date?: string } | null = null;

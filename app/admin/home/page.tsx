@@ -101,8 +101,8 @@ export default async function HomePage() {
   return (
     <div className="min-h-dvh md:flex" style={{ background: "#F7F5F0", color: "#1c2a23" }}>
       {/* 데스크탑 사이드바 */}
-      <aside className="sticky top-0 hidden h-dvh w-[212px] flex-none flex-col border-r px-3 py-4 md:flex" style={{ background: "#F1ECE2", borderColor: "#E9E3D7" }}>
-        <div className="px-2 pb-5"><Wordmark h={26} /></div>
+      <aside className="sticky top-0 hidden h-dvh w-[252px] flex-none flex-col border-r px-4 py-6 md:flex" style={{ background: "#F1ECE2", borderColor: "#E9E3D7" }}>
+        <div className="px-2 pb-6"><Wordmark h={32} /></div>
         <NavItem href="/admin/home" label="홈" active />
         <NavItem href="/admin" label="출결·명단" />
         <NavItem href="/admin/feedback" label="피드백 검토" />
@@ -150,8 +150,8 @@ export default async function HomePage() {
 
 function NavItem({ href, label, active }: { href: string; label: string; active?: boolean }) {
   return (
-    <Link href={href} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px]" style={active ? { background: "#fff", color: "#0D9488", fontWeight: 800 } : { color: "#8f8a79", fontWeight: 600 }}>
-      <span className="h-3.5 w-3.5 flex-none rounded-[5px] border-[1.8px]" style={{ borderColor: "currentColor", opacity: 0.8 }} />
+    <Link href={href} className="flex items-center gap-3 rounded-xl px-3.5 py-3 text-[15px]" style={active ? { background: "#fff", color: "#0D9488", fontWeight: 800 } : { color: "#8f8a79", fontWeight: 600 }}>
+      <span className="h-4 w-4 flex-none rounded-[6px] border-[2px]" style={{ borderColor: "currentColor", opacity: 0.8 }} />
       {label}
     </Link>
   );
