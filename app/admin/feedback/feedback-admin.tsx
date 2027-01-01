@@ -468,19 +468,19 @@ function ReviewOverlay({
   return (
     <Section title={`검토 ${idx + 1} / ${ids.length}`}>
       <button onClick={onDone} style={{ ...ghostBtn, width: "auto", padding: "6px 12px", marginBottom: 10 }}>검토 끝내기</button>
-      <div style={{ ...qRowExp, border: "1px solid #E7ECF2" }}>
+      <div style={{ ...qRowExp, border: "1px solid #E9E3D7" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontWeight: 800, fontSize: 17 }}>{row.name}</span>
           <span style={{ fontSize: 12, color: muted }}>{trackLabel(row.track)} {row.level ? `${row.level}급` : ""}</span>
           {row.assignedTeacherId && <span style={{ fontSize: 11.5, color: muted, marginLeft: "auto" }}>{teacherName[row.assignedTeacherId] ?? ""}</span>}
         </div>
         {(row.childNote || row.lessonNote) && (
-          <div style={{ fontSize: 12.5, color: muted, margin: "8px 0 0", lineHeight: 1.55, background: "#F7F9FB", borderRadius: 10, padding: "9px 11px" }}>
-            {row.childNote && <div><b style={{ color: "#5B6572" }}>아이</b> {row.childNote}</div>}
-            {row.lessonNote && <div><b style={{ color: "#5B6572" }}>수업</b> {row.lessonNote}</div>}
+          <div style={{ fontSize: 12.5, color: muted, margin: "8px 0 0", lineHeight: 1.55, background: "#F4F0E8", borderRadius: 10, padding: "9px 11px" }}>
+            {row.childNote && <div><b style={{ color: "#6a776f" }}>아이</b> {row.childNote}</div>}
+            {row.lessonNote && <div><b style={{ color: "#6a776f" }}>수업</b> {row.lessonNote}</div>}
           </div>
         )}
-        <div style={{ fontSize: 10.5, fontWeight: 800, color: "#9AA3B2", margin: "10px 0 4px" }}>학부모에게 보낼 피드백</div>
+        <div style={{ fontSize: 10.5, fontWeight: 800, color: "#9aa69e", margin: "10px 0 4px" }}>학부모에게 보낼 피드백</div>
         <textarea value={msg} onChange={(e) => setMsg(e.target.value)} style={ta} />
         {err && <p style={{ ...note, color: "#d33" }}>{err}</p>}
         {holding ? (
@@ -538,10 +538,10 @@ function QueueRow({
   useEffect(() => { setMsg(row.parentMessage ?? ""); }, [row.parentMessage]);
 
   const meta: Record<QStatus, { dot: string; label: string; color: string }> = {
-    todo: { dot: "#CDD5CE", label: "미작성", color: "#98A2B3" },
+    todo: { dot: "#CDD5CE", label: "미작성", color: "#9aa69e" },
     written: { dot: "#0D9488", label: "작성됨", color: "#0A6F66" },
     confirmed: { dot: "#0A6F66", label: "컨펌", color: "#0A6F66" },
-    sent: { dot: "#C3CAD5", label: "발송완료", color: "#AAB2BF" },
+    sent: { dot: "#C3CAD5", label: "발송완료", color: "#9aa69e" },
   };
   const m = meta[st];
 
@@ -632,7 +632,7 @@ function QueueRow({
           <span style={{ fontSize: 12, color: muted }}>발송완료</span>
           <button type="button" onClick={onExpand} style={{ border: "none", background: "transparent", color: muted, fontSize: 16, cursor: "pointer", marginLeft: "auto" }} aria-label="접기">⌃</button>
         </div>
-        <div style={{ ...ta, background: "#F7F8FA", whiteSpace: "pre-wrap", color: muted }}>{row.parentMessage}</div>
+        <div style={{ ...ta, background: "#F4F0E8", whiteSpace: "pre-wrap", color: muted }}>{row.parentMessage}</div>
       </div>
     );
   }
@@ -734,7 +734,7 @@ function GradeEditor({
       onClick={() => setTrack(t)}
       style={{
         flex: 1,
-        border: `1px solid ${track === t ? "#0D9488" : "#e3e8f0"}`,
+        border: `1px solid ${track === t ? "#0D9488" : "#E9E3D7"}`,
         background: track === t ? "#D6F0EC" : "#fff",
         color: track === t ? "#0A6F66" : muted,
         borderRadius: 10,
@@ -773,7 +773,7 @@ function GradeEditor({
 
 function MiniStep({ value, onChange, min, max }: { value: number; onChange: (v: number) => void; min: number; max: number }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 3, background: "#F7F8FA", borderRadius: 11, padding: 4 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 3, background: "#F4F0E8", borderRadius: 11, padding: 4 }}>
       <button type="button" onClick={() => onChange(Math.max(min, value - 1))} style={miniBtn} aria-label="줄이기">−</button>
       <span style={{ minWidth: 30, textAlign: "center", fontSize: 16, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>{value}</span>
       <button type="button" onClick={() => onChange(Math.min(max, value + 1))} style={miniBtn} aria-label="늘리기">＋</button>
@@ -800,8 +800,8 @@ function Badge({ children, tone }: { children: React.ReactNode; tone?: "good" })
         fontWeight: 700,
         padding: "2px 8px",
         borderRadius: 99,
-        background: tone === "good" ? "#D6F0EC" : "#eef2f8",
-        color: tone === "good" ? "#0D9488" : "#6a7486",
+        background: tone === "good" ? "#D6F0EC" : "#EDE8DD",
+        color: tone === "good" ? "#0D9488" : "#8f8a79",
       }}
     >
       {children}
@@ -830,19 +830,19 @@ function trackLabel(t: "junior" | "demo" | "athlete" | null) {
   return t === "junior" ? "주니어 클럽" : t === "demo" ? "시범단 클럽" : t === "athlete" ? "선수단 클럽" : "클럽?";
 }
 
-const muted = "#6a7486";
+const muted = "#8f8a79";
 const miniBtn: React.CSSProperties = { width: 34, height: 34, border: "none", borderRadius: 8, background: "#fff", fontSize: 18, fontWeight: 600, cursor: "pointer", boxShadow: "0 1px 2px rgba(0,0,0,.06)" };
-const editPanel: React.CSSProperties = { background: "#F7F8FA", border: "1px solid #E3E6EC", borderRadius: 12, padding: "12px 13px", margin: "2px 0 8px" };
+const editPanel: React.CSSProperties = { background: "#F4F0E8", border: "1px solid #E9E3D7", borderRadius: 12, padding: "12px 13px", margin: "2px 0 8px" };
 const editRow: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, fontSize: 13.5, fontWeight: 600 };
 function gradeBtn(warn: boolean): React.CSSProperties {
-  return { border: `1px solid ${warn ? "#E8A33D" : "#E3E6EC"}`, background: warn ? "#FBEEDF" : "#fff", color: warn ? "#B0710A" : "#6a7486", borderRadius: 99, padding: "5px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" };
+  return { border: `1px solid ${warn ? "#E8A33D" : "#E9E3D7"}`, background: warn ? "#FBEEDF" : "#fff", color: warn ? "#B0710A" : "#8f8a79", borderRadius: 99, padding: "5px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer" };
 }
 const page: React.CSSProperties = {
   minHeight: "100dvh",
-  background: "#f4f7fc",
+  background: "#F7F5F0",
   padding: "20px 14px 60px",
   fontFamily: "-apple-system, 'Apple SD Gothic Neo', system-ui, sans-serif",
-  color: "#18202e",
+  color: "#1c2a23",
 };
 const wrap: React.CSSProperties = { maxWidth: 560, margin: "0 auto" };
 const sectionBox: React.CSSProperties = {
@@ -854,7 +854,7 @@ const sectionBox: React.CSSProperties = {
 };
 const bar: React.CSSProperties = {
   height: 7,
-  background: "#eef2f8",
+  background: "#EDE8DD",
   borderRadius: 99,
   marginTop: 12,
   overflow: "hidden",
@@ -870,7 +870,7 @@ const rowItem: React.CSSProperties = {
   alignItems: "center",
   gap: 10,
   padding: "9px 4px",
-  borderTop: "1px solid #f0f3f9",
+  borderTop: "1px solid #E9E3D7",
   cursor: "pointer",
 };
 const primaryBtn: React.CSSProperties = {
@@ -897,9 +897,9 @@ const sendBtn: React.CSSProperties = {
 };
 const ghostBtn: React.CSSProperties = {
   flex: 1,
-  border: "1px solid #e3e8f0",
+  border: "1px solid #E9E3D7",
   background: "#fff",
-  color: "#18202e",
+  color: "#1c2a23",
   fontSize: 14,
   fontWeight: 700,
   padding: "11px",
@@ -907,9 +907,9 @@ const ghostBtn: React.CSSProperties = {
   cursor: "pointer",
 };
 const chip: React.CSSProperties = {
-  border: "1px solid #e3e8f0",
+  border: "1px solid #E9E3D7",
   background: "#fff",
-  color: "#18202e",
+  color: "#1c2a23",
   borderRadius: 99,
   padding: "8px 13px",
   fontSize: 13,
@@ -918,7 +918,7 @@ const chip: React.CSSProperties = {
 };
 const select: React.CSSProperties = {
   flex: 1,
-  border: "1px solid #e3e8f0",
+  border: "1px solid #E9E3D7",
   borderRadius: 11,
   padding: "10px 12px",
   fontSize: 14,
@@ -927,8 +927,8 @@ const select: React.CSSProperties = {
 const ta: React.CSSProperties = {
   width: "100%",
   marginTop: 10,
-  border: "1px solid #e3e8f0",
-  background: "#f8fafd",
+  border: "1px solid #E9E3D7",
+  background: "#F7F5F0",
   borderRadius: 12,
   padding: "11px 12px",
   font: "inherit",
@@ -939,7 +939,7 @@ const ta: React.CSSProperties = {
   boxSizing: "border-box",
 };
 const card: React.CSSProperties = {
-  border: "1px solid #eef2f8",
+  border: "1px solid #EDE8DD",
   borderRadius: 14,
   padding: "13px 13px 14px",
 };
@@ -956,7 +956,7 @@ const batchBar: React.CSSProperties = {
   zIndex: 2,
   background: "#fff",
   padding: "4px 0 10px",
-  borderBottom: "1px solid #f0f3f9",
+  borderBottom: "1px solid #E9E3D7",
 };
 const confirmPanel: React.CSSProperties = {
   background: "#FEF3F2",
@@ -998,7 +998,7 @@ const chipRow: React.CSSProperties = {
   marginTop: 10,
 };
 const chipBase: React.CSSProperties = {
-  border: "1px solid #e3e8f0",
+  border: "1px solid #E9E3D7",
   borderRadius: 99,
   padding: "5px 11px",
   fontSize: 12.5,
@@ -1013,7 +1013,7 @@ const selRow: React.CSSProperties = {
   gap: 8,
   fontSize: 12.5,
   fontWeight: 600,
-  color: "#18202e",
+  color: "#1c2a23",
   margin: "10px 0 2px",
 };
 const groupHd: React.CSSProperties = {
@@ -1032,7 +1032,7 @@ const qRow: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 9,
-  border: "1px solid #eef2f8",
+  border: "1px solid #EDE8DD",
   borderRadius: 10,
   padding: "9px 11px",
   background: "#fff",
