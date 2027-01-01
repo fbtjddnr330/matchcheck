@@ -4,10 +4,11 @@
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import type { Academy } from "@/lib/academy-auth";
 import { appendPayment, editPayment } from "@/lib/payment-sheet";
+import { addPending, confirmPending } from "@/lib/pending-payments";
 
 type DB = ReturnType<typeof supabaseAdmin>;
 
-export type WriteKind = "absence" | "note" | "status" | "class" | "payment" | "payment_edit";
+export type WriteKind = "absence" | "note" | "status" | "class" | "payment" | "payment_edit" | "pending_add" | "pending_confirm";
 
 export type WriteAction = {
   kind: WriteKind;
@@ -34,7 +35,7 @@ export type WriteAction = {
   set_pay_type?: string;
 };
 
-const EXECUTABLE: WriteKind[] = ["absence", "note", "status", "class", "payment", "payment_edit"];
+const EXECUTABLE: WriteKind[] = ["absence", "note", "status", "class", "payment", "payment_edit", "pending_add", "pending_confirm"];
 export function isExecutable(kind: WriteKind): boolean {
   return EXECUTABLE.includes(kind);
 }
@@ -82,6 +83,13 @@ export async function execWriteAction(
 ): Promise<{ ok: boolean; message: string }> {
   const kind = action.kind;
 
+  if (kind === "pending_add") {
+    return await addPending(db, academyId, { student: action.student, amount: action.amount == null ? undefined : String(action.amount), apply_month: action.apply_month, note: action.content ?? action.reason });
+  }
+  if (kind === "pending_confirm") {
+    const r = await confirmPending(db, academyId, action.student ?? "");
+    return { ok: r.ok, message: r.message };
+  }
   if (kind === "payment_edit") {
     return await editPayment(academy, {
       student: action.student,

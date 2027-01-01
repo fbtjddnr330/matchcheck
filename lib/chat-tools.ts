@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { parseLevel, parseTrack, currentCycle, type GradeTrack } from "@/lib/grading";
 import type { Academy } from "@/lib/academy-auth";
 import { findPayments, getPaymentSheet, getPaymentSummary } from "@/lib/payment-sheet";
+import { listPending } from "@/lib/pending-payments";
 
 type DB = ReturnType<typeof supabaseAdmin>;
 
@@ -202,6 +203,11 @@ export const CHAT_TOOLS = [
     },
   },
   {
+    name: "list_pending_payments",
+    description: "아직 확인 전인 '미확인 입금' 대기 목록을 가져온다. '미확인 입금 뭐 있어', '입금 대기 누구', '확인할 거 뭐 있어' 같은 질문에 사용.",
+    input_schema: { type: "object" as const, properties: {}, required: [] as string[] },
+  },
+  {
     name: "get_payment_summary",
     description: "특정 적용월의 전체 결제 현황을 집계한다(결제율, 결제 건수·금액합계, 기록 없는 명단). '27년1월 결제율', '12월 결제 현황', '이번 달 몇 명 냈어', '미납 누구' 같은 전체/비율 질문에 사용. (한 명 조회는 get_payments)",
     input_schema: {
@@ -221,6 +227,7 @@ export async function execChatTool(name: string, input: Record<string, unknown>,
     if (!getPaymentSheet(academy)) return { 결과: "이 학원은 결제 시트가 아직 연결 안 됐어요(결제관리 시트 URL 설정 필요)." };
     return await findPayments(academy, String(input.name ?? ""));
   }
+  if (name === "list_pending_payments") return await listPending(db, academyId);
   if (name === "get_payment_summary") {
     if (!getPaymentSheet(academy)) return { error: "이 학원은 결제 시트가 아직 연결 안 됐어요." };
     const { data } = await db.from("students").select("name").eq("academy_id", academyId).eq("status", "active");
