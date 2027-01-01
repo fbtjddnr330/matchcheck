@@ -27,8 +27,8 @@ type Msg = { role: "user" | "assistant"; content?: string; reply?: Reply; alimta
 const EXECUTABLE = new Set(["absence", "status", "class", "note", "payment", "payment_edit"]);
 
 // 세이지 스튜디오 팔레트
-const ACC = "#12634A";
-const ACC_DK = "#0E4F3B";
+const ACC = "#0D9488";
+const ACC_DK = "#0A6F66";
 const INK = "#1c2a23";
 const SUB = "#8f8a79";
 const LINE = "#E9E3D7";

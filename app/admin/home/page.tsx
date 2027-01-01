@@ -11,6 +11,17 @@ import HomeChat from "./home-chat";
 export const metadata = { title: "홈" };
 export const dynamic = "force-dynamic";
 
+// 로고 워드마크용 둥근 폰트(애플 기기에서 로고의 둥근 느낌 근접). MATCH=먹, CARE=teal.
+const RND = "ui-rounded, -apple-system, 'SF Pro Rounded', system-ui, sans-serif";
+function Wordmark({ size }: { size: number }) {
+  return (
+    <span className="font-black" style={{ fontFamily: RND, fontSize: size, letterSpacing: "-0.02em" }}>
+      <span style={{ color: "#232B33" }}>MATCH</span>
+      <span style={{ color: "#14B8A6" }}>CARE</span>
+    </span>
+  );
+}
+
 function kstTodayDateStr(): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Seoul",
@@ -96,10 +107,7 @@ export default async function HomePage() {
     <div className="min-h-dvh md:flex" style={{ background: "#F7F5F0", color: "#1c2a23" }}>
       {/* 데스크탑 사이드바 */}
       <aside className="sticky top-0 hidden h-dvh w-[212px] flex-none flex-col border-r px-3 py-4 md:flex" style={{ background: "#F1ECE2", borderColor: "#E9E3D7" }}>
-        <div className="flex items-center gap-2 px-2 pb-5 text-[15px] font-extrabold">
-          <span className="grid h-6 w-6 place-items-center rounded-lg text-[13px] font-black text-white" style={{ background: "#12634A" }}>M</span>
-          매치케어
-        </div>
+        <div className="px-2 pb-5"><Wordmark size={21} /></div>
         <NavItem href="/admin/home" label="홈" active />
         <NavItem href="/admin" label="출결·명단" />
         <NavItem href="/admin/feedback" label="피드백 검토" />
@@ -112,10 +120,8 @@ export default async function HomePage() {
       <main className="min-w-0 flex-1">
         {/* 모바일 상단바 */}
         <div className="flex items-center justify-between px-5 pb-1 pt-5 md:hidden">
-          <div className="flex items-center gap-2 text-[14px] font-extrabold">
-            <span className="grid h-6 w-6 place-items-center rounded-lg text-[13px] font-black text-white" style={{ background: "#12634A" }}>M</span>매치케어
-          </div>
-          <span className="rounded-full px-2.5 py-1 text-[10.5px] font-bold" style={{ background: "#E6EEE8", color: "#3a6a56" }}>● {academy.name}</span>
+          <Wordmark size={18} />
+          <span className="rounded-full px-2.5 py-1 text-[10.5px] font-bold" style={{ background: "#D6F0EC", color: "#0E7C70" }}>● {academy.name}</span>
         </div>
 
         <div className="mx-auto w-full max-w-2xl px-5 pb-28 pt-6 md:px-8 md:pb-16 md:pt-14">
@@ -145,7 +151,7 @@ export default async function HomePage() {
 
 function NavItem({ href, label, active }: { href: string; label: string; active?: boolean }) {
   return (
-    <Link href={href} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px]" style={active ? { background: "#fff", color: "#12634A", fontWeight: 800 } : { color: "#8f8a79", fontWeight: 600 }}>
+    <Link href={href} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px]" style={active ? { background: "#fff", color: "#0D9488", fontWeight: 800 } : { color: "#8f8a79", fontWeight: 600 }}>
       <span className="h-3.5 w-3.5 flex-none rounded-[5px] border-[1.8px]" style={{ borderColor: "currentColor", opacity: 0.8 }} />
       {label}
     </Link>
@@ -153,7 +159,7 @@ function NavItem({ href, label, active }: { href: string; label: string; active?
 }
 
 function SignalCard({ n, label, tone, href }: { n: number; label: string; tone?: "warn" | "bad"; href?: string }) {
-  const c = tone === "warn" ? "#B5722A" : tone === "bad" ? "#A8443C" : "#12634A";
+  const c = tone === "warn" ? "#B5722A" : tone === "bad" ? "#A8443C" : "#0D9488";
   const inner = (
     <div className="rounded-2xl border bg-white p-3.5 md:p-4" style={{ borderColor: "#E9E3D7" }}>
       <div className="text-[24px] font-extrabold leading-none tracking-tight md:text-[27px]" style={{ color: c }}>{n}</div>
@@ -164,7 +170,7 @@ function SignalCard({ n, label, tone, href }: { n: number; label: string; tone?:
 }
 
 function Tab({ href, label, active }: { href: string; label: string; active?: boolean }) {
-  const c = active ? "#12634A" : "#8f8a79";
+  const c = active ? "#0D9488" : "#8f8a79";
   return (
     <Link href={href} className="flex flex-col items-center gap-1 text-[10.5px] font-bold" style={{ color: c }}>
       <span className="h-5 w-5 rounded-md border-[1.8px]" style={{ borderColor: "currentColor", opacity: 0.8 }} />
