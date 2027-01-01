@@ -1,6 +1,7 @@
 // 원장 관제센터 홈 (/admin/home). 미니멀하지만 똑똑: 현황 신호 타일 + 채팅 입구(두뇌는 다음 단계).
 // 신호 타일은 전부 지금 데이터(출결·피드백)로 계산 — LLM/토큰 안 씀.
 import Link from "next/link";
+import { Fredoka } from "next/font/google";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -11,11 +12,11 @@ import HomeChat from "./home-chat";
 export const metadata = { title: "홈" };
 export const dynamic = "force-dynamic";
 
-// 로고 워드마크용 둥근 폰트(애플 기기에서 로고의 둥근 느낌 근접). MATCH=먹, CARE=teal.
-const RND = "ui-rounded, -apple-system, 'SF Pro Rounded', system-ui, sans-serif";
+// 로고 워드마크 — 둥근 폰트 Fredoka(self-host). MATCH=먹, CARE=teal. 실제 로고에 근접.
+const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600", "700"] });
 function Wordmark({ size }: { size: number }) {
   return (
-    <span className="font-black" style={{ fontFamily: RND, fontSize: size, letterSpacing: "-0.02em" }}>
+    <span className={fredoka.className} style={{ fontSize: size, fontWeight: 600, letterSpacing: "-0.01em" }}>
       <span style={{ color: "#232B33" }}>MATCH</span>
       <span style={{ color: "#14B8A6" }}>CARE</span>
     </span>
