@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getAcademyForUser } from "@/lib/academy-auth";
 import { currentCycle, parseLevel, parseTrack } from "@/lib/grading";
 import FeedbackAdmin, { type Row } from "./feedback-admin";
+import { AdminShell } from "../admin-shell";
 
 export const metadata = { title: "피드백 검토" };
 export const dynamic = "force-dynamic";
@@ -90,11 +91,13 @@ export default async function FeedbackAdminPage() {
   });
 
   return (
-    <FeedbackAdmin
-      academyName={academy.name}
-      cycle={cycle}
-      teachers={(teachersRes.data ?? []).map((t) => ({ id: t.id, name: t.name }))}
-      rows={rows}
-    />
+    <AdminShell academyName={academy.name} active="feedback">
+      <FeedbackAdmin
+        academyName={academy.name}
+        cycle={cycle}
+        teachers={(teachersRes.data ?? []).map((t) => ({ id: t.id, name: t.name }))}
+        rows={rows}
+      />
+    </AdminShell>
   );
 }

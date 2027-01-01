@@ -7,15 +7,10 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getAcademyForUser } from "@/lib/academy-auth";
 import { currentCycle } from "@/lib/grading";
 import HomeChat from "./home-chat";
+import { AdminShell } from "../admin-shell";
 
 export const metadata = { title: "홈" };
 export const dynamic = "force-dynamic";
-
-// 로고 워드마크 — 실제 로고 이미지(public/matchcare-logo.png). 흰 배경은 multiply로 녹임.
-// eslint-disable-next-line @next/next/no-img-element
-function Wordmark({ h }: { h: number }) {
-  return <img src="/matchcare-logo.png" alt="매치케어" style={{ height: h, width: "auto", mixBlendMode: "multiply" }} />;
-}
 
 function kstTodayDateStr(): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -97,64 +92,33 @@ export default async function HomePage() {
   void sentCount;
   const dateLabel = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric", weekday: "long" }).format(new Date());
 
-  // 세이지 스튜디오: 데스크탑=사이드바+신호카드 위, 모바일=채팅(검색창) 위+카드 아래+하단탭.
+  // 공통 틀(AdminShell)로 감싼 홈 — 빈 상태 화면 중앙 정렬. 기능 동일.
   return (
-    <div className="min-h-dvh md:flex" style={{ background: "#F7F5F0", color: "#1c2a23" }}>
-      {/* 데스크탑 사이드바 */}
-      <aside className="sticky top-0 hidden h-dvh w-[252px] flex-none flex-col border-r px-4 py-6 md:flex" style={{ background: "#F1ECE2", borderColor: "#E9E3D7" }}>
-        <div className="px-2 pb-6"><Wordmark h={32} /></div>
-        <NavItem href="/admin/home" label="홈" active />
-        <NavItem href="/admin" label="출결·명단" />
-        <NavItem href="/admin/feedback" label="피드백 검토" />
-        <div className="mt-auto border-t px-2 pt-3 text-[11px]" style={{ borderColor: "#E9E3D7", color: "#8f8a79" }}>
-          <b className="block text-[12px]" style={{ color: "#1c2a23" }}>{academy.name}</b>
-          류성욱 원장
+    <AdminShell academyName={academy.name} active="home" center>
+      <div className="mx-auto w-full max-w-2xl text-center">
+        <div className="mb-3.5 flex flex-wrap items-center justify-center gap-2.5">
+          <Wordmark h={32} />
+          <span className="rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: "#D6F0EC", color: "#0E7C70" }}>{academy.name}</span>
         </div>
-      </aside>
+        <h2 className="text-[24px] font-extrabold tracking-tight md:text-[28px]">원장님, 무엇을 도와드릴까요?</h2>
+        <p className="mt-1 text-[12.5px]" style={{ color: "#8f8a79" }}>{dateLabel} · 재원 {activeCount}명</p>
 
-      <main className="flex min-h-dvh min-w-0 flex-1 flex-col">
-        {/* 모바일 상단바 */}
-        <div className="flex flex-none items-center justify-between px-5 pb-1 pt-5 md:hidden">
-          <Wordmark h={20} />
-          <span className="rounded-full px-2.5 py-1 text-[10.5px] font-bold" style={{ background: "#D6F0EC", color: "#0E7C70" }}>● {academy.name}</span>
-        </div>
-
-        <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-5 pb-28 text-center md:px-8 md:pb-16">
-          <div className="mb-3.5 flex flex-wrap items-center justify-center gap-2.5">
-            <Wordmark h={32} />
-            <span className="rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: "#D6F0EC", color: "#0E7C70" }}>{academy.name}</span>
+        <div className="mt-6 flex flex-col gap-6">
+          <div className="order-2 grid grid-cols-3 gap-2.5 md:order-1 md:gap-3">
+            <SignalCard n={todayAttend} label="오늘 출석" />
+            <SignalCard n={reviewWaiting} label="검토 대기" tone="warn" href="/admin/feedback" />
+            <SignalCard n={churnCount} label="이탈 조짐" tone="bad" href="/admin" />
           </div>
-          <h2 className="text-[24px] font-extrabold tracking-tight md:text-[28px]">원장님, 무엇을 도와드릴까요?</h2>
-          <p className="mt-1 text-[12.5px]" style={{ color: "#8f8a79" }}>{dateLabel} · 재원 {activeCount}명</p>
-
-          <div className="mt-6 flex flex-col gap-6">
-            <div className="order-2 grid grid-cols-3 gap-2.5 md:order-1 md:gap-3">
-              <SignalCard n={todayAttend} label="오늘 출석" />
-              <SignalCard n={reviewWaiting} label="검토 대기" tone="warn" href="/admin/feedback" />
-              <SignalCard n={churnCount} label="이탈 조짐" tone="bad" href="/admin" />
-            </div>
-            <div className="order-1 md:order-2"><HomeChat /></div>
-          </div>
+          <div className="order-1 md:order-2"><HomeChat /></div>
         </div>
-      </main>
-
-      {/* 모바일 하단 탭 */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t px-2 py-2 md:hidden" style={{ background: "#F1ECE2", borderColor: "#E9E3D7" }}>
-        <Tab href="/admin/home" label="홈" active />
-        <Tab href="/admin" label="출결" />
-        <Tab href="/admin/feedback" label="피드백" />
-      </nav>
-    </div>
+      </div>
+    </AdminShell>
   );
 }
 
-function NavItem({ href, label, active }: { href: string; label: string; active?: boolean }) {
-  return (
-    <Link href={href} className="flex items-center gap-3 rounded-xl px-3.5 py-3 text-[15px]" style={active ? { background: "#fff", color: "#0D9488", fontWeight: 800 } : { color: "#8f8a79", fontWeight: 600 }}>
-      <span className="h-4 w-4 flex-none rounded-[6px] border-[2px]" style={{ borderColor: "currentColor", opacity: 0.8 }} />
-      {label}
-    </Link>
-  );
+// eslint-disable-next-line @next/next/no-img-element
+function Wordmark({ h }: { h: number }) {
+  return <img src="/matchcare-logo.png" alt="매치케어" style={{ height: h, width: "auto", mixBlendMode: "multiply" }} />;
 }
 
 function SignalCard({ n, label, tone, href }: { n: number; label: string; tone?: "warn" | "bad"; href?: string }) {
@@ -166,14 +130,4 @@ function SignalCard({ n, label, tone, href }: { n: number; label: string; tone?:
     </div>
   );
   return href ? <Link href={href} className="block transition hover:brightness-[0.99]">{inner}</Link> : inner;
-}
-
-function Tab({ href, label, active }: { href: string; label: string; active?: boolean }) {
-  const c = active ? "#0D9488" : "#8f8a79";
-  return (
-    <Link href={href} className="flex flex-col items-center gap-1 text-[10.5px] font-bold" style={{ color: c }}>
-      <span className="h-5 w-5 rounded-md border-[1.8px]" style={{ borderColor: "currentColor", opacity: 0.8 }} />
-      {label}
-    </Link>
-  );
 }

@@ -539,8 +539,8 @@ function QueueRow({
 
   const meta: Record<QStatus, { dot: string; label: string; color: string }> = {
     todo: { dot: "#CDD5CE", label: "미작성", color: "#98A2B3" },
-    written: { dot: "#03B254", label: "작성됨", color: "#10864A" },
-    confirmed: { dot: "#10864A", label: "컨펌", color: "#10864A" },
+    written: { dot: "#0D9488", label: "작성됨", color: "#0A6F66" },
+    confirmed: { dot: "#0A6F66", label: "컨펌", color: "#0A6F66" },
     sent: { dot: "#C3CAD5", label: "발송완료", color: "#AAB2BF" },
   };
   const m = meta[st];
@@ -610,7 +610,7 @@ function QueueRow({
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <span style={{ fontWeight: 700, fontSize: 14 }}>{row.name}</span>
             <span style={{ fontSize: 11.5, color: muted }}>{trackLabel(row.track)} {row.level ? `${row.level}급` : ""}</span>
-            {row.promoted && <span style={{ fontSize: 10.5, fontWeight: 800, color: "#10864A" }}>승급</span>}
+            {row.promoted && <span style={{ fontSize: 10.5, fontWeight: 800, color: "#0A6F66" }}>승급</span>}
             <span style={{ marginLeft: "auto", fontSize: 10, fontWeight: 800, color: m.color }}>{m.label}</span>
           </div>
           <div style={qPreview}>
@@ -627,7 +627,7 @@ function QueueRow({
     return (
       <div style={qRowExp}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 14, color: "#10864A", fontWeight: 800 }}>✓</span>
+          <span style={{ fontSize: 14, color: "#0A6F66", fontWeight: 800 }}>✓</span>
           <span style={{ fontWeight: 700, fontSize: 15 }}>{row.name}</span>
           <span style={{ fontSize: 12, color: muted }}>발송완료</span>
           <button type="button" onClick={onExpand} style={{ border: "none", background: "transparent", color: muted, fontSize: 16, cursor: "pointer", marginLeft: "auto" }} aria-label="접기">⌃</button>
@@ -734,9 +734,9 @@ function GradeEditor({
       onClick={() => setTrack(t)}
       style={{
         flex: 1,
-        border: `1px solid ${track === t ? "#03C75A" : "#e3e8f0"}`,
-        background: track === t ? "#E4F8EC" : "#fff",
-        color: track === t ? "#06924A" : muted,
+        border: `1px solid ${track === t ? "#0D9488" : "#e3e8f0"}`,
+        background: track === t ? "#D6F0EC" : "#fff",
+        color: track === t ? "#0A6F66" : muted,
         borderRadius: 10,
         padding: "8px 0",
         fontSize: 13.5,
@@ -800,8 +800,8 @@ function Badge({ children, tone }: { children: React.ReactNode; tone?: "good" })
         fontWeight: 700,
         padding: "2px 8px",
         borderRadius: 99,
-        background: tone === "good" ? "#e3f6ec" : "#eef2f8",
-        color: tone === "good" ? "#12a150" : "#6a7486",
+        background: tone === "good" ? "#D6F0EC" : "#eef2f8",
+        color: tone === "good" ? "#0D9488" : "#6a7486",
       }}
     >
       {children}
@@ -816,7 +816,7 @@ function Dot() {
         width: 7,
         height: 7,
         borderRadius: 99,
-        background: "#03C75A",
+        background: "#0D9488",
         marginLeft: 6,
       }}
       title="오늘 출석"
@@ -862,7 +862,7 @@ const bar: React.CSSProperties = {
 const barFill: React.CSSProperties = {
   display: "block",
   height: "100%",
-  background: "#12a150",
+  background: "#0D9488",
   borderRadius: 99,
 };
 const rowItem: React.CSSProperties = {
@@ -876,7 +876,7 @@ const rowItem: React.CSSProperties = {
 const primaryBtn: React.CSSProperties = {
   width: "100%",
   border: "none",
-  background: "#03C75A",
+  background: "#0D9488",
   color: "#fff",
   fontSize: 14.5,
   fontWeight: 700,
@@ -887,7 +887,7 @@ const primaryBtn: React.CSSProperties = {
 const sendBtn: React.CSSProperties = {
   flex: 1,
   border: "none",
-  background: "#12a150",
+  background: "#0D9488",
   color: "#fff",
   fontSize: 14,
   fontWeight: 700,
@@ -1006,7 +1006,7 @@ const chipBase: React.CSSProperties = {
   cursor: "pointer",
 };
 const chipOff: React.CSSProperties = { ...chipBase, background: "#fff", color: muted };
-const chipOn: React.CSSProperties = { ...chipBase, background: "#03C75A", color: "#fff", borderColor: "#03C75A" };
+const chipOn: React.CSSProperties = { ...chipBase, background: "#0D9488", color: "#fff", borderColor: "#0D9488" };
 const selRow: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -1058,7 +1058,7 @@ const qPreview: React.CSSProperties = {
   maxWidth: "100%",
 };
 const qRowExp: React.CSSProperties = {
-  border: "1px solid #03C75A",
+  border: "1px solid #0D9488",
   borderRadius: 12,
   padding: "12px 13px 14px",
   background: "#fff",
