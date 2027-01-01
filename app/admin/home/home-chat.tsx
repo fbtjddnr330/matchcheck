@@ -166,7 +166,7 @@ export default function HomeChat() {
   const st = (o: Record<number, "idle" | "busy" | "done" | "err">, i: number) => o[i] ?? "idle";
 
   return (
-    <div className="w-full">
+    <div className="w-full text-left">
       {/* 검색창(입력) 위로 */}
       <form
         onSubmit={(e) => { e.preventDefault(); void send(v); }}
@@ -185,7 +185,7 @@ export default function HomeChat() {
       </form>
 
       {messages.length === 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
           {SUGGESTIONS.map((s) => (
             <button key={s} onClick={() => void send(s)} className="rounded-full px-3.5 py-2 text-[12.5px] font-semibold" style={{ background: "#EDE8DD", color: "#5a6d62" }}>
               {s}

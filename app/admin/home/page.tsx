@@ -112,15 +112,15 @@ export default async function HomePage() {
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1">
+      <main className="flex min-h-dvh min-w-0 flex-1 flex-col">
         {/* 모바일 상단바 */}
-        <div className="flex items-center justify-between px-5 pb-1 pt-5 md:hidden">
+        <div className="flex flex-none items-center justify-between px-5 pb-1 pt-5 md:hidden">
           <Wordmark h={20} />
           <span className="rounded-full px-2.5 py-1 text-[10.5px] font-bold" style={{ background: "#D6F0EC", color: "#0E7C70" }}>● {academy.name}</span>
         </div>
 
-        <div className="mx-auto w-full max-w-2xl px-5 pb-28 pt-6 md:px-8 md:pb-16 md:pt-14">
-          <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
+        <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-5 pb-28 text-center md:px-8 md:pb-16">
+          <div className="mb-3.5 flex flex-wrap items-center justify-center gap-2.5">
             <Wordmark h={32} />
             <span className="rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: "#D6F0EC", color: "#0E7C70" }}>{academy.name}</span>
           </div>
