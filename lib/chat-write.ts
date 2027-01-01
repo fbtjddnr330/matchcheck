@@ -3,11 +3,11 @@
 // 돈(결제·방특)은 앱이 아니라 구글시트 영역이라 여기선 실행하지 않고 'payment'로 짚어만 준다.
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import type { Academy } from "@/lib/academy-auth";
-import { appendPayment } from "@/lib/payment-sheet";
+import { appendPayment, editPayment } from "@/lib/payment-sheet";
 
 type DB = ReturnType<typeof supabaseAdmin>;
 
-export type WriteKind = "absence" | "note" | "status" | "class" | "payment";
+export type WriteKind = "absence" | "note" | "status" | "class" | "payment" | "payment_edit";
 
 export type WriteAction = {
   kind: WriteKind;
@@ -26,9 +26,15 @@ export type WriteAction = {
   amount?: string | number;
   apply_month?: string; // 예: 26년12월, 2027겨울방학
   count?: string | number; // 등록횟수
+  // payment_edit(기존 줄 정정)
+  old_amount?: string | number; // 특정용(기존 금액)
+  set_amount?: string | number;
+  set_count?: string | number;
+  set_pay_date?: string;
+  set_pay_type?: string;
 };
 
-const EXECUTABLE: WriteKind[] = ["absence", "note", "status", "class", "payment"];
+const EXECUTABLE: WriteKind[] = ["absence", "note", "status", "class", "payment", "payment_edit"];
 export function isExecutable(kind: WriteKind): boolean {
   return EXECUTABLE.includes(kind);
 }
@@ -76,8 +82,19 @@ export async function execWriteAction(
 ): Promise<{ ok: boolean; message: string }> {
   const kind = action.kind;
 
+  if (kind === "payment_edit") {
+    return await editPayment(academy, {
+      student: action.student,
+      apply_month: action.apply_month,
+      old_amount: action.old_amount,
+      set_amount: action.set_amount,
+      set_count: action.set_count,
+      set_pay_date: action.set_pay_date,
+      set_pay_type: action.set_pay_type,
+    });
+  }
   if (kind === "payment") {
-    // 결제관리 시트에 새 결제 한 줄 추가(append). 기존 줄 '수정'은 아직 미지원.
+    // 결제관리 시트에 새 결제 한 줄 추가(append).
     return await appendPayment(academy, {
       student: action.student ?? "",
       pay_type: action.pay_type,

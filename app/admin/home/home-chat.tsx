@@ -21,7 +21,8 @@ type WriteAction = {
 };
 type Reply = { summary?: string; evidence?: string; draft: string; action?: WriteAction };
 type Alim = { student?: string; amount?: string | number; pay_date?: string };
-type Msg = { role: "user" | "assistant"; content?: string; reply?: Reply; alimtalk?: Alim };
+type EditPayload = Record<string, unknown>;
+type Msg = { role: "user" | "assistant"; content?: string; reply?: Reply; alimtalk?: Alim; edit?: EditPayload };
 
 const EXECUTABLE = new Set(["absence", "status", "class", "note", "payment"]);
 const GREEN = "#03B254";
@@ -43,6 +44,8 @@ export default function HomeChat() {
   const [actMsg, setActMsg] = useState<Record<number, string>>({});
   const [alimState, setAlimState] = useState<Record<number, "idle" | "busy" | "done" | "err">>({});
   const [alimMsg, setAlimMsg] = useState<Record<number, string>>({});
+  const [editState, setEditState] = useState<Record<number, "idle" | "busy" | "done" | "err">>({});
+  const [editMsg, setEditMsg] = useState<Record<number, string>>({});
   const boxRef = useRef<HTMLDivElement>(null);
 
   function scrollDown() {
@@ -66,6 +69,8 @@ export default function HomeChat() {
       if (d.type === "reply" && d.reply) {
         const reply = d.reply as Reply;
         setMessages((m) => [...m, { role: "assistant", reply, content: [reply.summary, reply.draft].filter(Boolean).join("\n\n") }]);
+      } else if (d.type === "edit" && d.edit) {
+        setMessages((m) => [...m, { role: "assistant", content: d.message ?? "이렇게 수정할까요?", edit: d.edit }]);
       } else {
         setMessages((m) => [...m, { role: "assistant", content: d.answer ?? "답을 못 받았어요.", alimtalk: d.alimtalk }]);
       }
@@ -134,6 +139,31 @@ export default function HomeChat() {
     }
   }
 
+  async function runEdit(i: number, edit: EditPayload) {
+    if (editState[i] === "busy" || editState[i] === "done") return;
+    setEditState((s) => ({ ...s, [i]: "busy" }));
+    try {
+      const r = await fetch("/api/admin/chat/act", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: { kind: "payment_edit", ...edit } }),
+      });
+      const d = await r.json();
+      if (d.ok) {
+        setEditState((s) => ({ ...s, [i]: "done" }));
+        setMessages((m) => [...m, { role: "assistant", content: `✅ ${d.message}` }]);
+      } else {
+        setEditState((s) => ({ ...s, [i]: "err" }));
+        setEditMsg((s) => ({ ...s, [i]: d.message ?? "수정하지 못했어요." }));
+      }
+    } catch {
+      setEditState((s) => ({ ...s, [i]: "err" }));
+      setEditMsg((s) => ({ ...s, [i]: "수정 중 문제가 생겼어요." }));
+    } finally {
+      scrollDown();
+    }
+  }
+
   return (
     <div className="w-full">
       {messages.length > 0 && (
@@ -153,6 +183,23 @@ export default function HomeChat() {
                   <div className="whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed" style={{ background: "#F4F6F8", color: "#2a333d", borderBottomLeftRadius: 6 }}>
                     {m.content}
                   </div>
+                  {m.edit && (
+                    <div className="flex items-center gap-2">
+                      {(editState[i] ?? "idle") === "done" ? (
+                        <span className="text-[11px] font-extrabold" style={{ color: GREEN_INK }}>✅ 수정됨</span>
+                      ) : (
+                        <button
+                          onClick={() => runEdit(i, m.edit!)}
+                          disabled={(editState[i] ?? "idle") === "busy"}
+                          className="whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-extrabold text-white disabled:opacity-50"
+                          style={{ background: (editState[i] ?? "idle") === "err" ? "#B4541C" : "#9A6700" }}
+                        >
+                          {(editState[i] ?? "idle") === "busy" ? "수정 중…" : (editState[i] ?? "idle") === "err" ? "다시 수정" : "✏️ 수정하기"}
+                        </button>
+                      )}
+                      {(editState[i] ?? "idle") === "err" && editMsg[i] && <span className="text-[11px] text-[#B4541C]">{editMsg[i]}</span>}
+                    </div>
+                  )}
                   {m.alimtalk && (
                     <div className="flex items-center gap-2">
                       {(alimState[i] ?? "idle") === "done" ? (

@@ -205,6 +205,73 @@ export type PaymentEntry = {
   count?: string | number; // 등록횟수
 };
 
+// 기존 결제 줄 '정정'. 학생+적용월(+기존금액)으로 딱 한 줄을 특정해서 해당 셀만 덮어쓴다.
+// 여러 줄이 맞으면 실행하지 않고 되묻는다(엉뚱한 줄 덮어쓰기 방지).
+export type PaymentEdit = {
+  student?: string;
+  apply_month?: string; // 고칠 줄의 적용월
+  old_amount?: string | number; // 같은 적용월 여러 줄일 때 특정용(기존 금액)
+  set_amount?: string | number;
+  set_count?: string | number;
+  set_pay_date?: string;
+  set_pay_type?: string;
+};
+export async function editPayment(academy: Academy, edit: PaymentEdit): Promise<{ ok: boolean; message: string }> {
+  const sheet = getPaymentSheet(academy);
+  if (!sheet) return { ok: false, message: "이 학원은 결제 시트가 아직 연결 안 됐어요." };
+  const sName = normRoster(edit.student ?? "");
+  if (!sName) return { ok: false, message: "어느 학생인지 이름이 필요해요." };
+  const aMonth = (edit.apply_month ?? "").replace(/\s/g, "");
+  const oAmt = edit.old_amount == null ? "" : String(edit.old_amount).replace(/[^0-9]/g, "");
+
+  let raw: string[][];
+  try {
+    raw = await fetchSheetRaw(sheet.id, sheet.tab);
+  } catch {
+    return { ok: false, message: "결제 시트를 불러오지 못했어요." };
+  }
+
+  const hits: number[] = [];
+  for (let i = 1; i < raw.length; i++) {
+    const r = raw[i];
+    if (normRoster(r[0] ?? "") !== sName) continue;
+    if (aMonth && !(r[4] ?? "").replace(/\s/g, "").includes(aMonth)) continue;
+    if (oAmt && (r[3] ?? "").replace(/[^0-9]/g, "") !== oAmt) continue;
+    hits.push(i);
+  }
+  if (hits.length === 0) return { ok: false, message: `${edit.student} ${edit.apply_month ?? ""} 결제 줄을 못 찾았어요. 적용월을 정확히 알려주세요.` };
+  if (hits.length > 1) return { ok: false, message: `${edit.student} ${edit.apply_month ?? ""} 조건에 ${hits.length}줄이 맞아요. 기존 금액도 알려주시면 딱 집어서 고칠게요.` };
+
+  const idx = hits[0];
+  const rowNum = idx + 1;
+  // 안전 재확인: 그 줄 이름이 정말 맞는지
+  if (normRoster(raw[idx][0] ?? "") !== sName) return { ok: false, message: "대상 줄이 안 맞아요. 다시 확인해 주세요." };
+
+  const changes: string[] = [];
+  try {
+    if (edit.set_amount != null && String(edit.set_amount).trim() !== "") {
+      await updateSheetCell(sheet.id, `'${sheet.tab}'!D${rowNum}`, fmtAmount(edit.set_amount));
+      changes.push(`금액 ${fmtAmount(edit.set_amount)}`);
+    }
+    if (edit.set_count != null && String(edit.set_count).trim() !== "") {
+      await updateSheetCell(sheet.id, `'${sheet.tab}'!G${rowNum}`, String(edit.set_count));
+      changes.push(`등록횟수 ${edit.set_count}`);
+    }
+    if (edit.set_pay_date?.trim()) {
+      await updateSheetCell(sheet.id, `'${sheet.tab}'!C${rowNum}`, edit.set_pay_date.trim());
+      changes.push(`결제일 ${edit.set_pay_date.trim()}`);
+    }
+    if (edit.set_pay_type?.trim()) {
+      await updateSheetCell(sheet.id, `'${sheet.tab}'!B${rowNum}`, edit.set_pay_type.trim());
+      changes.push(`수납 ${edit.set_pay_type.trim()}`);
+    }
+  } catch {
+    return { ok: false, message: "수정 중 문제가 생겼어요(권한/통신). 잠시 후 다시." };
+  }
+  if (changes.length === 0) return { ok: false, message: "바꿀 값이 없어요." };
+  return { ok: true, message: `${raw[idx][0]} ${edit.apply_month ?? ""} 수정 완료: ${changes.join(", ")}.` };
+}
+
 // 새 결제 한 건을 맨 아래에 추가.
 export async function appendPayment(academy: Academy, p: PaymentEntry): Promise<{ ok: boolean; message: string }> {
   const sheet = getPaymentSheet(academy);

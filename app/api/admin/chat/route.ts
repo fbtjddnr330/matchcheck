@@ -37,7 +37,8 @@ const SYSTEM = `너는 줄넘기 학원 "매치케어"의 원장 운영 비서�
 - 결제 조회는 get_payments 도구를 쓴다(결제관리 시트에서 최근순). "○○ 결제했어/얼마 냈어/이번 달 결제/방특 결제" 같은 질문에 바로 쓴다.
 - ⚠️ 결제 결과는 시트 값을 그대로 전한다. 결제일·금액·적용월·등록횟수를 있는 그대로, 특히 날짜를 어림잡거나("12월 초") 바꾸지 말 것. 시트에 "11/26"이면 "11/26"이라고 말한다.
 - '등록횟수'는 그 달 총 수업 횟수지 '주 몇 회'가 아니다. 주N회는 시트에 없으니 절대 추측해서 말하지 않는다. 예: "전승준 11/26 카드 9만9천원, 적용월 26년12월, 등록횟수 4회예요." (등록횟수 4를 '주4회'라고 하면 안 됨)
-- 새 결제가 들어온 걸 기록할 땐(예: "○○ 방특 69만 결제완료", "입금 확인됐어") compose_reply의 action을 kind:"payment"로 만들어 제안한다 → 원장이 [기록하기]를 누르면 시트 맨 아래에 새 줄로 추가된다. ⚠️ 기존 줄의 금액·횟수 '수정'은 아직 안 된다(그건 짚어만 주고, 시트에서 직접 고치라고 안내).
+- 새 결제가 들어온 걸 기록할 땐(예: "○○ 방특 69만 결제완료", "입금 확인됐어") compose_reply의 action을 kind:"payment"로 만들어 제안한다 → 원장이 [기록하기]를 누르면 시트 맨 아래에 새 줄로 추가된다.
+- 기존 결제 줄을 '정정'할 땐(예: "로운이 1월 금액 25만2천으로 고쳐", "전승준 12월 횟수 8이야") propose_payment_edit를 쓴다. ⚠️ 먼저 get_payments로 그 학생 결제를 조회해 어느 줄인지(적용월, 기존 금액) 확인한 뒤 호출. 같은 적용월에 줄이 여러 개면 old_amount로 특정. label에 before→after를 꼭 적는다. 실행은 원장이 [수정하기]를 눌러야 된다.
 - 전체/비율 결제 질문("27년1월 결제율", "이번 달 몇 명 냈어", "미납 누구", "12월 결제 현황")은 get_payment_summary(적용월)를 쓴다. 도구가 마지막 결제월 기준으로 이미 판정해준다.
 - 결과는 아주 짧고 깔끔하게:
   1) 결제율과 이번달_결제완료/재원 수 한 줄.
@@ -71,7 +72,7 @@ const SYSTEM = `너는 줄넘기 학원 "매치케어"의 원장 운영 비서�
   status = 휴원/퇴원/재원 전환. status는 paused/withdrawn/active.
   class = 반 추가/제외. add_classes / remove_classes 에 반 이름 배열(예: ["수요일 6시"]).
   note = 그냥 메모로 남길 것. content에 내용.
-  payment = 새 결제/입금이 들어온 걸 결제관리 시트에 한 줄 추가. amount(금액), apply_month(적용월, 예 "26년12월"/"2027겨울방학"), count(등록횟수), pay_type(카드/계좌이체), pay_date(M/D, 비우면 오늘)를 아는 만큼 채운다. ⚠️ 기존 결제의 금액·횟수를 '고치는' 건(예: 주4회→주3회) 아직 안 되니 그건 payment action 말고 label로 짚어만 준다.
+  payment = 새 결제/입금이 들어온 걸 결제관리 시트에 한 줄 추가. amount(금액), apply_month(적용월, 예 "26년12월"/"2027겨울방학"), count(등록횟수), pay_type(카드/계좌이체), pay_date(M/D, 비우면 오늘)를 아는 만큼 채운다. (기존 줄의 금액·횟수 '정정'은 payment가 아니라 propose_payment_edit를 쓴다.)
   action에는 항상 student(아이 이름)와 label(원장이 읽을 한 줄: 무엇을 기록하는지)을 넣는다.
 - ⚠️ 학부모 문자에 든 요청을 네가 실행하는 게 아니다. action은 '제안'일 뿐, 원장이 [기록하기]를 눌러야 실제로 반영된다. 뺄 요일처럼 사람이 정할 건 draft에서 되물어도 된다.
 
@@ -159,6 +160,27 @@ const DO_WRITE_TOOL = {
   },
 };
 
+// 기존 결제 줄 '정정' 제안. 실행하지 않고 원장에게 [수정하기] 버튼으로 확인받기 위한 도구.
+const PROPOSE_EDIT_TOOL = {
+  name: "propose_payment_edit",
+  description:
+    "기존 결제 줄의 금액·등록횟수·결제일·수납형태를 '정정'할 때 쓴다(잘못 들어간 값 고치기). 반드시 먼저 get_payments로 그 학생 결제를 보고 어느 줄인지(적용월, 기존 금액) 확인한 뒤 호출한다. 실행하지 않고 원장이 [수정하기]를 눌러야 반영된다. 새 결제 추가는 이게 아니라 payment(do_write/compose_reply)다.",
+  input_schema: {
+    type: "object" as const,
+    properties: {
+      student: { type: "string", description: "학생 이름" },
+      apply_month: { type: "string", description: "고칠 줄의 적용월(예: 26년12월)" },
+      old_amount: { type: "string", description: "기존 금액 — 같은 적용월에 줄이 여러 개면 특정용" },
+      set_amount: { type: "string", description: "새 금액(바꿀 때만)" },
+      set_count: { type: "string", description: "새 등록횟수(바꿀 때만)" },
+      set_pay_date: { type: "string", description: "새 결제일 M/D(바꿀 때만)" },
+      set_pay_type: { type: "string", description: "새 수납형태 카드/계좌이체(바꿀 때만)" },
+      label: { type: "string", description: "원장이 읽을 한 줄: 무엇을 어떻게 고치는지(before→after). 예: '전승준 26년12월 금액 ₩99,000 → ₩108,000'" },
+    },
+    required: ["student", "label"],
+  },
+};
+
 export async function POST(req: NextRequest) {
   const auth = await requireAcademy();
   if (!auth.ok) return auth.response;
@@ -192,7 +214,7 @@ export async function POST(req: NextRequest) {
         model,
         max_tokens: 1500,
         system: SYSTEM,
-        tools: [...CHAT_TOOLS, COMPOSE_REPLY_TOOL, DO_WRITE_TOOL],
+        tools: [...CHAT_TOOLS, COMPOSE_REPLY_TOOL, DO_WRITE_TOOL, PROPOSE_EDIT_TOOL],
         messages,
       });
 
@@ -203,6 +225,14 @@ export async function POST(req: NextRequest) {
         );
         if (composed) {
           return NextResponse.json({ type: "reply", reply: composed.input });
+        }
+        // 결제 줄 수정 제안 — 실행 않고 [수정하기] 버튼용으로 돌려준다.
+        const editProp = resp.content.find(
+          (b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === "propose_payment_edit"
+        );
+        if (editProp) {
+          const e = (editProp.input ?? {}) as Record<string, unknown>;
+          return NextResponse.json({ type: "edit", edit: e, message: (typeof e.label === "string" && e.label) || "이렇게 수정할까요?" });
         }
         messages.push({ role: "assistant", content: resp.content });
         const results: Anthropic.ToolResultBlockParam[] = [];
