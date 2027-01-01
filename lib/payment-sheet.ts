@@ -196,6 +196,32 @@ export async function getPaymentSummary(academy: Academy, applyMonth: string, ac
   };
 }
 
+// 방학특강(방특) 인원·명단 — 결제 시트에서 적용월에 '방학' 들어간 행(선택: 특정 시즌).
+export async function listWinterSpecial(academy: Academy, season?: string) {
+  const sheet = getPaymentSheet(academy);
+  if (!sheet) return { error: "이 학원은 결제 시트가 아직 연결 안 됐어요." };
+  let rows: string[][];
+  try {
+    ({ rows } = await fetchSheetValues(sheet.id, sheet.tab));
+  } catch {
+    return { error: "결제 시트를 불러오지 못했어요." };
+  }
+  const key = (season ?? "").replace(/\s/g, "");
+  const hit = rows.filter((r) => {
+    const m = (r[4] ?? "").replace(/\s/g, "");
+    return m.includes("방학") && (!key || m.includes(key));
+  });
+  const seen = new Set<string>();
+  const 명단: { 이름: string; 적용월: string; 금액: string; 횟수: string }[] = [];
+  for (const r of hit) {
+    const nm = (r[0] ?? "").trim();
+    if (!nm || seen.has(nm)) continue;
+    seen.add(nm);
+    명단.push({ 이름: nm, 적용월: r[4] ?? "", 금액: r[3] ?? "", 횟수: r[6] ?? "" });
+  }
+  return { 시즌: season || "방학특강(전체)", 인원: 명단.length, 명단 };
+}
+
 export type PaymentEntry = {
   student: string;
   pay_type?: string; // 카드/계좌이체

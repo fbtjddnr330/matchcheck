@@ -3,7 +3,7 @@
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { parseLevel, parseTrack, currentCycle, type GradeTrack } from "@/lib/grading";
 import type { Academy } from "@/lib/academy-auth";
-import { findPayments, getPaymentSheet, getPaymentSummary } from "@/lib/payment-sheet";
+import { findPayments, getPaymentSheet, getPaymentSummary, listWinterSpecial } from "@/lib/payment-sheet";
 import { listPending } from "@/lib/pending-payments";
 
 type DB = ReturnType<typeof supabaseAdmin>;
@@ -203,6 +203,15 @@ export const CHAT_TOOLS = [
     },
   },
   {
+    name: "list_winter_special",
+    description: "방학특강(방특) 신청·결제 인원과 명단을 결제 시트에서 가져온다(적용월에 '방학' 포함). '방특 몇 명', '방학특강 명단', '겨울방특 누구' 같은 질문에 사용.",
+    input_schema: {
+      type: "object" as const,
+      properties: { season: { type: "string", description: "특정 시즌(예: 2027겨울방학). 없으면 '방학' 전체" } },
+      required: [] as string[],
+    },
+  },
+  {
     name: "list_pending_payments",
     description: "아직 확인 전인 '미확인 입금' 대기 목록을 가져온다. '미확인 입금 뭐 있어', '입금 대기 누구', '확인할 거 뭐 있어' 같은 질문에 사용.",
     input_schema: { type: "object" as const, properties: {}, required: [] as string[] },
@@ -226,6 +235,10 @@ export async function execChatTool(name: string, input: Record<string, unknown>,
   if (name === "get_payments") {
     if (!getPaymentSheet(academy)) return { 결과: "이 학원은 결제 시트가 아직 연결 안 됐어요(결제관리 시트 URL 설정 필요)." };
     return await findPayments(academy, String(input.name ?? ""));
+  }
+  if (name === "list_winter_special") {
+    if (!getPaymentSheet(academy)) return { error: "이 학원은 결제 시트가 아직 연결 안 됐어요." };
+    return await listWinterSpecial(academy, input.season ? String(input.season) : undefined);
   }
   if (name === "list_pending_payments") return await listPending(db, academyId);
   if (name === "get_payment_summary") {
