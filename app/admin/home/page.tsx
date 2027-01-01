@@ -120,6 +120,10 @@ export default async function HomePage() {
         </div>
 
         <div className="mx-auto w-full max-w-2xl px-5 pb-28 pt-6 md:px-8 md:pb-16 md:pt-14">
+          <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
+            <Wordmark h={32} />
+            <span className="rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: "#D6F0EC", color: "#0E7C70" }}>{academy.name}</span>
+          </div>
           <h2 className="text-[24px] font-extrabold tracking-tight md:text-[28px]">원장님, 무엇을 도와드릴까요?</h2>
           <p className="mt-1 text-[12.5px]" style={{ color: "#8f8a79" }}>{dateLabel} · 재원 {activeCount}명</p>
 
