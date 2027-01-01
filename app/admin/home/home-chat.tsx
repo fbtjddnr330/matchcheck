@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 type WriteAction = {
   kind: "absence" | "status" | "class" | "note" | "payment" | "payment_edit" | "pending_add" | "pending_confirm";
@@ -58,6 +59,21 @@ export default function HomeChat() {
   const [editState, setEditState] = useState<Record<number, "idle" | "busy" | "done" | "err">>({});
   const [editMsg, setEditMsg] = useState<Record<number, string>>({});
   const boxRef = useRef<HTMLDivElement>(null);
+  const sp = useSearchParams();
+  const router = useRouter();
+  const lastAsk = useRef<string | null>(null);
+
+  // 홈 신호 카드에서 넘어온 질문(?ask=...)을 자동으로 물어본다.
+  useEffect(() => {
+    const q = sp.get("ask");
+    if (!q) { lastAsk.current = null; return; }
+    if (q !== lastAsk.current) {
+      lastAsk.current = q;
+      void send(q);
+      router.replace("/admin/home");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sp]);
 
   function scrollDown() {
     setTimeout(() => boxRef.current?.scrollTo({ top: boxRef.current.scrollHeight, behavior: "smooth" }), 50);

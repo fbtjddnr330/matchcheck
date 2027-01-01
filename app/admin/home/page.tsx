@@ -105,9 +105,9 @@ export default async function HomePage() {
 
         <div className="mt-6 flex flex-col gap-6">
           <div className="order-2 grid grid-cols-3 gap-2.5 md:order-1 md:gap-3">
-            <SignalCard n={todayAttend} label="오늘 출석" />
+            <SignalCard n={todayAttend} label="오늘 출석" href={`/admin/home?ask=${encodeURIComponent("오늘 몇 명 왔어?")}`} />
             <SignalCard n={reviewWaiting} label="검토 대기" tone="warn" href="/admin/feedback" />
-            <SignalCard n={churnCount} label="이탈 조짐" tone="bad" href="/admin" />
+            <SignalCard n={churnCount} label="이탈 조짐" tone="bad" href={`/admin/home?ask=${encodeURIComponent("이탈 조짐 누구야? 명단 보여줘")}`} />
           </div>
           <div className="order-1 md:order-2"><HomeChat /></div>
         </div>
