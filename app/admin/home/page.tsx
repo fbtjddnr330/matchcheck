@@ -88,58 +88,87 @@ export default async function HomePage() {
     if (activeIds.has(id) && !recentSet.has(id)) churnCount++;
   }
 
-  // A안: 중앙 채팅(Claude/GPT식). 큰 입력창 + 추천/신호 카드. 현황은 상단 우측에 작게.
+  void sentCount;
+  const dateLabel = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric", weekday: "long" }).format(new Date());
+
+  // 세이지 스튜디오: 데스크탑=사이드바+신호카드 위, 모바일=채팅(검색창) 위+카드 아래+하단탭.
   return (
-    <div className="min-h-dvh bg-[#EBEFEC] text-[#161C24]">
-      <div className="absolute right-4 top-4 z-10 text-xs font-semibold text-[#5A6570]">
-        {academy.name} · 오늘 <b className="text-[#0A8C47]">{todayAttend}명</b> 출석 · 재원 {activeCount}
-      </div>
-      <div className="mx-auto flex min-h-dvh max-w-2xl flex-col items-center justify-center px-4 py-20">
-        <h2 className="mb-7 text-center text-[28px] font-extrabold tracking-tight sm:text-[32px]">
-          원장님, 무엇을 도와드릴까요?
-        </h2>
+    <div className="min-h-dvh md:flex" style={{ background: "#F7F5F0", color: "#1c2a23" }}>
+      {/* 데스크탑 사이드바 */}
+      <aside className="sticky top-0 hidden h-dvh w-[212px] flex-none flex-col border-r px-3 py-4 md:flex" style={{ background: "#F1ECE2", borderColor: "#E9E3D7" }}>
+        <div className="flex items-center gap-2 px-2 pb-5 text-[15px] font-extrabold">
+          <span className="grid h-6 w-6 place-items-center rounded-lg text-[13px] font-black text-white" style={{ background: "#12634A" }}>M</span>
+          매치케어
+        </div>
+        <NavItem href="/admin/home" label="홈" active />
+        <NavItem href="/admin" label="출결·명단" />
+        <NavItem href="/admin/feedback" label="피드백 검토" />
+        <div className="mt-auto border-t px-2 pt-3 text-[11px]" style={{ borderColor: "#E9E3D7", color: "#8f8a79" }}>
+          <b className="block text-[12px]" style={{ color: "#1c2a23" }}>{academy.name}</b>
+          류성욱 원장
+        </div>
+      </aside>
 
-        <HomeChat />
-
-        <div className="mt-4 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <PromptCard title="가은이 보강 언제 돼요?" sub="출결·규정 긁어서 답장 초안" />
-          <PromptCard title="오늘 요일별 몇 명?" sub="실시간 현황" />
-          <PromptCard tone="red" title={`⚠️ 이탈 조짐 ${churnCount}명`} sub="최근 안 온 아이 보기" href="/admin" />
-          <PromptCard tone="green" title={`📝 검토 대기 ${reviewWaiting}명`} sub="컨펌하면 발송" href="/admin/feedback" />
+      <main className="min-w-0 flex-1">
+        {/* 모바일 상단바 */}
+        <div className="flex items-center justify-between px-5 pb-1 pt-5 md:hidden">
+          <div className="flex items-center gap-2 text-[14px] font-extrabold">
+            <span className="grid h-6 w-6 place-items-center rounded-lg text-[13px] font-black text-white" style={{ background: "#12634A" }}>M</span>매치케어
+          </div>
+          <span className="rounded-full px-2.5 py-1 text-[10.5px] font-bold" style={{ background: "#E6EEE8", color: "#3a6a56" }}>● {academy.name}</span>
         </div>
 
-        {/* 임시 하단 네비 (사이드바는 다음 단계) */}
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] font-semibold text-[#5A6570]">
-          <Link href="/admin" className="hover:text-[#0A8C47]">🖥️ 출결</Link>
-          <Link href="/admin" className="hover:text-[#0A8C47]">👥 원생</Link>
-          <Link href="/admin/feedback" className="hover:text-[#0A8C47]">💛 피드백</Link>
-          <Link href="/admin" className="hover:text-[#0A8C47]">⚙️ 설정</Link>
-          <span className="text-[#C3CAD2]">·</span>
-          <span className="text-[#9AA3AC]">이번 달 발송 {sentCount}명</span>
+        <div className="mx-auto w-full max-w-2xl px-5 pb-28 pt-6 md:px-8 md:pb-16 md:pt-14">
+          <h2 className="text-[24px] font-extrabold tracking-tight md:text-[28px]">원장님, 무엇을 도와드릴까요?</h2>
+          <p className="mt-1 text-[12.5px]" style={{ color: "#8f8a79" }}>{dateLabel} · 재원 {activeCount}명</p>
+
+          <div className="mt-6 flex flex-col gap-6">
+            <div className="order-2 grid grid-cols-3 gap-2.5 md:order-1 md:gap-3">
+              <SignalCard n={todayAttend} label="오늘 출석" />
+              <SignalCard n={reviewWaiting} label="검토 대기" tone="warn" href="/admin/feedback" />
+              <SignalCard n={churnCount} label="이탈 조짐" tone="bad" href="/admin" />
+            </div>
+            <div className="order-1 md:order-2"><HomeChat /></div>
+          </div>
         </div>
-      </div>
+      </main>
+
+      {/* 모바일 하단 탭 */}
+      <nav className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t px-2 py-2 md:hidden" style={{ background: "#F1ECE2", borderColor: "#E9E3D7" }}>
+        <Tab href="/admin/home" label="홈" active />
+        <Tab href="/admin" label="출결" />
+        <Tab href="/admin/feedback" label="피드백" />
+      </nav>
     </div>
   );
 }
 
-function PromptCard({
-  title,
-  sub,
-  tone,
-  href,
-}: {
-  title: string;
-  sub: string;
-  tone?: "red" | "green";
-  href?: string;
-}) {
-  const bg = tone === "red" ? "#FDF4F4" : tone === "green" ? "#F2FBF5" : "#fff";
-  const border = tone === "red" ? "#F0D2D2" : tone === "green" ? "#CDEBD9" : "#E8EDE9";
+function NavItem({ href, label, active }: { href: string; label: string; active?: boolean }) {
+  return (
+    <Link href={href} className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px]" style={active ? { background: "#fff", color: "#12634A", fontWeight: 800 } : { color: "#8f8a79", fontWeight: 600 }}>
+      <span className="h-3.5 w-3.5 flex-none rounded-[5px] border-[1.8px]" style={{ borderColor: "currentColor", opacity: 0.8 }} />
+      {label}
+    </Link>
+  );
+}
+
+function SignalCard({ n, label, tone, href }: { n: number; label: string; tone?: "warn" | "bad"; href?: string }) {
+  const c = tone === "warn" ? "#B5722A" : tone === "bad" ? "#A8443C" : "#12634A";
   const inner = (
-    <div className="h-full rounded-2xl border p-4 text-left transition hover:brightness-[0.98]" style={{ background: bg, borderColor: border }}>
-      <div className="text-[14.5px] font-bold">{title}</div>
-      <div className="mt-0.5 text-[11.5px] font-medium text-[#5A6570]">{sub}</div>
+    <div className="rounded-2xl border bg-white p-3.5 md:p-4" style={{ borderColor: "#E9E3D7" }}>
+      <div className="text-[24px] font-extrabold leading-none tracking-tight md:text-[27px]" style={{ color: c }}>{n}</div>
+      <div className="mt-1.5 text-[11.5px] font-semibold md:text-[12px]" style={{ color: "#8f8a79" }}>{label}</div>
     </div>
   );
-  return href ? <Link href={href} className="block">{inner}</Link> : inner;
+  return href ? <Link href={href} className="block transition hover:brightness-[0.99]">{inner}</Link> : inner;
+}
+
+function Tab({ href, label, active }: { href: string; label: string; active?: boolean }) {
+  const c = active ? "#12634A" : "#8f8a79";
+  return (
+    <Link href={href} className="flex flex-col items-center gap-1 text-[10.5px] font-bold" style={{ color: c }}>
+      <span className="h-5 w-5 rounded-md border-[1.8px]" style={{ borderColor: "currentColor", opacity: 0.8 }} />
+      {label}
+    </Link>
+  );
 }
