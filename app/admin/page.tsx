@@ -69,6 +69,27 @@ function computeInsights(
   return insights;
 }
 
+// checkins 전체를 페이지네이션으로 (1000행 제한 회피 → 출석 통계 정확)
+async function fetchAllCheckins(
+  supabase: ReturnType<typeof supabaseAdmin>,
+  academyId: string
+): Promise<{ student_id: string; checked_in_at: string }[]> {
+  const all: { student_id: string; checked_in_at: string }[] = [];
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("checkins")
+      .select("student_id, checked_in_at")
+      .eq("academy_id", academyId)
+      .order("checked_in_at", { ascending: false })
+      .range(from, from + PAGE - 1);
+    if (error || !data || data.length === 0) break;
+    all.push(...(data as { student_id: string; checked_in_at: string }[]));
+    if (data.length < PAGE) break;
+  }
+  return all;
+}
+
 export default async function AdminPage() {
   const auth = await supabaseServer();
   const {
@@ -91,7 +112,7 @@ export default async function AdminPage() {
   const [
     { data: students },
     { data: todayCheckins },
-    { data: allCheckins },
+    allCheckins,
     { data: handledInsights },
   ] = await Promise.all([
     supabase
@@ -108,10 +129,7 @@ export default async function AdminPage() {
       .eq("academy_id", academy.id)
       .gte("checked_in_at", startOfTodayKstIso())
       .order("checked_in_at", { ascending: false }),
-    supabase
-      .from("checkins")
-      .select("student_id, checked_in_at")
-      .eq("academy_id", academy.id),
+    fetchAllCheckins(supabase, academy.id),
     supabase
       .from("ai_feedback_events")
       .select("student_id, insight_type, insight_key, status")
