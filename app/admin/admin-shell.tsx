@@ -46,7 +46,7 @@ export function AdminShell({
   return (
     <div className="min-h-dvh md:flex" style={{ background: "#F7F5F0", color: "#1c2a23" }}>
       <aside className="sticky top-0 hidden h-dvh w-[252px] flex-none flex-col border-r px-4 py-6 md:flex" style={{ background: "#F1ECE2", borderColor: "#E9E3D7" }}>
-        <div className="px-2 pb-6"><Wordmark h={32} /></div>
+        <Link href="/admin/home" className="block px-2 pb-6" aria-label="홈으로"><Wordmark h={32} /></Link>
         {NAV.map((n) => <NavItem key={n.key} href={n.href} label={n.label} on={active === n.key} />)}
         <div className="mt-auto border-t px-2 pt-3 text-[11px]" style={{ borderColor: "#E9E3D7", color: "#8f8a79" }}>
           <b className="block text-[12px]" style={{ color: "#1c2a23" }}>{academyName}</b>
@@ -56,7 +56,7 @@ export function AdminShell({
 
       <main className="flex min-h-dvh min-w-0 flex-1 flex-col overflow-x-hidden">
         <div className="flex flex-none items-center justify-between px-5 pb-1 pt-5 md:hidden">
-          <Wordmark h={20} />
+          <Link href="/admin/home" aria-label="홈으로"><Wordmark h={20} /></Link>
           <span className="rounded-full px-2.5 py-1 text-[10.5px] font-bold" style={{ background: "#D6F0EC", color: "#0E7C70" }}>● {academyName}</span>
         </div>
         <div
