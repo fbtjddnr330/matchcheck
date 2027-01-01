@@ -54,12 +54,18 @@ export function AdminShell({
         </div>
       </aside>
 
-      <main className="flex min-h-dvh min-w-0 flex-1 flex-col">
+      <main className="flex min-h-dvh min-w-0 flex-1 flex-col overflow-x-hidden">
         <div className="flex flex-none items-center justify-between px-5 pb-1 pt-5 md:hidden">
           <Wordmark h={20} />
           <span className="rounded-full px-2.5 py-1 text-[10.5px] font-bold" style={{ background: "#D6F0EC", color: "#0E7C70" }}>● {academyName}</span>
         </div>
-        <div className={`mx-auto w-full max-w-5xl flex-1 px-5 pb-28 pt-6 md:px-8 md:pb-16 md:pt-10 ${center ? "flex flex-col justify-center" : ""}`}>
+        <div
+          className={
+            center
+              ? "mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-5 pb-28 pt-6 md:px-8 md:pb-16 md:pt-10"
+              : "w-full flex-1 px-4 pb-28 pt-6 md:px-8 md:pb-16 md:pt-10"
+          }
+        >
           {children}
         </div>
       </main>
